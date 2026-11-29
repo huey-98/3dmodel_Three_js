@@ -24,8 +24,13 @@ export function buildASite(ctx) {
   const arch = { x: 38.2, w: 2.4, h: 6.0 }; // 墙上唯一的开口：宽度砍半，挪到紧挨西侧白楼
   // 悬挑平台的进深 2.93（原来 4.4，按需求缩短三分之一）；转角那截比台面再多挑 1 米。
   const deckDepth = 2.93;
-  const deck = { x0: 45.6, x1: 50.2, z0: face, z1: face + deckDepth, top: 2.75, t: 0.14 };
+  const deck = { x0: 45.6, x1: 50.2, z0: face, z1: face + deckDepth, top: 3.15, t: 0.14 };
   const nub = { x0: deck.x1, x1: 52.4, z0: face, z1: face + deckDepth + 1.0 };   // 与主墙成 L 型
+  const upperDoor = { at: face + 1.65, w: 1.35, y: deck.top, h: 2.5 };
+  const upperWall = 0.24;
+  const upperCeiling = deck.top + 3.2;
+  const passageX0 = nub.x0 + upperWall;
+  const passageX1 = nub.x1 - upperWall;
   // 包点中心：红方框与红圈都以它为准。方框东南角最接近台阶口，那一只角不放东西。
   const site = { cx: 47.6, cz: -18.0, frame: 8.6, ring: 4.6 };
 
@@ -34,11 +39,27 @@ export function buildASite(ctx) {
   const hz1 = arch.x + arch.w / 2;
   // 洞只开在南面 1.3 米厚的一堵里，后面是实心楼体：拱龛是几何缺失而不是通道，人进不去。
   const band = face - 1.3;
-  volume(blk.x0, blk.x1, padY, wallTop, blk.z0, band, kit.adobe);
+  // 保持外立面连续：外墙从地面贯通到屋顶，只有朝向转角的内部通道分层挖洞。
+  // 掏空二楼时只替换外墙以内的体块，避免在原有外墙上留下横向接缝。
+  volume(blk.x0, blk.x1, padY, wallTop, blk.z0, blk.z0 + upperWall, kit.adobe);
+  volume(blk.x0, blk.x0 + upperWall, padY, wallTop, blk.z0 + upperWall, band, kit.adobe);
+  volume(blk.x1 - upperWall, blk.x1, padY, wallTop, blk.z0 + upperWall, band, kit.adobe);
+  volume(blk.x0 + upperWall, blk.x1 - upperWall, padY, deck.top, blk.z0 + upperWall, band, kit.adobe);
+  volume(blk.x0 + upperWall, blk.x1 - upperWall, upperCeiling, wallTop, blk.z0 + upperWall, band, kit.adobe);
   volume(blk.x0, hz0, padY, wallTop, band, face, kit.adobe);
-  volume(hz1, blk.x1, padY, wallTop, band, face, kit.adobe);
+  volume(hz1, passageX0, padY, wallTop, band, face, kit.adobe);
+  volume(passageX1, blk.x1, padY, wallTop, band, face, kit.adobe);
+  volume(passageX0, passageX1, padY, deck.top, band, face, kit.adobe);
+  volume(passageX0, passageX1, upperCeiling, wallTop, band, face, kit.adobe);
   volume(hz0, hz1, padY + arch.h, wallTop, band, face, kit.adobe);
-  solid(blk.x0, blk.x1, blk.z0, blk.z1);
+  // 龛底保持封闭，不将格子拱窗变成通往室内的开口。
+  volume(hz0, hz1, deck.top, upperCeiling, band - upperWall, band, kit.adobe);
+  platform(blk.x0, blk.x1, blk.z0, blk.z1, deck.top);
+  solid(blk.x0, blk.x1, blk.z0, blk.z0 + upperWall);
+  solid(blk.x0, blk.x0 + upperWall, blk.z0, face);
+  solid(blk.x1 - upperWall, blk.x1, blk.z0, face);
+  solid(blk.x0, passageX0, band, face);
+  solid(passageX1, blk.x1, band, face);
   // 矩形洞上沿两角补成半券（同 shop.js 的拱门手法，只是这面朝南）。
   placeArchSpandrel(arch.x, padY, band, arch.w, arch.h, 0, face - band, kit.adobe);
   // 龛底挂白色格子拱窗：离背墙 6 厘米，券外四角透明，露出土黄墙面。
@@ -47,9 +68,42 @@ export function buildASite(ctx) {
   archWin.userData.noShadow = true;
   add(archWin);
   placeArchway(arch.x, padY, face + 0.03, arch.w, arch.h, 0);
-  // 转角那截往南挑出的墙，顶面比主墙高 0.4，两堵在 (50.2, -21.6) 收成 L 型内角。
-  volume(nub.x0, nub.x1, padY, nubTop, nub.z0, nub.z1, kit.adobe);
-  solid(nub.x0, nub.x1, nub.z0, nub.z1);
+  // 转角的外轮廓和夯土立面不变，只在朝木平台的西墙挖门、掏空内部。
+  // 门洞处不登记贯穿所有高度的 solid，楼板平台负责阻止从地面直接穿入。
+  pierceZ(nub.x0, nub.x0 + upperWall, padY, nubTop, nub.z0, nub.z1, [upperDoor], kit.adobe);
+  solidAlongZ(nub.x0, nub.x0 + upperWall, nub.z0, nub.z1, [{ at: upperDoor.at, w: upperDoor.w }]);
+  volume(nub.x1 - upperWall, nub.x1, padY, nubTop, nub.z0, nub.z1, kit.adobe);
+  solid(nub.x1 - upperWall, nub.x1, nub.z0, nub.z1);
+  volume(nub.x0 + upperWall, nub.x1 - upperWall, padY, nubTop, nub.z1 - upperWall, nub.z1, kit.adobe);
+  solid(nub.x0 + upperWall, nub.x1 - upperWall, nub.z1 - upperWall, nub.z1);
+  volume(passageX0, passageX1, padY, deck.top, nub.z0, nub.z1 - upperWall, kit.adobe);
+  volume(passageX0, passageX1, upperCeiling, nubTop, nub.z0, nub.z1 - upperWall, kit.adobe);
+  platform(nub.x0, nub.x1, nub.z0, nub.z1, deck.top);
+  // 门框突出墙面，门洞与平台同高，不设门槛或会挡住角色的碰撞。
+  for (const side of [-1, 1]) {
+    box(0.16, upperDoor.h, 0.12, kit.beam, nub.x0 - 0.04,
+      deck.top + upperDoor.h / 2, upperDoor.at + side * upperDoor.w / 2);
+  }
+  box(0.16, 0.12, upperDoor.w + 0.12, kit.beam, nub.x0 - 0.04,
+    deck.top + upperDoor.h + 0.06, upperDoor.at);
+  // 地板仅覆盖内部，外墙和原有檐口、石带保持不变。
+  volume(blk.x0 + upperWall, blk.x1 - upperWall, deck.top, deck.top + 0.02,
+    blk.z0 + upperWall, band, kit.wood);
+  volume(passageX0, passageX1, deck.top, deck.top + 0.02, band, nub.z1 - upperWall, kit.wood);
+  for (const [x, z] of [[42, (blk.z0 + band) / 2], [49, (blk.z0 + band) / 2],
+    [(nub.x0 + nub.x1) / 2, (nub.z0 + nub.z1) / 2]]) {
+    const light = new THREE.PointLight(0xffe3ba, 6, 8);
+    light.position.set(x, upperCeiling - 0.35, z);
+    group.add(light);
+  }
+  // 第三人称镜头在二楼及连接通道内收紧，避免穿出室外。
+  for (const [x0, x1, z0, z1] of [
+    [blk.x0 + upperWall, blk.x1 - upperWall, blk.z0 + upperWall, band],
+    [passageX0, passageX1, band, face],
+    [passageX0, passageX1, face, nub.z1 - upperWall],
+  ]) {
+    rooms.push({ minX: x0, maxX: x1, minY: deck.top, maxY: upperCeiling, minZ: z0, maxZ: z1 });
+  }
 
   // 条石压边：墙两端与转角的竖向石墩，加一道通高水平石带（灰白，跟土黄墙反差）。
   // 一律从墙里面 0.02 画到外面 skin，别让石头的背面和墙面共面。
@@ -87,32 +141,31 @@ export function buildASite(ctx) {
   const blkTank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), kit.tank);
   blkTank.position.set(blk.x0 + 2.4, wallTop + 0.6, blk.z0 + 1.6);
   add(blkTank);
-  // 整面墙只留左侧那一个拱券开口，不设门窗与空调外机。
+  // 主墙保留左侧拱券浅龛，转角西面另有通往二楼的门。
 
   // ---------- 墙面木构架（脚手架式格构 + 两把梯子）----------
-  // 只是依附在墙面上的框架，没有围护也不给碰撞：主墙 solid 已经挡住，人是撞不到木架的。
+  // 木构件仅作装饰，不注册碰撞。横梁、梯侧杆和踏步前后错层，避免相交表面共面闪烁。
   const fr = { x0: deck.x0 + 0.2, x1: deck.x1 - 0.2, y0: deck.top + 0.6, y1: 9.7 };
-  const frZ = face + skin + 0.08;             // 杆件中心：背面落在墙里面一点，正面离墙 skin
+  const frZ = face + skin + 0.08;
   for (let x = fr.x0; x <= fr.x1 + 0.01; x += 1.2) {
     box(0.18, fr.y1 - fr.y0, 0.16, kit.beam, x, (fr.y0 + fr.y1) / 2, frZ);
   }
   for (const y of [fr.y0, 5.0, 6.65, 8.3, fr.y1]) {
-    box(fr.x1 - fr.x0 + 0.18, 0.16, 0.16, kit.wood, (fr.x0 + fr.x1) / 2, y, frZ);
+    box(fr.x1 - fr.x0 + 0.18, 0.16, 0.16, kit.wood, (fr.x0 + fr.x1) / 2, y, frZ + 0.04);
   }
-  // 两把木梯：两侧立杆加五道踏步，靠在格构上，纯粹是通往"后方宫殿二层"的样子。
-  const ladZ = face + skin + 0.26;            // 再往外一层，别跟横方的正面共面
+  const ladZ = frZ + 0.31;
   for (const lx of [fr.x0 + 1.2, fr.x1 - 0.6]) {
     for (const s of [-0.3, 0.3]) {
       box(0.07, 3.4, 0.07, kit.wood, lx + s, deck.top + 1.7, ladZ);
     }
     for (let k = 0; k < 5; k++) {
-      box(0.66, 0.05, 0.06, kit.wood, lx, deck.top + 0.5 + k * 0.72, ladZ);
+      box(0.66, 0.05, 0.06, kit.wood, lx, deck.top + 0.5 + k * 0.72, ladZ + 0.05);
     }
   }
 
   // ---------- 悬挑木平台（跳台）----------
-  // 台面 2.75、板底 2.61，下面留 1.9 米净空：靠 physics 的 KNEE 判定，人能从台面下走过，
-  // 也能从平台下那堆箱顶（2.2）跳上来。整块台面只注册一个平台，带 bottom。
+  // 台面 3.15、板底 3.01；人仍能从下面走过，可从箱顶 2.2 或南侧踏脚箱 1.75 跳上来。
+  // 台面和二楼地板等高，整块台面只注册一个带 bottom 的平台。
   const joistY = deck.top - deck.t - 0.1;
   const joistD = deck.z1 - face - 0.06;       // 北端留出 0.06，端头不跟墙面共面
   for (const jx of [deck.x0 + 0.8, 48.0, deck.x1 - 0.8]) {
@@ -156,12 +209,12 @@ export function buildASite(ctx) {
         cs.x + i * (cs.w + 0.03), padY + cs.h * (lvl + 0.5), cs.z);
     }
   }
-  // 两层三列共 6 只，整堆只注册一个顶面 2.2：比台面低 0.55 以上，不会被误当成台面上去。
+  // 两层三列共 6 只，整堆只注册一个顶面 2.2；跳到 3.15 的台面仍有足够余量。
   platform(cs.x - 0.94, cs.x + 0.94, cs.z - cs.d / 2, cs.z + cs.d / 2, padY + 2 * cs.h);
 
   // 平台左端衔接一只矮木箱掩体（纯 solid，挡人挡枪，顶 2.6 上不去）。
   crate(44.6, face + 1.3, 1.4, 1.9, 1.6, 0xc99555, padY, false);
-  // 掩体南边再补一只小箱当踏脚：顶 1.75，站上去朝北一跳就能上 2.75 的台面，
+  // 掩体南边再补一只小箱当踏脚：顶 1.75，可朝东北跳上 3.15 的台面，
   // 给平台下那堆箱子之外多一条上去的路，且它整个在台面以南，站上去不会顶头。
   crate(44.6, face + 3.5, 1.3, 1.05, 0.9, 0xc08a4c, padY, true);
 
@@ -239,7 +292,7 @@ export function buildASite(ctx) {
   }
 
   pile(44.0, -19.0, 0.85, 1.1, 1.0, 0.8, 1.0, 0.6, 0.12);
-  // 平台下的杂物：一只托盘，站在上面 0.88，台面在头顶 2.61 不算落脚处。
+  // 平台下的杂物：一只托盘，站在上面 0.88，台面在头顶 3.01 不算落脚处。
   pallet(46.8, face + 1.5, 1.4, 0.9);
 
   // ---------- 地面红圈与包点方框 ----------
