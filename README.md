@@ -27,7 +27,7 @@ npm run preview
 
 Dust2 可用 `?spawn=lane` 等参数切换出生点，完整列表见 [Dust2 文档](doc/dust2.md#出生点与镜头)。荒漠迷城游戏模式按 G 开始第 1 波，详见 [荒漠迷城文档](doc/bazaar.md)。
 
-两个场景均可加 `?stats` 查看性能面板。荒漠迷城的历史采样见 [perf/baseline.md](perf/baseline.md)。
+两个场景均可加 `?stats` 查看性能面板。双场景基线、分辨率及阴影对照见 [perf/baseline.md](perf/baseline.md)。
 
 ## 目录
 

@@ -33,7 +33,7 @@ npm run preview
 
 **荒漠迷城**是围绕绿篷搭建的旧街区，包含可进入的小卖部、带顶通道和室外高台。从首页进入时可选择**自由跑图**或**游戏模式**，两种模式共用同一街区。详见 [bazaar.md](./bazaar.md)。
 
-任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。荒漠迷城的历史性能采样见 [perf/baseline.md](../perf/baseline.md)。
+任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。双场景基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
 
 ## 单位与朝向
 

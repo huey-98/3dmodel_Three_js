@@ -1,7 +1,7 @@
 // A 包点立面：药房、宫殿、悬空高架的桥墩、楼北巷的新楼与楼北脸的壁灯、A 大路沿。
 // 向南看：A 小楼梯上来是 1 m 厚的悬空桥面（x[21.9,26.5] z[16,24.2]，宽 4.6 m），桥下通到楼北巷。
 import * as THREE from 'three';
-import { A_PLAT_Y, LONG_Y, CT_Y, VOID_Y } from '../layout.js';
+import { A_PLAT_Y, LONG_Y, CT_Y } from '../layout.js';
 
 export function buildASite(ctx) {
   pharmacyFacade(ctx);
@@ -131,19 +131,12 @@ function backBlock(ctx) {
 }
 
 // 悬空高架：A 小楼梯顶上来那段桥面（layout FLOORS 里 x[21.9,26.5] z[16,24.2]）只有 1 m 厚，
-// 底下靠一排方墩撑着（桥面只有 4.6 m 宽，两排墩反而挤），墩身与桥底沿各压一道石条。
-// 桥下是 -1.0 的地面，从警家广场通到楼北脸；墩子左右各留约 1.85 m 的走道。
+// 北端接 +5 台地、南端接 A 小楼梯顶，两端都有实撑，桥下不再落墩。
+// 原先 x=24.2 一列三根方墩把通道 z[19,24] 卡成几截，已按要求全部清走，
+// 桥底沿只留一圈收边石条（y≈4.17，在人头顶以上，不挡通道）。
 function platformPiers(ctx) {
-  const { kit, box, volume, solid } = ctx;
+  const { kit, box } = ctx;
   const deckBot = A_PLAT_Y - 1.0;
-  for (const pz of [17.2, 19.3, 23.6]) {
-    // 通道走 z[19,24]，墩子放在洞口两侧与桥面以北，中间留出 3.4 m 的路
-    const px = 24.2;
-    volume(px - 0.45, px + 0.45, VOID_Y, deckBot, pz - 0.45, pz + 0.45, kit.weathered);
-    box(1.2, 0.3, 1.2, kit.mass, px, deckBot - 0.15, pz);
-    // 桥墩只挡到桥底：桥面上走过来走过去都不能被墩子拦住
-    solid(px - 0.45, px + 0.45, pz - 0.45, pz + 0.45, -Infinity, deckBot);
-  }
   box(4.6, 0.34, 0.34, kit.mass, 24.2, deckBot + 0.17, 24.28);
   box(0.34, 0.34, 8.2, kit.mass, 26.4, deckBot + 0.17, 20.1);
   box(0.34, 0.34, 8.2, kit.mass, 22.0, deckBot + 0.17, 20.1);

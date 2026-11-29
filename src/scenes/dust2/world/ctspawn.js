@@ -130,7 +130,9 @@ function hallInterior(ctx) {
   }
 
   const cols = [12.15, 16.05];
-  const rows = [z0 + 0.32, z1 - 0.32];
+  // 南排立柱（z=z1-0.32）正好挡在出口两侧，已按要求拆除；
+  // 只留北排 z0+0.32 支撑屋顶，南出口整片没有柱子。
+  const rows = [z0 + 0.32];
   for (const x of cols) {
     for (const z of rows) {
       box(0.42, POST_H, 0.42, kit.timber, x, y0 + POST_H / 2, z);
@@ -139,14 +141,9 @@ function hallInterior(ctx) {
     box(0.44, 0.2, spanZ + 0.15, kit.timber, x, CEIL_Y - 0.16, cz);
   }
 
-  // 南墙：中间开一个口（x[12.2,14.6]），出去就是打穿实楼底的那条东西通道
-  box(1.75, 3.05, 0.22, kit.weathered, 11.32, y0 + 1.48, z1 + 0.1);
-  box(0.75, 3.05, 0.22, kit.weathered, 15.0, y0 + 1.48, z1 + 0.1);
-  solid(10.45, 12.2, z1 - 0.02, z1 + 0.3);
-  solid(14.6, 15.35, z1 - 0.02, z1 + 0.3);
-  box(2.6, 0.3, 0.4, kit.mass, 13.4, y0 + 3.2, z1 + 0.1);
-  box(0.22, 3.5, 0.34, kit.timber, 12.2, y0 + 1.75, z1 + 0.1);
-  box(0.22, 3.5, 0.34, kit.timber, 14.6, y0 + 1.75, z1 + 0.1);
+  // 南出口敞开：原来的南墙板、门楣、两根门柱和两段 solid 已按要求全拆，
+  // x[10.4,15.35] z≈15.6 整片没有墙也没有柱子，出去就是打穿实楼底的东西通道。
+  // 西墙内侧那块暗色壁龛保留，不在出口面上。
   box(0.2, 2.5, 2.4, kit.recess, x0 + 0.16, y0 + 1.2, z1 - 1.65);
 }
 

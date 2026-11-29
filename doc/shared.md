@@ -40,4 +40,4 @@
 
 - 用最近 120 帧的环形缓冲；帧间隔只计大于 0 且小于 300 毫秒的值，JS 耗时不受此过滤。攒够 8 帧后约每 250 毫秒刷新左上角的 `#perf-stats`。
 - 面板包含帧率、平均 / P95 / 最大帧时间、JS 平均 / P95、调用数、三角面、几何体、贴图、像素比及绘制缓冲尺寸。
-- 最后一次渲染的场景、相机及渲染器挂在 `window.__perfScene`、`window.__perfCamera`、`window.__perfRenderer`；`window.__perf.snapshot()` 返回当前统计数值。历史采样见 [perf/baseline.md](../perf/baseline.md)。
+- 最后一次渲染的场景、相机及渲染器挂在 `window.__perfScene`、`window.__perfCamera`、`window.__perfRenderer`；`window.__perf.snapshot()` 返回当前统计数值。双场景采样及测量口径见 [perf/baseline.md](../perf/baseline.md)。

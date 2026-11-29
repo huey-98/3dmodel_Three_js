@@ -81,12 +81,9 @@ function lowerTunnelsMouth(ctx) {
 }
 
 function ctMidPlaza(ctx) {
-  const { kit, box, crate, group } = ctx;
+  const { kit, box, group } = ctx;
   const y0 = CT_Y;
-  crate(1.28, 6.35, 22.55, y0);
-  crate(1.18, 7.55, 23.15, y0);
-  crate(1.12, 6.55, 23.55, y0 + 1.28);
-  crate(0.98, 7.35, 22.7, y0 + 1.18);
+  // 沙地广场上原来那堆木箱已按要求清走，洞口往里视线不再被挡
 
   box(0.16, 4.8, 0.16, kit.iron, -1.4, y0 + 2.4, 18.5);
   box(0.45, 0.1, 1.3, kit.iron, -1.4, y0 + 4.9, 18.5);

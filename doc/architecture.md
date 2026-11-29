@@ -44,7 +44,7 @@ src/scenes/dust2/
 
 ## 性能面板
 
-场景地址加 `?stats`（例如 `/src/scenes/dust2/?stats`）会开启左上角的性能面板，标题对应 `dust2`、`bazaar-free` 或 `bazaar-game`。面板统计帧率、帧时间、JS 耗时、绘制调用、几何体、贴图与绘制缓冲尺寸。一帧内的多次 `render` 都计入同一帧；完整接口见 [shared.md](./shared.md)，荒漠迷城的历史采样见 [perf/baseline.md](../perf/baseline.md)。
+场景地址加 `?stats`（例如 `/src/scenes/dust2/?stats`）会开启左上角的性能面板，标题对应 `dust2`、`bazaar-free` 或 `bazaar-game`。面板统计帧率、帧时间、JS 耗时、绘制调用、几何体、贴图与绘制缓冲尺寸。一帧内的多次 `render` 都计入同一帧；完整接口见 [shared.md](./shared.md)，双场景基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
 
 ## 输入约定
 

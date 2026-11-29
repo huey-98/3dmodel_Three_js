@@ -52,6 +52,8 @@ export const FLOORS = [
   { x0: -9, x1: 10, z0: 4, z1: 26, top: CT_Y, kind: 'sand', deep: true },
   { x0: 10, x1: 21, z0: 4, z1: 16, top: CT_Y, kind: 'sand', deep: true },
   { x0: 10, x1: 15, z0: 16, z1: 24, top: CT_Y, kind: 'cobble', deep: true },
+  // 通道口北侧墙垛拆除后露出的地面，接到警家广场条，别留坠坑
+  { x0: 15, x1: 21.85, z0: 16, z1: 19, top: CT_Y, kind: 'cobble', deep: true },
   // 打穿实楼底的东西通道地面（x 正好接上广场条与后巷条，不留共面重叠）
   { x0: 15, x1: 22, z0: 19, z1: 24, top: CT_Y, kind: 'cobble', deep: true },
   // 警家东拱门外的露天广场，往南在通道东缘（x>30）接上后巷，全程没有顶
