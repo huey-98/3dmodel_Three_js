@@ -87,6 +87,14 @@ export function createWorldHelpers(ctx) {
     platform(x - size / 2, x + size / 2, z - size / 2, z + size / 2, y + size + lid, y);
   }
 
+  // 白箱蓝顶：FRAGILE 白木箱身 + 蓝布盖，顶面可站
+  function whiteBlueCrate(size, x, z, y = 0) {
+    box(size, size, size, kit.fragile, x, y + size / 2, z);
+    const lid = 0.12;
+    box(size + 0.16, lid, size + 0.16, kit.tarp, x, y + size + lid / 2, z);
+    platform(x - size / 2, x + size / 2, z - size / 2, z + size / 2, y + size + lid, y);
+  }
+
   // 拱形面片（圆拱顶），镜像 bazaar getArch 技法；局部底边在 y=0，朝 +Z。
   function archPane(w, h, mat) {
     const key = `arch|${w.toFixed(2)}|${h.toFixed(2)}`;
@@ -185,6 +193,6 @@ export function createWorldHelpers(ctx) {
     volume(cx - w / 2, cx + w / 2, y0, y0 + h, cz - d / 2, cz + d / 2, kit.recess);
   }
 
-  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteCrate, archPane, archSpandrel, rampMesh, archGate, darkOpening };
+  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteBlueCrate, whiteCrate, archPane, archSpandrel, rampMesh, archGate, darkOpening };
 }
 

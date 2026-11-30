@@ -17,7 +17,7 @@ export function buildFloors(ctx) {
   const { kit, box, volume, solid, platform, rampMesh, group } = ctx;
   const matFor = (kind) => kit[KIND_MAT[kind] || 'dirt'] || kit.dirt;
 
-  box(128, 0.3, 96, kit.dirt, 12, VOID_Y + 0.15, 44);
+  box(128, 0.3, 108, kit.dirt, 12, VOID_Y + 0.15, 42);
 
   for (const f of FLOORS) {
     const bottom = f.bottom ?? (f.deep ? VOID_Y : f.top - SLAB);

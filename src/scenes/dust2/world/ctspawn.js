@@ -2,7 +2,7 @@
 // 东拱门外就是 A 后巷，同一标高（-1.0），中间没有坡、墙或隧道。
 // 望板顶只做檐口，不登记可站面。
 import * as THREE from 'three';
-import { A_PLAT_Y, CT_Y } from '../layout.js';
+import { CT_Y } from '../layout.js';
 
 const FACE_X = 21.05;
 const HALL_X0 = 10.4;
@@ -25,7 +25,7 @@ export function buildCtSpawn(ctx) {
 // 加一整片略外挑的屋面和封口墙，让棚屋从 A 平台看也是完整建筑；不登记平台，
 // 因此它仍只是屋顶，不会成为可跳上的捷径。
 function completeShedShell(ctx) {
-  const { kit, box, block } = ctx;
+  const { kit, box } = ctx;
   const y0 = CT_Y;
   const roofX0 = HALL_X0 - 0.35;
   const roofX1 = FACE_X + 0.35;
@@ -51,10 +51,6 @@ function completeShedShell(ctx) {
   // 灯具保留在棚内，外观不再像未封顶的盒子。
   box(roofX1 - roofX0, 1.32, 0.38, kit.sand,
     (roofX0 + roofX1) / 2, CEIL_Y - 0.62, roofZ0 + 0.05);
-
-  // 右侧凹口接到北侧宫殿脚下：实心填充顶面与 A 平台齐平，
-  // 材料沿用 A 平台的石板，避免出现颜色和高度断层。
-  block(FACE_X - 0.08, 26.02, northWallZ, 8.0, A_PLAT_Y, kit.cobble, y0);
 }
 
 function eastFacade(ctx) {

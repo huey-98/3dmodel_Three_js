@@ -1,7 +1,8 @@
 // A 包点立面：药房、宫殿、悬空高架的桥墩、楼北巷的新楼与楼北脸的壁灯、A 大路沿。
 // 向南看：A 小楼梯上来是 1 m 厚的悬空桥面（x[21.9,26.5] z[16,24.2]，宽 4.6 m），桥下通到楼北巷。
+// A 斜坡在绿线以北：低端 z=16 接 A 大，向北升到 z=0 进东段包点（16 m 缓坡）。西段台地南墙仍在 z=16 接天桥。宫殿贴北缘 A_SITE_Z0。
 import * as THREE from 'three';
-import { A_PLAT_Y, LONG_Y, CT_Y } from '../layout.js';
+import { A_PLAT_Y, A_SITE_Z0, LONG_Y, CT_Y } from '../layout.js';
 
 export function buildASite(ctx) {
   pharmacyFacade(ctx);
@@ -145,34 +146,35 @@ function platformPiers(ctx) {
 function palaceBuilding(ctx) {
   const { kit, box, volume, solid, group, archPane } = ctx;
   const y0 = A_PLAT_Y;
-  volume(27.5, 44.5, y0, y0 + 7.6, 4.0, 6.6, kit.plaster);
-  solid(27.5, 44.5, 4.0, 6.6);
-  volume(30, 42, y0 + 7.6, y0 + 9.4, 4.0, 6.2, kit.plaster);
-  box(17.4, 0.28, 0.7, kit.plaster, 36, y0 + 7.7, 6.7);
-  box(17.4, 0.12, 0.9, kit.tealRail, 36, y0 + 3.55, 7.15);
+  const dz = A_SITE_Z0 - 4;
+  volume(27.5, 44.5, y0, y0 + 7.6, 4.0 + dz, 6.6 + dz, kit.plaster);
+  solid(27.5, 44.5, 4.0 + dz, 6.6 + dz);
+  volume(30, 42, y0 + 7.6, y0 + 9.4, 4.0 + dz, 6.2 + dz, kit.plaster);
+  box(17.4, 0.28, 0.7, kit.plaster, 36, y0 + 7.7, 6.7 + dz);
+  box(17.4, 0.12, 0.9, kit.tealRail, 36, y0 + 3.55, 7.15 + dz);
   for (let x = 28; x <= 44; x += 1.15) {
-    box(0.08, 0.7, 0.08, kit.tealRail, x, y0 + 3.85, 7.15);
+    box(0.08, 0.7, 0.08, kit.tealRail, x, y0 + 3.85, 7.15 + dz);
   }
-  box(17.2, 0.22, 1.15, kit.plaster, 36, y0 + 3.4, 6.95);
+  box(17.2, 0.22, 1.15, kit.plaster, 36, y0 + 3.4, 6.95 + dz);
 
   const bays = [29.2, 32.4, 35.6, 38.8, 42.0];
   for (const wx of bays) {
     for (const [yy, ww, hh] of [[y0 + 1.7, 2.0, 2.4], [y0 + 5.3, 1.8, 2.1]]) {
       const rec = archPane(ww, hh, kit.recess);
-      rec.position.set(wx, yy - hh * 0.15, 6.62);
+      rec.position.set(wx, yy - hh * 0.15, 6.62 + dz);
       group.add(rec);
       const gl = archPane(ww - 0.3, hh - 0.3, kit.teal);
-      gl.position.set(wx, yy - hh * 0.12, 6.72);
+      gl.position.set(wx, yy - hh * 0.12, 6.72 + dz);
       group.add(gl);
-      box(ww + 0.15, 0.1, 0.28, kit.plaster, wx, yy + hh * 0.55, 6.8);
+      box(ww + 0.15, 0.1, 0.28, kit.plaster, wx, yy + hh * 0.55, 6.8 + dz);
     }
   }
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), kit.letter);
-  sign.position.set(31.2, y0 + 2.4, 6.78);
+  sign.position.set(31.2, y0 + 2.4, 6.78 + dz);
   group.add(sign);
-  box(0.55, 7.2, 0.55, kit.plaster, 27.8, y0 + 3.6, 6.4);
-  box(0.55, 7.2, 0.55, kit.plaster, 44.2, y0 + 3.6, 6.4);
-  box(0.4, 2.2, 0.4, kit.plaster, 36, y0 + 8.8, 5.4);
+  box(0.55, 7.2, 0.55, kit.plaster, 27.8, y0 + 3.6, 6.4 + dz);
+  box(0.55, 7.2, 0.55, kit.plaster, 44.2, y0 + 3.6, 6.4 + dz);
+  box(0.4, 2.2, 0.4, kit.plaster, 36, y0 + 8.8, 5.4 + dz);
 }
 
 // 桥面北沿矮墙（跟着桥宽收到 4.6 m）。东沿朝后巷敞开，从桥沿跳下去就是后巷。
@@ -187,7 +189,7 @@ function platformEdge(ctx) {
 
 function longStreetDressing(ctx) {
   const { kit, box, group, solid } = ctx;
-  for (let z = 26; z < 48; z += 1.6) {
+  for (let z = 16; z < 48; z += 1.6) {
     const mat = ((z / 1.6) | 0) % 2 ? kit.curbRed : kit.curbWhite;
     box(0.22, 0.16, 1.5, mat, 53.5, LONG_Y + 0.1, z + 0.75);
   }
