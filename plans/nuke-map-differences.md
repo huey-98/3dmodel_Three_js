@@ -1,6 +1,8 @@
 # 核子危机（de_nuke）地图差异说明与修改计划
 
-本文件记录当前 `src/scenes/nuke/` 实现与真实 CS2 de_nuke 的逐项差异，以及分阶段修改方案。属于尚未实施的计划，按仓库约定放在 `plans/`，不写进 `doc/`。实施完成后再同步更新 `doc/nuke.md`。
+本文件记录 `src/scenes/nuke/` 与真实 CS2 de_nuke 的差异和分阶段方案。按仓库约定放在 `plans/`，不写进 `doc/`。
+
+**2026-11-30 断点：** 第一阶段外观已落地，第二、三阶段还没改 `layout.js`。续做前先读 [nuke-checkpoint.md](nuke-checkpoint.md)，不要重做 P1。
 
 ## 一、核对依据
 

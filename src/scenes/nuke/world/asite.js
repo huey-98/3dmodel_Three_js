@@ -1,7 +1,7 @@
-// A 区视觉：铁皮屋、橙色吱吱门、黄栏杆、反应罐、吊车梁、天堂栏板。
-// 额外碰撞：反应罐顶面、铁皮屋门前的木箱。
+// A 区视觉：铁皮屋、蓝色吱吱双开门、纯黄栏杆、白罐红箍、黄吊车、Mini 黄门框。
+// 额外碰撞：金属台、两座罐身与罐顶、铁皮屋门前的木箱。门洞不加 solid。
 import * as THREE from 'three';
-import { MARKS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB } from '../layout.js';
+import { MARKS, ZONES, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
 function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 16) {
@@ -78,12 +78,19 @@ function buildSqueaky(ctx) {
   }
   const x = s.x1 - 0.08;
   const h = 2.45;
-  box(0.16, h, 0.16, kit.door, x, FLOOR_Y + h / 2, a);
-  box(0.16, h, 0.16, kit.door, x, FLOOR_Y + h / 2, b);
-  volume(x - 0.1, x + 0.1, FLOOR_Y + h, FLOOR_Y + h + 0.14, a, b, kit.door);
-  // 门扇偏到一侧，门洞中线留空，也不加 solid。
-  const leaf = Math.min(0.7, (b - a) * 0.4);
-  box(0.07, h - 0.12, leaf, kit.door, x + 0.12, FLOOR_Y + (h - 0.12) / 2, a + 0.08 + leaf / 2);
+  const mat = kit.blueDoor;
+  box(0.16, h, 0.16, mat, x, FLOOR_Y + h / 2, a);
+  box(0.16, h, 0.16, mat, x, FLOOR_Y + h / 2, b);
+  volume(x - 0.1, x + 0.1, FLOOR_Y + h, FLOOR_Y + h + 0.14, a, b, mat);
+  // 两扇分别贴左右门框，中间留出走道。不加 solid。
+  const span = b - a;
+  const margin = 0.06;
+  let leaf = Math.min(0.62, span * 0.28);
+  if (span - leaf * 2 - margin * 2 < 0.9) leaf = Math.max(0.28, (span - 0.9 - margin * 2) / 2);
+  const leafH = h - 0.12;
+  const yLeaf = FLOOR_Y + leafH / 2;
+  box(0.07, leafH, leaf, mat, x + 0.12, yLeaf, a + margin + leaf / 2);
+  box(0.07, leafH, leaf, mat, x + 0.12, yLeaf, b - margin - leaf / 2);
 }
 
 function buildARails(ctx) {
@@ -93,28 +100,48 @@ function buildARails(ctx) {
   const x0 = c.x - 2.8;
   const x1 = c.x + 2.8;
   const y0 = FLOOR_Y;
-  box(x1 - x0, 0.05, 0.05, kit.hazard, (x0 + x1) / 2, y0 + 1.02, z);
-  box(x1 - x0, 0.04, 0.04, kit.hazard, (x0 + x1) / 2, y0 + 0.52, z);
+  const mat = kit.safetyYellow;
+  box(x1 - x0, 0.05, 0.05, mat, (x0 + x1) / 2, y0 + 1.02, z);
+  box(x1 - x0, 0.04, 0.04, mat, (x0 + x1) / 2, y0 + 0.52, z);
   for (let x = x0; x <= x1; x += 1.5) {
-    box(0.06, 1.05, 0.06, kit.hazard, x, y0 + 0.52, z);
+    box(0.06, 1.05, 0.06, mat, x, y0 + 0.52, z);
   }
 }
 
 function buildCanisters(ctx) {
-  const { kit, group, platform } = ctx;
+  const { kit, group, platform, solid, volume } = ctx;
   const c = MARKS.aCanisters;
-  const tanks = [
-    { dx: -1.7, dz: -0.45, r: 0.68, h: 2.25 },
-    { dx: 0.15, dz: 0.15, r: 0.55, h: 1.48 },
-    { dx: 1.75, dz: -0.25, r: 0.62, h: 2.05 },
-  ];
-  for (const t of tanks) {
-    const x = c.x + t.dx;
-    const z = c.z + t.dz;
-    cyl(group, t.r, t.r, t.h, kit.metal, x, FLOOR_Y + t.h / 2, z);
-    cyl(group, t.r + 0.03, t.r + 0.03, 0.14, kit.hazard, x, FLOOR_Y + t.h * 0.62, z);
-    cyl(group, t.r * 0.92, t.r * 0.92, 0.1, kit.trim, x, FLOOR_Y + t.h - 0.05, z);
-    platform(x - t.r, x + t.r, z - t.r, z + t.r, FLOOR_Y + t.h, FLOOR_Y);
+  const deckH = 0.3;
+  const deckTop = FLOOR_Y + deckH;
+  const r = 1.38;
+  const h = 3.4;
+  const sep = 1.5;
+  // 略偏西、偏南，北侧留给 z=12 墙边的通道，东侧留给 x=20 的门。
+  const pairX = c.x - 0.35;
+  const pairZ = c.z + 0.4;
+  const xWest = pairX - sep - r;
+  const xEast = pairX + sep + r;
+  const zNorth = pairZ - r;
+  const zSouth = pairZ + r;
+  const deckX0 = xWest - 0.85;
+  const deckX1 = xEast + 0.9;
+  const deckZ0 = zNorth - 0.22;
+  const deckZ1 = zSouth + 0.95;
+  volume(deckX0, deckX1, FLOOR_Y + 0.01, deckTop, deckZ0, deckZ1, kit.metal);
+  platform(deckX0, deckX1, deckZ0, deckZ1, deckTop, FLOOR_Y);
+
+  const base = deckTop + 0.005;
+  for (const dx of [-sep, sep]) {
+    const x = pairX + dx;
+    const z = pairZ;
+    cyl(group, r, r, h, kit.tankWhite, x, base + h / 2, z, 24);
+    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.72, z, 24);
+    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.28, z, 24);
+    cyl(group, r * 0.96, r * 0.96, 0.05, kit.trim, x, base + h - 0.02, z, 24);
+    // 只挡两座罐的占地，顶到罐顶。台面四周不挡。
+    const top = base + h;
+    solid(x - r, x + r, z - r, z + r, FLOOR_Y, top);
+    platform(x - r, x + r, z - r, z + r, top, top - 0.16);
   }
 }
 
@@ -124,10 +151,57 @@ function buildCrane(ctx) {
   const z = c.z != null ? c.z : (c.z0 + c.z1) / 2;
   const yTop = MEZZ_Y - SLAB - 0.03;
   const yBot = yTop - 0.48;
-  volume(c.x0, c.x1, yBot, yTop, z - 0.14, z + 0.14, kit.beam);
-  volume(c.x0, c.x1, yBot, yBot + 0.06, z - 0.36, z + 0.36, kit.beam);
-  volume(c.x0, c.x1, yTop - 0.06, yTop, z - 0.32, z + 0.32, kit.beam);
-  box(0.34, 0.26, 0.34, kit.hazard, (c.x0 + c.x1) / 2, yBot - 0.16, z);
+  const mat = kit.craneYellow;
+  volume(c.x0, c.x1, yBot, yTop, z - 0.14, z + 0.14, mat);
+  volume(c.x0, c.x1, yBot, yBot + 0.06, z - 0.36, z + 0.36, mat);
+  volume(c.x0, c.x1, yTop - 0.06, yTop, z - 0.32, z + 0.32, mat);
+  box(0.34, 0.26, 0.34, mat, (c.x0 + c.x1) / 2, yBot - 0.16, z);
+}
+
+function zoneByName(name) {
+  for (const z of ZONES) if (z.name === name) return z;
+  return null;
+}
+
+function edgeGaps(info, minLen) {
+  const gaps = [];
+  let cursor = info.from;
+  for (const [a, b] of info.covered) {
+    if (a - cursor >= minLen) gaps.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (info.to - cursor >= minLen) gaps.push([cursor, info.to]);
+  return gaps;
+}
+
+function addSign(group, mat, w, h, d, x, y, z) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+}
+
+function buildMiniGate(ctx) {
+  const { kit, box, volume, group } = ctx;
+  const mini = zoneByName('Mini');
+  if (!mini) return;
+  // 北缘 z=32 有两处墙洞通往 A。南缘没有墙，整段通外场。
+  // 天桥楼板在 z[40,44]、底标高 2.2，门框放在楼板北侧，x 与北侧洞对齐。
+  const gaps = edgeGaps(edgeWalls(mini, 'north', FLOOR_Y), 1.1).filter((g) => g[1] - g[0] <= 5);
+  if (!gaps.length) return;
+  const catZ = MARKS.catwalk ? MARKS.catwalk.z0 : 40;
+  const z = catZ - 0.72;
+  const h = 2.48;
+  const jamb = 0.18;
+  const mat = kit.safetyYellow;
+  for (const [a, b] of gaps) {
+    box(jamb, h, jamb, mat, a, FLOOR_Y + h / 2, z);
+    box(jamb, h, jamb, mat, b, FLOOR_Y + h / 2, z);
+    volume(a, b, FLOOR_Y + h, FLOOR_Y + h + 0.14, z - jamb / 2, z + jamb / 2, mat);
+  }
+  const [a, b] = gaps[0];
+  addSign(group, kit.aSign, 0.92, 0.92, 0.06, (a + b) / 2, FLOOR_Y + h + 0.64, z + 0.16);
 }
 
 function buildRafters(ctx) {
@@ -150,4 +224,5 @@ export function buildASite(ctx) {
   buildCanisters(ctx);
   buildCrane(ctx);
   buildRafters(ctx);
+  buildMiniGate(ctx);
 }

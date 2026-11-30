@@ -133,6 +133,132 @@ function doorTex() {
   });
 }
 
+function blueDoorTex() {
+  return canvasTex(64, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#1f5f9e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(10,32,64,0.55)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 8, w - 12, h / 2 - 14);
+    ctx.strokeRect(6, h / 2 + 6, w - 12, h / 2 - 14);
+    ctx.fillStyle = 'rgba(190,220,245,0.22)';
+    ctx.fillRect(8, 12, w - 16, 8);
+  });
+}
+
+function tankWhiteTex() {
+  return canvasTex(256, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f3f6f8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(150,162,172,0.65)';
+    ctx.lineWidth = 2;
+    for (let x = 24; x < w; x += 32) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    // 圆柱贴图上方对应画面上方。红箍画在距顶 28% 和 72% 处，对准罐身两道箍。A1 朝南。
+    ctx.fillStyle = '#d01218';
+    ctx.fillRect(0, Math.floor(h * 0.28) - 7, w, 14);
+    ctx.fillRect(0, Math.floor(h * 0.72) - 7, w, 14);
+    const pw = 62;
+    const ph = 36;
+    const px = 12;
+    const py = Math.floor(h * 0.40);
+    ctx.fillStyle = '#c81018';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#f7f8fa';
+    ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('A1', px + pw / 2, py + ph / 2 + 1);
+    speckle(ctx, w, h, 36, 0.08);
+  });
+}
+
+function tankBandTex() {
+  return canvasTex(64, 32, (ctx, w, h) => {
+    ctx.fillStyle = '#e10600';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,186,176,0.55)';
+    ctx.fillRect(0, 2, w, 5);
+    ctx.fillStyle = 'rgba(90,0,0,0.45)';
+    ctx.fillRect(0, h - 6, w, 6);
+  });
+}
+
+function craneYellowTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#f2b21c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,236,170,0.28)';
+    ctx.fillRect(0, 0, w, 8);
+    ctx.fillStyle = 'rgba(140,90,10,0.22)';
+    ctx.fillRect(0, h - 10, w, 10);
+  });
+}
+
+function safetyYellowTex() {
+  return canvasTex(32, 32, (ctx, w, h) => {
+    ctx.fillStyle = '#f6d125';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(0, 0, w, 4);
+  });
+}
+
+function columnYellowTex() {
+  return canvasTex(64, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#e8be12';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,244,180,0.45)';
+    ctx.fillRect(0, 0, 10, h);
+    ctx.fillStyle = 'rgba(120,84,8,0.28)';
+    ctx.fillRect(w - 12, 0, 12, h);
+  });
+}
+
+function greenWallTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#2f7a3e';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(18,60,28,0.7)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 6, w - 12, h / 2 - 12);
+    ctx.strokeRect(6, h / 2 + 6, w - 12, h / 2 - 12);
+    ctx.fillStyle = 'rgba(210,230,190,0.14)';
+    ctx.fillRect(10, 10, w - 20, 6);
+    speckle(ctx, w, h, 24, 0.1);
+  });
+}
+
+function aSignTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d01218';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f4f7fa';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#f7f8fa';
+    ctx.font = 'bold 92px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('A', w / 2, h / 2 + 6);
+  });
+}
+
+function blueBoxTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#1a5aa8';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(8,28,64,0.4)';
+    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 3, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(0, Math.floor(h * 0.46), w, 5);
+  });
+}
+
 function grateTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#1a1e22';
@@ -178,7 +304,16 @@ export function createNukeKit() {
     dark: new THREE.MeshStandardMaterial({ color: 0x262c32, roughness: 0.96, metalness: 0.05 }),
     crate: std(crateTex(), 0.88, 0.02),
     redBox: std(redBoxTex(), 0.5, 0.42),
+    blueBox: std(blueBoxTex(), 0.5, 0.42),
     door: std(doorTex(), 0.46, 0.36),
+    blueDoor: std(blueDoorTex(), 0.46, 0.36),
+    tankWhite: std(tankWhiteTex(), 0.42, 0.48),
+    tankBand: std(tankBandTex(), 0.4, 0.35),
+    craneYellow: std(craneYellowTex(), 0.48, 0.4),
+    safetyYellow: std(safetyYellowTex(), 0.55, 0.12),
+    columnYellow: std(columnYellowTex(), 0.5, 0.28),
+    greenWall: std(greenWallTex(), 0.72, 0.06),
+    aSign: std(aSignTex(), 0.5, 0.2),
     grate: std(grateTex(), 0.4, 0.55),
     glass: new THREE.MeshStandardMaterial({
       color: 0xc9e0ea,

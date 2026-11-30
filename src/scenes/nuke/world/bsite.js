@@ -1,6 +1,7 @@
-// B 区：反应罐、毒桶、贴墙管道、消毒门框、观察窗。罐顶可站，其余只是视觉。
+// B 区：反应罐、毒桶、贴墙管道、消毒门框、观察窗、绿墙、黄柱、红大箱、斜坡底卷帘。
+// 罐顶和大箱顶可站，大箱和立柱挡人。墙板和卷帘只是视觉。
 import * as THREE from 'three';
-import { MARKS, ZONES, B_Y, FLOOR_Y, SLAB } from '../layout.js';
+import { MARKS, ZONES, RAMPS, B_Y, FLOOR_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
 function zoneByName(name) {
@@ -48,7 +49,7 @@ function buildReactor(ctx) {
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.12, 18), kit.hazard);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.12, 18), kit.safetyYellow);
   band.position.set(c.x, B_Y + h * 0.55, c.z);
   band.castShadow = true;
   group.add(band);
@@ -173,6 +174,129 @@ function fixture(ctx, color, x, y, z) {
   ctx.group.add(mesh);
 }
 
+function subtractSpans(a, b, skips) {
+  let parts = [[a, b]];
+  for (const [c, d] of skips) {
+    const next = [];
+    for (const [s0, s1] of parts) {
+      if (d <= s0 || c >= s1) {
+        next.push([s0, s1]);
+        continue;
+      }
+      if (c > s0 + 0.04) next.push([s0, c]);
+      if (d < s1 - 0.04) next.push([d, s1]);
+    }
+    parts = next;
+  }
+  return parts;
+}
+
+function windowSpan(target) {
+  const room = zoneByName('观察室');
+  if (!room || !target) return null;
+  const edge = edgeToward(room, target);
+  const info = edgeWalls(room, edge, B_Y);
+  let span = null;
+  for (const seg of info.covered) {
+    if (!span || seg[1] - seg[0] > span[1] - span[0]) span = seg;
+  }
+  if (!span) return null;
+  return [span[0], span[1]];
+}
+
+function buildGreenWalls(ctx, site) {
+  const { volume, kit } = ctx;
+  const y0 = B_Y + 0.06;
+  const y1 = B_Y + 2.75;
+  const t = 0.07;
+  const glass = windowSpan(site);
+  const skips = glass ? [[glass[0] - 0.05, glass[1] + 0.05]] : [];
+  // 墙往正方向加厚 0.6。西、北内侧面在区域边内侧 0.62，东墙内侧面贴着 x=20。
+  const faces = [
+    ['west', site.x0 + 0.62, site.x0 + 0.62 + t, 'x'],
+    ['east', site.x1 - 0.02 - t, site.x1 - 0.02, 'x'],
+    ['north', site.z0 + 0.62, site.z0 + 0.62 + t, 'z'],
+  ];
+  for (const [edge, a, b, axis] of faces) {
+    const info = edgeWalls(site, edge, B_Y);
+    for (const seg of info.covered) {
+      const pieces = subtractSpans(seg[0] + 0.12, seg[1] - 0.12, edge === 'east' ? skips : []);
+      for (const [s0, s1] of pieces) {
+        if (s1 - s0 < 0.45) continue;
+        if (axis === 'x') volume(a, b, y0, y1, s0, s1, kit.greenWall);
+        else volume(s0, s1, y0, y1, a, b, kit.greenWall);
+      }
+    }
+  }
+  // 观察窗下沿留一截绿板，顶面低于玻璃，不挡住窗口。
+  if (glass) {
+    volume(site.x1 - 0.02 - t, site.x1 - 0.02, B_Y + 0.06, B_Y + 1.02, glass[0] + 0.15, glass[1] - 0.15, kit.greenWall);
+  }
+  // 南墙西段在 z=25.4，东段在 z=26。让开通风口和反应罐。
+  const tank = MARKS.bCanister;
+  const westStop = Math.min(tank.x - tankR() - 0.3, 12.7);
+  if (westStop > site.x0 + 1) {
+    volume(site.x0 + 0.85, westStop, y0, y1, 25.4 - 0.03 - t, 25.4 - 0.03, kit.greenWall);
+  }
+  volume(17.45, site.x1 - 0.3, y0, y1, site.z1 - 0.03 - t, site.z1 - 0.03, kit.greenWall);
+}
+
+function tankR() {
+  return 1.05;
+}
+
+function buildColumns(ctx) {
+  const { box, solid, kit } = ctx;
+  const s = 0.32;
+  const h = 2.85;
+  const posts = [
+    [3.05, 9.15],
+    [18.7, 9.15],
+    [3.05, 25.05],
+    [18.7, 25.7],
+  ];
+  for (const [x, z] of posts) {
+    box(s, h, s, kit.columnYellow, x, B_Y + h / 2, z);
+    solid(x - s / 2, x + s / 2, z - s / 2, z + s / 2, B_Y, B_Y + h);
+  }
+}
+
+function buildBigBox(ctx) {
+  const { box, platform, solid, kit } = ctx;
+  const w = 2.6;
+  const h = 2.2;
+  const d = 2.4;
+  const x = 4.15;
+  const z = 21;
+  box(w, h, d, kit.redBox, x, B_Y + h / 2, z);
+  const face = box(0.04, 1.35, 1.45, kit.dark, x + w / 2 + 0.03, B_Y + 1.15, z);
+  if (face) face.castShadow = false;
+  platform(x - w / 2, x + w / 2, z - d / 2, z + d / 2, B_Y + h, B_Y);
+  solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, B_Y, B_Y + h);
+}
+
+function buildRampShutter(ctx) {
+  const { kit, box, group } = ctx;
+  const ramp = RAMPS.find((r) => r.kind === 'hazard') || RAMPS[0];
+  if (!ramp) return;
+  // 卷帘收在坡底落点上方。侧轨贴边，帘布不落到人的高度，不加 solid。
+  const z = ramp.z0 - 0.25;
+  const x0 = ramp.x0 + 0.45;
+  const x1 = ramp.x1 - 1.15;
+  if (x1 - x0 < 2) return;
+  const doorH = 2.7;
+  const rollY = B_Y + doorH;
+  box(0.08, doorH, 0.08, kit.metal, x0, B_Y + doorH / 2, z);
+  box(0.08, doorH, 0.08, kit.metal, x1, B_Y + doorH / 2, z);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, x1 - x0, 10), kit.metal);
+  roll.rotation.z = Math.PI / 2;
+  roll.position.set((x0 + x1) / 2, rollY, z);
+  roll.castShadow = true;
+  roll.receiveShadow = true;
+  group.add(roll);
+  box(x1 - x0 - 0.12, 0.3, 0.04, kit.safetyYellow, (x0 + x1) / 2, rollY - 0.22, z);
+}
+
 function buildLights(ctx) {
   const { group } = ctx;
   const can = MARKS.bCanister;
@@ -198,5 +322,11 @@ export function buildBSite(ctx) {
   buildPipes(ctx);
   buildDecon(ctx, site);
   buildWindow(ctx, site);
+  if (site) {
+    buildGreenWalls(ctx, site);
+    buildColumns(ctx);
+    buildBigBox(ctx);
+  }
+  buildRampShutter(ctx);
   buildLights(ctx);
 }

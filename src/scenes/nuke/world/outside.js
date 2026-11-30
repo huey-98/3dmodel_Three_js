@@ -1,4 +1,5 @@
-// 外场：筒仓、两只红箱、车库门框与屋架、水泥挡和围栏。碰撞只有筒身环和红箱顶面。
+// 外场：筒仓、红箱、蓝箱、车库门框与屋架、水泥挡、围栏和路缘线。
+// 碰撞有筒身环、红箱顶面、蓝箱箱体和顶面。路缘线不挡人。
 import * as THREE from 'three';
 import { MARKS, FLOORS, CEILS, FLOOR_Y, MEZZ_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
@@ -41,7 +42,7 @@ function buildSilo(ctx) {
   // 筒身停在楼板底以下 2 厘米，避免和筒仓顶楼板共面闪烁。碰撞仍顶到楼板底。
   const h = Math.max(0.2, y1 - y0 - 0.02);
   cyl(group, r, r, h, kit.concrete, s.x, y0 + h / 2, s.z, 24);
-  cyl(group, r + 0.05, r + 0.05, 0.22, kit.hazard, s.x, y0 + 1.15, s.z, 24);
+  cyl(group, r + 0.05, r + 0.05, 0.22, kit.safetyYellow, s.x, y0 + 1.15, s.z, 24);
   cyl(group, r + 0.08, r + 0.14, 0.28, kit.concrete, s.x, y0 + 0.14, s.z, 24);
   siloRing(solid, s.x, s.z, r, y0, y1);
 }
@@ -58,6 +59,37 @@ function buildRedBoxes(ctx) {
     const face = box(0.04, 1.7, 1.1, kit.dark, x + w / 2 + 0.045, FLOOR_Y + 1.15, z);
     if (face) face.castShadow = false;
     platform(x - w / 2, x + w / 2, z - d / 2, z + d / 2, FLOOR_Y + h, FLOOR_Y);
+  }
+}
+
+function buildBlueBox(ctx) {
+  const { box, platform, solid, kit } = ctx;
+  const red = MARKS.tRed;
+  const w = 2.6;
+  const h = 2.6;
+  const d = 2.4;
+  const x = red.x + w + 0.4;
+  const z = red.z;
+  box(w, h, d, kit.blueBox, x, FLOOR_Y + h / 2, z);
+  const face = box(1.15, 1.7, 0.04, kit.dark, x, FLOOR_Y + 1.15, z + d / 2 + 0.03);
+  if (face) face.castShadow = false;
+  platform(x - w / 2, x + w / 2, z - d / 2, z + d / 2, FLOOR_Y + h, FLOOR_Y);
+  solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, FLOOR_Y, FLOOR_Y + h);
+}
+
+function buildCurbLines(ctx) {
+  const { box, kit } = ctx;
+  const mat = kit.safetyYellow.clone();
+  mat.polygonOffset = true;
+  mat.polygonOffsetFactor = -3;
+  mat.polygonOffsetUnits = -3;
+  const y = FLOOR_Y + 0.012;
+  const south = box(34, 0.012, 0.14, mat, 4, y, 58.4);
+  const lane = box(12, 0.012, 0.12, mat, 8, y, 50.6);
+  const tick = box(0.12, 0.012, 1.4, mat, -3.6, y, 57.2);
+  for (const line of [south, lane, tick]) {
+    if (!line) continue;
+    line.castShadow = false;
   }
 }
 
@@ -159,6 +191,8 @@ function buildYard(ctx) {
 export function buildOutside(ctx) {
   buildSilo(ctx);
   buildRedBoxes(ctx);
+  buildBlueBox(ctx);
+  buildCurbLines(ctx);
   buildGarage(ctx);
   buildYard(ctx);
 }
