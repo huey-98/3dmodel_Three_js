@@ -1,7 +1,7 @@
 // A 区视觉：铁皮屋、橙色吱吱门、黄栏杆、反应罐、吊车梁、天堂栏板。
-// 额外碰撞：反应罐顶面、铁皮屋门前的木箱、布局没做栏板时的天堂 solid。
+// 额外碰撞：反应罐顶面、铁皮屋门前的木箱。
 import * as THREE from 'three';
-import { MARKS, WALLS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB, VOID_Y } from '../layout.js';
+import { MARKS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
 function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 16) {
@@ -142,63 +142,6 @@ function buildRafters(ctx) {
   }
 }
 
-function railExists(x0, x1, z0, z1) {
-  const ax0 = Math.min(x0, x1);
-  const ax1 = Math.max(x0, x1);
-  const az0 = Math.min(z0, z1);
-  const az1 = Math.max(z0, z1);
-  const longX = ax1 - ax0 >= az1 - az0;
-  for (const w of WALLS) {
-    const bottom = w.bottom != null ? w.bottom : VOID_Y;
-    const top = w.top != null ? w.top : Infinity;
-    if (top <= MEZZ_Y + 0.2 || bottom >= MEZZ_Y + 1.0) continue;
-    const wx0 = Math.min(w.x0, w.x1);
-    const wx1 = Math.max(w.x0, w.x1);
-    const wz0 = Math.min(w.z0, w.z1);
-    const wz1 = Math.max(w.z0, w.z1);
-    if (longX) {
-      const near = wz1 >= az0 - 0.9 && wz0 <= az1 + 0.9;
-      const ox = Math.min(ax1, wx1) - Math.max(ax0, wx0);
-      if (near && ox > (ax1 - ax0) * 0.45) return true;
-    } else {
-      const near = wx1 >= ax0 - 0.9 && wx0 <= ax1 + 0.9;
-      const oz = Math.min(az1, wz1) - Math.max(az0, wz0);
-      if (near && oz > (az1 - az0) * 0.45) return true;
-    }
-  }
-  return false;
-}
-
-function addHeavenRail(ctx, x0, x1, z0, z1) {
-  if (Math.abs(x1 - x0) < 0.45 || Math.abs(z1 - z0) < 0.45) return;
-  if (railExists(x0, x1, z0, z1)) return;
-  const { volume, solid, kit } = ctx;
-  volume(x0, x1, MEZZ_Y, MEZZ_Y + 1.05, z0, z1, kit.panel);
-  volume(x0, x1, MEZZ_Y + 1.05, MEZZ_Y + 1.2, z0, z1, kit.hazard);
-  solid(x0, x1, z0, z1, MEZZ_Y, MEZZ_Y + 1.2);
-}
-
-function buildHeavenRails(ctx) {
-  const src = MARKS.heaven;
-  const h = {
-    x0: Math.min(src.x0, src.x1),
-    x1: Math.max(src.x0, src.x1),
-    z0: Math.min(src.z0, src.z1),
-    z1: Math.max(src.z0, src.z1),
-  };
-  const t = 0.8;
-  const span = h.x1 - h.x0;
-  const gap = Math.min(2.2, Math.max(1.6, span - 1.6));
-  const mid = (h.x0 + h.x1) / 2;
-  const half = gap / 2;
-  addHeavenRail(ctx, h.x0, h.x1, h.z0 - t, h.z0);
-  addHeavenRail(ctx, h.x0 - t, h.x0, h.z0 - t, h.z1 + t);
-  addHeavenRail(ctx, h.x1, h.x1 + t, h.z0 - t, h.z1 + t);
-  // 南缘中段留缺口，不加板。
-  addHeavenRail(ctx, h.x0, mid - half, h.z1, h.z1 + t);
-  addHeavenRail(ctx, mid + half, h.x1, h.z1, h.z1 + t);
-}
-
 export function buildASite(ctx) {
   buildHut(ctx);
   buildHutCrates(ctx);
@@ -207,5 +150,4 @@ export function buildASite(ctx) {
   buildCanisters(ctx);
   buildCrane(ctx);
   buildRafters(ctx);
-  buildHeavenRails(ctx);
 }

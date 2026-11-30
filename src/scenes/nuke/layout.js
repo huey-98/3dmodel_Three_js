@@ -25,7 +25,7 @@ export const MARKS = {
   garage: { x0: 26, x1: 38, z0: 44, z1: 56 },
   hut: { x0: -4, x1: 6, z0: 22, z1: 32 },
   squeaky: { x0: -4, x1: 6, z0: 14, z1: 22 },
-  heaven: { x0: 20, x1: 32, z0: 12, z1: 18 },
+  heaven: { x0: 20, x1: 32, z0: 12, z1: 16 },
   rafters: { x0: 8, x1: 22, z0: 10, z1: 14 },
   catwalk: { x0: -8, x1: 22, z0: 40, z1: 44 },
   lobbyRoof: { x0: -16, x1: -2, z0: 26, z1: 42 },
@@ -243,11 +243,8 @@ export const WALLS = [
   ...alongZ(12, 33, 36, [], U),
   ...alongX(35.4, 12, 16, [], U),
   ...alongX(33, 12, 15.2, [], U),
-  { x0: 19.2, x1: 20, z0: 15.2, z1: 18.8, bottom: MEZZ_Y, top: MEZZ_Y + 1.2, kind: 'metal' },
   ...alongX(11.2, 20, 32, [], RAIL),
-  { x0: 32, x1: 32.8, z0: 14.8, z1: 18.8, bottom: MEZZ_Y, top: MEZZ_Y + 1.2, kind: 'metal' },
-  ...alongX(18, 20, 24.9, [], RAIL),
-  ...alongX(18, 27.1, 32, [], RAIL),
+  ...alongX(16, 20.4, 24.9, [], RAIL),
   ...alongX(7.4, 32, 44, [], RAIL),
   ...alongZ(43.4, 8, 15.5, [], RAIL),
 ];
@@ -260,7 +257,8 @@ export const MASS = [
 ];
 
 export const CEILS = [
-  { x0: -16, x1: -4, z0: 14, z1: 26, bottom: 4, kind: 'concrete' },
+  { x0: -16, x1: -8, z0: 14, z1: 26, bottom: 4, kind: 'concrete' },
+  { x0: -8, x1: -4, z0: 14, z1: 19, bottom: 4, kind: 'concrete' },
   { x0: -16, x1: -4, z0: 2, z1: 14, bottom: 4, kind: 'panel' },
   { x0: -4, x1: 5, z0: 2, z1: 14, bottom: 4, kind: 'panel' },
   { x0: 5, x1: 15, z0: 2, z1: 8, bottom: 4, kind: 'panel' },
