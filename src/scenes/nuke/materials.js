@@ -1,0 +1,205 @@
+// 雪松溪核电站的运行时材质。晴天清水混凝土、白墙板、安全色，不是沙漠也不是锈蚀废土。
+import * as THREE from 'three';
+import { canvasTex } from '@shared/canvasTex.js';
+
+function speckle(ctx, w, h, count, alpha) {
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = `rgba(20,28,36,${(Math.random() * alpha).toFixed(3)})`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+    ctx.fillStyle = `rgba(236,242,246,${(Math.random() * alpha).toFixed(3)})`;
+    ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+}
+
+function concreteTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d5dae0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(92,102,112,0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.moveTo(w / 2, 0);
+    ctx.lineTo(w / 2, h);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(70,78,88,0.28)';
+    ctx.beginPath();
+    ctx.arc(28, 36, 2.2, 0, Math.PI * 2);
+    ctx.arc(96, 88, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    speckle(ctx, w, h, 80, 0.16);
+  });
+}
+
+function panelTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#f3f5f7';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(168,176,184,0.95)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, w - 8, h / 2 - 8);
+    ctx.strokeRect(4, h / 2 + 4, w - 8, h / 2 - 8);
+    speckle(ctx, w, h, 30, 0.08);
+  });
+}
+
+function metalTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#8f989f';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x++) {
+      const s = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 8);
+      ctx.fillStyle = `rgba(255,255,255,${(0.22 * s).toFixed(3)})`;
+      ctx.fillRect(x, 0, 1, h);
+    }
+  });
+}
+
+function hazardTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const yellow = Math.floor((x + y) / 8) % 2 === 0;
+        const i = (y * w + x) * 4;
+        img.data[i] = yellow ? 240 : 22;
+        img.data[i + 1] = yellow ? 195 : 24;
+        img.data[i + 2] = yellow ? 26 : 28;
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+}
+
+function yardTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c7ced4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(86,96,106,0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(w, 4);
+    ctx.moveTo(4, 0);
+    ctx.lineTo(4, h);
+    ctx.stroke();
+    speckle(ctx, w, h, 50, 0.12);
+  });
+}
+
+function roofTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#d7dde2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(120,130,140,0.35)';
+    for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+  });
+}
+
+function crateTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#c6a36c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(92,64,32,0.28)';
+    for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 2);
+    speckle(ctx, w, h, 24, 0.12);
+  });
+}
+
+function redBoxTex() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d1252b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(86,12,16,0.4)';
+    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 3, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(0, Math.floor(h * 0.46), w, 5);
+  });
+}
+
+function doorTex() {
+  return canvasTex(64, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#e36a1c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(112,48,12,0.55)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 8, w - 12, h / 2 - 14);
+    ctx.strokeRect(6, h / 2 + 6, w - 12, h / 2 - 14);
+    ctx.fillStyle = 'rgba(255,214,170,0.2)';
+    ctx.fillRect(8, 12, w - 16, 8);
+  });
+}
+
+function grateTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#1a1e22';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#8d969e';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= w; i += 8) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, h);
+      ctx.moveTo(0, i);
+      ctx.lineTo(w, i);
+      ctx.stroke();
+    }
+  });
+}
+
+function toxicTex() {
+  return canvasTex(64, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#3f8f46';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#d5de3e';
+    ctx.fillRect(0, Math.floor(h * 0.38), w, 8);
+    ctx.fillStyle = 'rgba(12,40,16,0.35)';
+    ctx.fillRect(0, h - 8, w, 8);
+    speckle(ctx, w, h, 20, 0.14);
+  });
+}
+
+function std(map, roughness, metalness) {
+  return new THREE.MeshStandardMaterial({ map, roughness, metalness });
+}
+
+export function createNukeKit() {
+  const concreteMap = concreteTex();
+  const kit = {
+    concrete: std(concreteMap, 0.92, 0.02),
+    panel: std(panelTex(), 0.74, 0.04),
+    metal: std(metalTex(), 0.42, 0.58),
+    hazard: std(hazardTex(), 0.52, 0.18),
+    yard: std(yardTex(), 0.9, 0.02),
+    roof: std(roofTex(), 0.55, 0.32),
+    dark: new THREE.MeshStandardMaterial({ color: 0x262c32, roughness: 0.96, metalness: 0.05 }),
+    crate: std(crateTex(), 0.88, 0.02),
+    redBox: std(redBoxTex(), 0.5, 0.42),
+    door: std(doorTex(), 0.46, 0.36),
+    grate: std(grateTex(), 0.4, 0.55),
+    glass: new THREE.MeshStandardMaterial({
+      color: 0xc9e0ea,
+      transparent: true,
+      opacity: 0.35,
+      roughness: 0.08,
+      metalness: 0.12,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    toxic: std(toxicTex(), 0.48, 0.12),
+    trim: new THREE.MeshStandardMaterial({ color: 0xd5dde4, roughness: 0.36, metalness: 0.4 }),
+    mass: std(concreteMap, 0.95, 0.03),
+    beam: new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.38, metalness: 0.62 }),
+  };
+  kit.mass.color.set(0xb7c0c8);
+  for (const mat of Object.values(kit)) {
+    if (mat && mat.map) {
+      mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
+      mat.map.needsUpdate = true;
+    }
+  }
+  return kit;
+}

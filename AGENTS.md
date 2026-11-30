@@ -8,14 +8,15 @@
 
 | 要做的事 | 打开 |
 | --- | --- |
-| 确认项目是什么、怎么运行、两个场景各做什么 | [doc/overview.md](doc/overview.md) |
+| 确认项目是什么、怎么运行、三个场景各做什么 | [doc/overview.md](doc/overview.md) |
 | 改目录结构、Vite 入口、渲染器、键位、碰撞或角色动画接口 | [doc/architecture.md](doc/architecture.md) |
 | 改共享角色、贴图助手、第一人称、游玩设置或性能面板 | [doc/shared.md](doc/shared.md) |
 | 改荒漠迷城的街区、贴图、碰撞、棚内镜头、CT 干员或武器 | [doc/bazaar.md](doc/bazaar.md) |
 | 改炙热沙城的地图拓扑、门洞、可跳平台、出生点或点位 HUD | [doc/dust2.md](doc/dust2.md) |
+| 改核子危机的楼层、路线、出生点或点位 HUD | [doc/nuke.md](doc/nuke.md) |
 | 看文档目录 | [doc/README.md](doc/README.md) |
 
-场景之间不互相引用。改某个场景时只读该场景文档和它用到的共享模块；共享模块的签名被两个场景使用时，同时看 [doc/shared.md](doc/shared.md) 和调用方。
+场景之间不互相引用。改某个场景时只读该场景文档和它用到的共享模块；共享模块的签名被三个场景使用时，同时看 [doc/shared.md](doc/shared.md) 和调用方。
 
 ## 仓库分层
 
@@ -38,7 +39,7 @@ src/scenes/<name>/ 单个场景的页面和逻辑（内部可再分子文件夹�
 - 使用 JavaScript ESM（`package.json` 的 `"type": "module"`）。不引入 TypeScript、UI 框架或状态库。
 - 运行时依赖保持为 `three`。新增 npm 包前先确认现有 Three.js API 做不到。
 - import 写明 `.js` 后缀。共享代码用别名：`import { createPerfStats } from '@shared/perfStats.js'`。`@shared` 由 `vite.config.js` 和 `jsconfig.json` 一起指向 `src/shared`。
-- 场景只 import 自己的模块和 `@shared`。`bazaar` 与 `dust2` 不互相引用。
+- 场景只 import 自己的模块和 `@shared`。`bazaar`、`dust2` 与 `nuke` 不互相引用。
 
 ### 场景怎么加
 
@@ -61,11 +62,11 @@ src/scenes/<name>/ 单个场景的页面和逻辑（内部可再分子文件夹�
 - WASD 相对相机，方向键是世界方向且优先于 WASD。
 - Shift 加速，空格跳跃。方向键和空格要 `preventDefault`。窗口失焦时清空按键。
 - 水平碰撞是 AABB：`{ minX, maxX, minZ, maxZ }`。先试整步，再试只改 X、只改 Z。
-- 高度单独计算。荒漠迷城的地面与可站平台见 [doc/bazaar.md](doc/bazaar.md)，Dust2 的楼板、楼梯和坡道见 [doc/dust2.md](doc/dust2.md)。
+- 高度单独计算。荒漠迷城的地面与可站平台见 [doc/bazaar.md](doc/bazaar.md)，炙热沙城的楼板、楼梯和坡道见 [doc/dust2.md](doc/dust2.md)，核子危机的楼层、路线和出生点见 [doc/nuke.md](doc/nuke.md)。
 
 ### 角色
 
-`createCsT()` 的 `update(dt, moving = false)` 处理待机与行走动画。修改共享接口时同时检查 Dust2 的玩家角色与荒漠迷城的非玩家角色调用。荒漠迷城的玩家角色由本地 `createCtOperator()` 提供。
+`createCsT()` 的 `update(dt, moving = false)` 处理待机与行走动画。修改共享接口时同时检查炙热沙城与核子危机的玩家角色，以及荒漠迷城的非玩家角色调用。荒漠迷城的玩家角色由本地 `createCtOperator()` 提供。
 
 ### 改完代码之后
 
