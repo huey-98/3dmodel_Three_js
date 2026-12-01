@@ -122,6 +122,10 @@ function buildLockers(ctx) {
     box(0.04, 0.14, 0.04, kit.trim, x - depth / 2 - 0.02, FLOOR_Y + 1.05, z);
     z += width + 0.04;
   }
+  const glass = ctx.volume(37.3, 39.3, FLOOR_Y + 1.15, FLOOR_Y + 2.45, room.z1 - 0.08, room.z1 - 0.02, kit.glass);
+  if (glass) {
+    glass.castShadow = false;
+  }
 }
 
 export function buildInterior(ctx) {

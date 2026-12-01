@@ -2,7 +2,7 @@
 
 本文件记录 `src/scenes/nuke/` 与真实 CS2 de_nuke 的差异和分阶段方案。按仓库约定放在 `plans/`，不写进 `doc/`。
 
-**2026-11-30 断点：** 第一阶段外观已落地，第二、三阶段还没改 `layout.js`。续做前先读 [nuke-checkpoint.md](nuke-checkpoint.md)，不要重做 P1。
+**2026-12-01：** 第一到第三阶段都已落地。出生点、密道和地下路线以 [nuke-checkpoint.md](nuke-checkpoint.md) 和 `doc/nuke.md` 为准，不要按本文第二节的「现状」重做。
 
 ## 一、核对依据
 

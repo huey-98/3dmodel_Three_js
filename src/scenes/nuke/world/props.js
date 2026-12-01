@@ -24,6 +24,21 @@ function letterTex(ch, color) {
   });
 }
 
+function plaqueTex(ch) {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c81018';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#f7f8fa';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#f7f8fa';
+    ctx.font = 'bold 78px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, w / 2, h / 2 + 4);
+  });
+}
+
 function signTex() {
   return canvasTex(256, 64, (ctx, w, h) => {
     ctx.fillStyle = '#e7eef3';
@@ -79,7 +94,7 @@ export function buildProps(ctx) {
     putDecal(group, 'A', spot.x, a.y ?? FLOOR_Y, spot.z, 3.4, '#f4f7fa');
   }
   if (b) {
-    const spot = clearOfTank(b.x, b.z, MARKS.bCanister, 1.3, 4.2);
+    const spot = clearOfTank(b.x, b.z, MARKS.bCanister, 1.45, 4.2);
     putDecal(group, 'B', spot.x, b.y ?? B_Y, spot.z, 4.2, '#f0f3c8');
   }
 
@@ -94,4 +109,42 @@ export function buildProps(ctx) {
   sign.castShadow = true;
   sign.receiveShadow = true;
   group.add(sign);
+
+  const { box, platform, solid, kit } = ctx;
+  const bags = [
+    [19.1, 24.3, 0.9, 0.48],
+    [18.2, 23.4, 0.85, 0.42],
+  ];
+  for (const [bx, bz, bw, bh] of bags) {
+    box(bw, bh, 0.55, kit.crate, bx, FLOOR_Y + bh / 2, bz);
+    platform(bx - bw / 2, bx + bw / 2, bz - 0.28, bz + 0.28, FLOOR_Y + bh, FLOOR_Y);
+    solid(bx - bw / 2, bx + bw / 2, bz - 0.28, bz + 0.28, FLOOR_Y, FLOOR_Y + bh);
+  }
+
+  const ct = zoneByName('警家');
+  if (ct) {
+    const cx = 46.2;
+    const cz = 19;
+    const cw = 1.3;
+    const ch = 1.15;
+    const cd = 0.9;
+    box(cw, ch, cd, kit.redBox, cx, FLOOR_Y + ch / 2, cz);
+    platform(cx - cw / 2, cx + cw / 2, cz - cd / 2, cz + cd / 2, FLOOR_Y + ch, FLOOR_Y);
+    solid(cx - cw / 2, cx + cw / 2, cz - cd / 2, cz + cd / 2, FLOOR_Y, FLOOR_Y + ch);
+  }
+
+  const aMat = new THREE.MeshStandardMaterial({ map: plaqueTex('A'), roughness: 0.5, metalness: 0.16 });
+  const aPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.72), aMat);
+  aPlaque.position.set(10.35, FLOOR_Y + 1.7, 18.2);
+  aPlaque.castShadow = true;
+  group.add(aPlaque);
+
+  const bSite = zoneByName('B 包点');
+  if (bSite) {
+    const bMat = new THREE.MeshStandardMaterial({ map: plaqueTex('B'), roughness: 0.5, metalness: 0.16 });
+    const bPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.08), bMat);
+    bPlaque.position.set((bSite.x0 + bSite.x1) / 2, B_Y + 1.85, bSite.z0 + 0.7);
+    bPlaque.castShadow = true;
+    group.add(bPlaque);
+  }
 }
