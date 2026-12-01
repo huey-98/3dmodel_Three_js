@@ -32,7 +32,7 @@ src/scenes/dust2/
   world.js / world/        世界组装入口及分节
 src/scenes/nuke/
   main.js                  页面入口：出生点、输入、碰撞、镜头和点位 HUD
-  layout.js                楼板、直梯、斜坡、墙体、房间、出生点和区域数据
+  layout.js                楼板、爬梯、密道楼梯、斜坡、墙体、房间、出生点和区域数据
   physics.js               AABB 碰撞、脚底感知地面高度、区域与镜头射线
   materials.js             贴图与材质包
   world.js / world/        世界组装入口及分节

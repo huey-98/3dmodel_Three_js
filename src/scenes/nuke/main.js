@@ -7,8 +7,8 @@ import { createPlaySettings } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
 import { SPAWNS } from './layout.js';
-import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside } from './physics.js';
+import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
+import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside, ladderAt } from './physics.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb7c6d4);
@@ -108,6 +108,7 @@ const camDir = new THREE.Vector3();
 let feetY = spawn.y;
 let grounded = true;
 let jumpVel = 0;
+let climbLock = 0;
 let elapsed = 0;
 let last = performance.now();
 
@@ -147,9 +148,68 @@ function animate(now) {
   const worldDir = arrowX !== 0 || arrowZ !== 0;
   const ix = worldDir ? arrowX : wasdX;
   const iz = worldDir ? arrowZ : wasdZ;
+  if (climbLock > 0) climbLock = Math.max(0, climbLock - dt);
 
+  // 爬梯：W / ↑ 向上，S / ↓ 向下。人已经在梯身上（z 贴近梯柱）时，到顶再按向上才跨上平台。
+  const wantUp = keys.has('KeyW') || keys.has('ArrowUp');
+  const wantDown = keys.has('KeyS') || keys.has('ArrowDown');
+  const lad = climbLock > 0 ? null : ladderAt(world, p.x, p.z, feetY);
+  const supportedTop = lad
+    && groundAt(world, p.x, p.z, PERSON_R, lad.top) >= lad.top - 0.25;
+  let onLadder = false;
   let moving = false;
-  if (ix !== 0 || iz !== 0) {
+  if (lad && (
+    (wantDown && feetY > lad.bottom + 0.12)
+    || (wantUp && feetY < lad.top - 0.2)
+    || (feetY > lad.bottom + 0.18 && !supportedTop)
+  )) {
+    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const climbRate = (sprint ? CLIMB_SPEED * RUN_SPEED / WALK_SPEED : CLIMB_SPEED) * settings.moveScale();
+    const climb = (wantUp ? 1 : 0) - (wantDown ? 1 : 0);
+    let nextY = feetY + climb * climbRate * dt;
+    if (nextY > lad.top) nextY = lad.top;
+    if (nextY < lad.bottom) nextY = lad.bottom;
+    const exitGround = groundAt(world, lad.exitX, lad.exitZ, PERSON_R, lad.top);
+    const onLine = Math.abs(p.z - lad.z) < 0.28;
+    const canMount = onLine && wantUp && nextY >= lad.top - 0.05
+      && exitGround >= lad.top - 0.25
+      && !blockedAt(world, lad.exitX, lad.exitZ, PERSON_R, lad.top);
+    if (jumpRequested) {
+      jumpRequested = false;
+      const ax = p.x - lad.exitX;
+      const az = p.z - lad.exitZ;
+      const len = Math.hypot(ax, az) || 1;
+      p.x += (ax / len) * 0.7;
+      p.z += (az / len) * 0.7;
+      feetY = nextY;
+      jumpVel = JUMP_SPEED * 0.55;
+      grounded = false;
+      climbLock = 0.45;
+    } else if (canMount) {
+      p.x = lad.exitX;
+      p.z = lad.exitZ;
+      feetY = exitGround;
+      grounded = true;
+      jumpVel = 0;
+    } else if (nextY <= lad.bottom + 0.02 && !wantUp) {
+      feetY = nextY;
+    } else {
+      onLadder = true;
+      feetY = nextY;
+      p.z = lad.z;
+      const strafe = worldDir ? arrowX : wasdX;
+      if (strafe !== 0) {
+        tryMove(Math.sign(strafe) * WALK_SPEED * settings.moveScale() * dt, 0);
+        p.z = lad.z;
+        moving = true;
+      }
+      if (climb !== 0) moving = true;
+      person.group.rotation.y = lad.yaw;
+      grounded = true;
+      jumpVel = 0;
+    }
+  }
+  if (!onLadder && (ix !== 0 || iz !== 0)) {
     if (worldDir) move.set(ix, 0, iz).normalize();
     else {
       camera.getWorldDirection(forward);
@@ -161,40 +221,52 @@ function animate(now) {
     }
     moving = true;
     const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN_SPEED : WALK_SPEED) * settings.moveScale();
-    tryMove(move.x * speed * dt, move.z * speed * dt);
+    const dx = move.x * speed * dt;
+    const dz = move.z * speed * dt;
+    // 没按向下时，上层平台的梯口当墙，避免直接走空。
+    const mouth = ladderAt(world, p.x + dx, p.z + dz, feetY);
+    const steppingOff = mouth
+      && !wantDown
+      && feetY >= mouth.top - 0.2
+      && groundAt(world, p.x + dx, p.z + dz, PERSON_R, mouth.top) < mouth.top - 0.25;
+    if (!steppingOff) tryMove(dx, dz);
     person.group.rotation.y = Math.atan2(move.x, move.z);
   }
   person.update(dt, moving);
 
-  // 高度：地面 / 平台 / 跳跃
-  const floorY = groundAt(world, p.x, p.z, PERSON_R, feetY);
-  if (jumpRequested) {
-    if (grounded) {
-      jumpVel = JUMP_SPEED;
-      grounded = false;
-    }
-    jumpRequested = false;
-  }
-  if (!grounded) {
-    jumpVel -= GRAVITY * dt;
-    feetY += jumpVel * dt;
-    if (jumpVel <= 0 && feetY <= floorY) {
-      feetY = floorY;
-      jumpVel = 0;
-      grounded = true;
-    }
-  // 下楼按台阶余量吸附，避免每级踏步都短暂离地。
-  } else if (feetY - floorY > STEP_UP + 0.06) {
-    grounded = false;
-    jumpVel = 0;
-  } else {
-    feetY = floorY;
-  }
-  if (grounded) {
-    p.y += (feetY - p.y) * (1 - Math.exp(-dt * 16));
-    if (Math.abs(feetY - p.y) < 0.002) p.y = feetY;
-  } else {
+  // 高度：地面 / 平台 / 跳跃。爬梯期间脚底由梯子决定，不能被脚下的低楼板拽下去。
+  if (onLadder) {
     p.y = feetY;
+  } else {
+    const floorY = groundAt(world, p.x, p.z, PERSON_R, feetY);
+    if (jumpRequested) {
+      if (grounded) {
+        jumpVel = JUMP_SPEED;
+        grounded = false;
+      }
+      jumpRequested = false;
+    }
+    if (!grounded) {
+      jumpVel -= GRAVITY * dt;
+      feetY += jumpVel * dt;
+      if (jumpVel <= 0 && feetY <= floorY) {
+        feetY = floorY;
+        jumpVel = 0;
+        grounded = true;
+      }
+    // 下楼按台阶余量吸附，避免每级踏步都短暂离地。
+    } else if (feetY - floorY > STEP_UP + 0.06) {
+      grounded = false;
+      jumpVel = 0;
+    } else {
+      feetY = floorY;
+    }
+    if (grounded) {
+      p.y += (feetY - p.y) * (1 - Math.exp(-dt * 16));
+      if (Math.abs(feetY - p.y) < 0.002) p.y = feetY;
+    } else {
+      p.y = feetY;
+    }
   }
 
   if (feetY < -13) {

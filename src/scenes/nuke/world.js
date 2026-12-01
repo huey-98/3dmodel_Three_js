@@ -1,8 +1,9 @@
-// 核子危机世界组装：楼板、墙、外场、A 区、室内、B 区、标记和远景。
+// 核子危机世界组装：楼板、墙、爬梯、外场、A 区、室内、B 区、标记和远景。
 import * as THREE from 'three';
 import { createNukeKit } from './materials.js';
 import { createWorldHelpers } from './world/helpers.js';
 import { buildFloors } from './world/floors.js';
+import { buildLadders } from './world/ladders.js';
 import { buildWalls } from './world/walls.js';
 import { buildOutside } from './world/outside.js';
 import { buildASite } from './world/asite.js';
@@ -17,15 +18,17 @@ export function createNukeWorld() {
   const group = new THREE.Group();
   const solids = [];
   const platforms = [];
+  const ladders = [];
   const rooms = ROOMS.map((r) => ({
     minX: r.x0, maxX: r.x1, minY: r.y0, maxY: r.y1, minZ: r.z0, maxZ: r.z1,
   }));
   const geoCache = new Map();
-  const ctx = { kit, group, solids, platforms, rooms, geoCache };
+  const ctx = { kit, group, solids, platforms, ladders, rooms, geoCache };
   Object.assign(ctx, createWorldHelpers(ctx));
 
   buildFloors(ctx);
   buildWalls(ctx);
+  buildLadders(ctx);
   buildOutside(ctx);
   buildASite(ctx);
   buildInterior(ctx);
@@ -37,6 +40,7 @@ export function createNukeWorld() {
     group,
     solids,
     platforms,
+    ladders,
     rooms,
     // 道具没有动画。main.js 每帧仍会调用。
     update() {},

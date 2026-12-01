@@ -94,6 +94,17 @@ export function maxRayInside(origin, dir, box) {
   return Number.isFinite(tExit) ? Math.max(0, tExit) : 0;
 }
 
+// 水平落在爬梯抓住体积里，且脚底还在梯身高度内。
+export function ladderAt(world, x, z, feet) {
+  const ladders = world.ladders;
+  if (!ladders) return null;
+  for (const lad of ladders) {
+    if (feet < lad.bottom - 0.35 || feet > lad.top + 0.25) continue;
+    if (x > lad.minX && x < lad.maxX && z > lad.minZ && z < lad.maxZ) return lad;
+  }
+  return null;
+}
+
 export function roomAt(world, x, z, y) {
   for (const room of world.rooms) {
     if (x > room.minX && x < room.maxX && z > room.minZ && z < room.maxZ
