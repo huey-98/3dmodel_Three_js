@@ -231,7 +231,9 @@ function animate(now) {
       if (dist > 1e-4) {
         camDir.multiplyScalar(1 / dist);
         const maxD = maxRayInside(controls.target, camDir, room) - 0.12;
-        camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, Math.max(0.8, maxD)));
+        // 房间比 0.8 米更近时相机留在盒子里，不再抬到 0.8 米
+        const roomD = Math.max(0, maxD);
+        camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, roomD));
       }
     }
   }

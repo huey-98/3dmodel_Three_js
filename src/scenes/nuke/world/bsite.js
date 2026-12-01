@@ -122,28 +122,18 @@ function buildDecon(ctx, target) {
   frameOpening(ctx, edge, pos, a, b, 2.35);
 }
 
+// 观察室西墙窗洞 z 跨度；门 z[16.2,19.2] 不放玻璃。
+const OBS_WINDOW_Z0 = 20.4;
+const OBS_WINDOW_Z1 = 22.8;
+
 function buildWindow(ctx, target) {
   const room = zoneByName('观察室');
   if (!room || !target) return;
   const edge = edgeToward(room, target);
-  const info = edgeWalls(room, edge, B_Y);
-  let span = null;
-  for (const seg of info.covered) {
-    if (!span || seg[1] - seg[0] > span[1] - span[0]) span = seg;
-  }
-  if (!span) {
-    const mid = (info.from + info.to) / 2;
-    span = [mid - 1.4, mid + 1.4];
-  }
-  const a = span[0] + 0.2;
-  const b = span[1] - 0.2;
-  if (b - a < 0.8) return;
-  const width = Math.min(b - a, 4.6);
-  const mid = (a + b) / 2;
-  const s0 = mid - width / 2;
-  const s1 = mid + width / 2;
-  const y0 = B_Y + 1.2;
-  const y1 = B_Y + 3.2;
+  const s0 = OBS_WINDOW_Z0;
+  const s1 = OBS_WINDOW_Z1;
+  const y0 = B_Y + 1.15;
+  const y1 = B_Y + 2.35;
   const sign = edge === 'west' || edge === 'north' ? -1 : 1;
   const pos = edge === 'west' ? room.x0 : edge === 'east' ? room.x1 : edge === 'north' ? room.z0 : room.z1;
   // 贴在朝向 B 的一侧，略离开墙面，避免和墙共面。不登记 solid。
@@ -194,14 +184,7 @@ function subtractSpans(a, b, skips) {
 function windowSpan(target) {
   const room = zoneByName('观察室');
   if (!room || !target) return null;
-  const edge = edgeToward(room, target);
-  const info = edgeWalls(room, edge, B_Y);
-  let span = null;
-  for (const seg of info.covered) {
-    if (!span || seg[1] - seg[0] > span[1] - span[0]) span = seg;
-  }
-  if (!span) return null;
-  return [span[0], span[1]];
+  return [OBS_WINDOW_Z0, OBS_WINDOW_Z1];
 }
 
 function buildGreenWalls(ctx, site) {
@@ -211,11 +194,11 @@ function buildGreenWalls(ctx, site) {
   const t = 0.07;
   const glass = windowSpan(site);
   const skips = glass ? [[glass[0] - 0.05, glass[1] + 0.05]] : [];
-  // 墙往正方向加厚 0.6。西、北内侧面在区域边内侧 0.62，东墙内侧面贴着 x=20。
   const faces = [
     ['west', site.x0 + 0.62, site.x0 + 0.62 + t, 'x'],
     ['east', site.x1 - 0.02 - t, site.x1 - 0.02, 'x'],
     ['north', site.z0 + 0.62, site.z0 + 0.62 + t, 'z'],
+    ['south', site.z1 - 0.02 - t, site.z1 - 0.02, 'z'],
   ];
   for (const [edge, a, b, axis] of faces) {
     const info = edgeWalls(site, edge, B_Y);
@@ -228,32 +211,20 @@ function buildGreenWalls(ctx, site) {
       }
     }
   }
-  // 观察窗下沿留一截绿板，顶面低于玻璃，不挡住窗口。
   if (glass) {
     volume(site.x1 - 0.02 - t, site.x1 - 0.02, B_Y + 0.06, B_Y + 1.02, glass[0] + 0.15, glass[1] - 0.15, kit.greenWall);
   }
-  // 南墙西段在 z=25.4，东段在 z=26。让开通风口和反应罐。
-  const tank = MARKS.bCanister;
-  const westStop = Math.min(tank.x - tankR() - 0.3, 12.7);
-  if (westStop > site.x0 + 1) {
-    volume(site.x0 + 0.85, westStop, y0, y1, 25.4 - 0.03 - t, 25.4 - 0.03, kit.greenWall);
-  }
-  volume(17.45, site.x1 - 0.3, y0, y1, site.z1 - 0.03 - t, site.z1 - 0.03, kit.greenWall);
 }
 
-function tankR() {
-  return 1.05;
-}
-
-function buildColumns(ctx) {
+function buildColumns(ctx, site) {
   const { box, solid, kit } = ctx;
   const s = 0.32;
   const h = 2.85;
   const posts = [
-    [3.05, 9.15],
-    [18.7, 9.15],
-    [3.05, 25.05],
-    [18.7, 25.7],
+    [site.x0 + 1.4, site.z0 + 1.4],
+    [site.x1 - 1.4, site.z0 + 1.4],
+    [site.x1 - 1.4, site.z1 - 1.8],
+    [site.x0 + 4.2, site.z1 - 1.8],
   ];
   for (const [x, z] of posts) {
     box(s, h, s, kit.columnYellow, x, B_Y + h / 2, z);
@@ -261,13 +232,13 @@ function buildColumns(ctx) {
   }
 }
 
-function buildBigBox(ctx) {
+function buildBigBox(ctx, site) {
   const { box, platform, solid, kit } = ctx;
   const w = 2.6;
   const h = 2.2;
   const d = 2.4;
-  const x = 4.15;
-  const z = 21;
+  const x = site.x0 + 2.6;
+  const z = site.z0 + 3.4;
   box(w, h, d, kit.redBox, x, B_Y + h / 2, z);
   const face = box(0.04, 1.35, 1.45, kit.dark, x + w / 2 + 0.03, B_Y + 1.15, z);
   if (face) face.castShadow = false;
@@ -324,8 +295,11 @@ export function buildBSite(ctx) {
   buildWindow(ctx, site);
   if (site) {
     buildGreenWalls(ctx, site);
-    buildColumns(ctx);
-    buildBigBox(ctx);
+    buildColumns(ctx, site);
+    buildBigBox(ctx, site);
+    const east = edgeWalls(site, 'east', B_Y);
+    const door = largestGap(east, 2);
+    if (door) frameOpening(ctx, 'east', site.x1, door.from, door.to, 2.35);
   }
   buildRampShutter(ctx);
   buildLights(ctx);

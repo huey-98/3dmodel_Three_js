@@ -14,7 +14,7 @@ function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 16) {
 }
 
 function buildHut(ctx) {
-  const { kit, volume } = ctx;
+  const { kit, volume, box } = ctx;
   const h = MARKS.hut;
   const inset = 0.5;
   const t = 0.08;
@@ -22,9 +22,24 @@ function buildHut(ctx) {
   const y1 = HUT_Y - 0.02;
   const ix0 = h.x0 + inset + t;
   const ix1 = h.x1 - inset - t;
-  volume(h.x0 + inset, h.x0 + inset + t, y0, y1, h.z0 + 0.2, h.z1 - 0.2, kit.metal);
   volume(ix0, ix1, y0, y1, h.z0 + 0.2, h.z0 + 0.2 + t, kit.metal);
   volume(ix0, ix1, y0, y1, h.z1 - 0.2 - t, h.z1 - 0.2, kit.metal);
+
+  const westGap = largestGap(edgeWalls(h, 'west', FLOOR_Y), 1.1);
+  const wx0 = h.x0 + inset;
+  const wx1 = wx0 + t;
+  if (westGap && westGap.len < (h.z1 - h.z0) * 0.85) {
+    volume(wx0, wx1, y0, y1, h.z0 + 0.2, westGap.from - 0.04, kit.metal);
+    volume(wx0, wx1, y0, y1, westGap.to + 0.04, h.z1 - 0.2, kit.metal);
+    const jamb = 0.14;
+    const head = 1.92;
+    const fx = (wx0 + wx1) / 2;
+    box(jamb, head, jamb, kit.metal, fx, FLOOR_Y + head / 2, westGap.from);
+    box(jamb, head, jamb, kit.metal, fx, FLOOR_Y + head / 2, westGap.to);
+    volume(fx - jamb / 2, fx + jamb / 2, FLOOR_Y + head, FLOOR_Y + head + 0.1, westGap.from, westGap.to, kit.metal);
+  } else {
+    volume(wx0, wx1, y0, y1, h.z0 + 0.2, h.z1 - 0.2, kit.metal);
+  }
 
   const info = edgeWalls(h, 'east', FLOOR_Y);
   const gap = largestGap(info, 1.1);
