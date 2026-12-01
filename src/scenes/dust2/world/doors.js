@@ -67,7 +67,7 @@ function halfClosedDoor(ctx, axis, fixed, a0, a1, into, sill = 0, mat) {
 export function buildDoors(ctx) {
   const { kit, archGate, box } = ctx;
   halfClosedDoor(ctx, 'x', 26, -4, 4, 1, MID_N_Y, kit.metalDoor);
-  doubleDoor(ctx, 'x', 50, 30, 38, -1, LONG_Y, kit.metalDoor);
+  doubleDoor(ctx, 'x', 50, 27, 33, -1, LONG_Y, kit.metalDoor);
   halfClosedDoor(ctx, 'z', -9, 12, 20, 1, B_Y, kit.metalDoor);
   box(0.4, 2.2, 5.2, kit.mass, -9.1, B_Y + 3.2, 8.5);
   archGate(-30, 24, 5.7, 4.6, 0.7, 'z', kit.cave, B2_Y);

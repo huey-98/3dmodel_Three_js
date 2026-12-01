@@ -1,13 +1,14 @@
 // A 小（Short）：赭黄转角塔、Short Stairs、Lower Tunnels 拱廊。对照 CS2 从院子北望石阶。
 import * as THREE from 'three';
-import { A_SMALL_Y, A_PLAT_Y } from '../layout.js';
+import { A_SMALL_Y, A_PLAT_Y, SHORT_X1, SHORT_EAST_Z0 } from '../layout.js';
 
 export function buildShort(ctx) {
   cornerTower(ctx);
+  arcadeTowerSeal(ctx);
   passageWestBuilding(ctx);
   stairCheeks(ctx);
   lowerTunnelsArcade(ctx);
-  awningHouse(ctx);
+  shortEastBlock(ctx);
   shortDressing(ctx);
 }
 
@@ -17,7 +18,7 @@ function cornerTower(ctx) {
   const x0 = 11.4;
   const x1 = 17.2;
   const z0 = 24.2;
-  const z1 = 32.8;
+  const z1 = 27.8; // 与西侧拱廊/封缝楼南脸齐平，南面让出上 A 小楼梯的通道
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const h = 8.4;
@@ -30,18 +31,18 @@ function cornerTower(ctx) {
 
   box(0.55, h + 0.4, 0.55, kit.ochre, x0 + 0.12, y0 + h / 2, z1 - 0.12);
   box(0.7, 0.22, 0.7, kit.mass, x0 + 0.12, y0 + h + 0.28, z1 - 0.12);
+  box(0.55, h + 0.4, 0.55, kit.ochre, x1 - 0.12, y0 + h / 2, z1 - 0.12);
+  box(0.7, 0.22, 0.7, kit.mass, x1 - 0.12, y0 + h + 0.28, z1 - 0.12);
 
-  box(0.9, 0.7, 0.12, kit.recess, cx - 0.6, y0 + 2.15, z1 + 0.08);
-  box(0.7, 0.5, 0.06, kit.dark, cx - 0.6, y0 + 2.15, z1 + 0.14);
-
-  const eastFace = x1 + 0.08;
-  for (const [zy, yy] of [[27.4, y0 + 5.6], [29.2, y0 + 5.4], [26.2, y0 + 6.2]]) {
-    box(0.12, 0.85, 0.7, kit.recess, eastFace, yy, zy);
-    box(0.06, 0.65, 0.5, kit.dark, eastFace + 0.08, yy, zy);
+  for (const wx of [13.2, 15.6]) {
+    box(0.9, 0.7, 0.12, kit.recess, wx, y0 + 2.15, z1 + 0.08);
+    box(0.7, 0.5, 0.06, kit.dark, wx, y0 + 2.15, z1 + 0.14);
   }
 
-  box(0.14, 1.5, 1.1, kit.sand, eastFace, y0 + 3.4, 28.6);
-  box(0.18, 0.9, 0.9, kit.mass, x0 - 0.08, y0 + 4.8, 29.4);
+  const eastFace = x1 + 0.08;
+  box(0.12, 0.85, 0.7, kit.recess, eastFace, y0 + 5.6, 26.0);
+  box(0.06, 0.65, 0.5, kit.dark, eastFace + 0.08, y0 + 5.6, 26.0);
+  box(0.14, 1.5, 1.1, kit.sand, eastFace, y0 + 3.4, 26.0);
 
   volume(12.2, 16.6, y0 + h, y0 + h + 1.7, 24.4, 27.4, kit.ochre);
   box(4.6, 0.22, 3.2, kit.mass, 14.4, y0 + h + 1.82, 25.9);
@@ -49,6 +50,26 @@ function cornerTower(ctx) {
   // 这两块侧板是悬空桥面西沿（x=21.9..26.5 的西侧）的栏板，不随转角塔移动
   box(0.22, 5.6, 8.4, kit.ochre, 22.06, A_PLAT_Y + 2.9, 20.2);
   box(0.28, 0.22, 8.5, kit.ochre, 22.1, A_PLAT_Y + 5.8, 20.2);
+}
+
+// 拱廊东缘 x=9.6 与转角塔西缘 x=11.4 之间原来留着一条能走的缝，俯视是个缺口。
+// 用赭黄楼体把这条缝封死，南北与拱廊齐平，南面朝院子开一扇假窗。
+function arcadeTowerSeal(ctx) {
+  const { kit, box, volume, solid } = ctx;
+  const y0 = A_SMALL_Y;
+  const x0 = 9.5, x1 = 11.5;
+  const z0 = 24.2, z1 = 27.8;
+  const h = 7.2;
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+
+  solid(x0, x1, z0, z1, y0, y0 + h);
+  volume(x0, x1, y0, y0 + h, z0, z1, kit.ochre);
+  box((x1 - x0) + 0.16, 0.24, (z1 - z0) + 0.16, kit.ochre, cx, y0 + h + 0.12, cz);
+  box((x1 - x0) + 0.06, 0.14, (z1 - z0) + 0.06, kit.mass, cx, y0 + h + 0.32, cz);
+
+  box(0.9, 0.7, 0.12, kit.recess, cx, y0 + 3.4, z1 + 0.08);
+  box(0.7, 0.5, 0.06, kit.dark, cx, y0 + 3.4, z1 + 0.14);
 }
 
 // 通道西侧的实楼：底下打穿成一条东西向通道（z[19,24]，顶棚 4.4），楼身照旧压在上面。
@@ -81,8 +102,6 @@ function passageWestBuilding(ctx) {
 function stairCheeks(ctx) {
   const { kit, box, platform, solid } = ctx;
   const y0 = A_SMALL_Y;
-  box(2.15, 2.05, 2.8, kit.weathered, 25.15, y0 + 1.02, 31.35);
-  box(2.35, 0.24, 3.0, kit.weathered, 25.15, y0 + 2.12, 31.3);
   box(0.72, 1.55, 6.8, kit.weathered, 25.72, y0 + 1.72, 27.7);
   box(0.88, 0.2, 6.9, kit.weathered, 25.72, y0 + 2.55, 27.65);
   // 东侧挡墙：必须整条高度挡人。原来只登记 y[2.55,4.10] 的悬空段，
@@ -134,16 +153,49 @@ function lowerTunnelsArcade(ctx) {
   box(0.22, 0.7, 0.22, kit.weathered, 8.9, y0 + 0.35, 28.15);
 }
 
-function awningHouse(ctx) {
-  const { kit, box, volume, solid } = ctx;
+// 石板院东楼：把原 x=22 的东墙整体西压到 SHORT_X1，院子走道收到 9 m。
+// 北脸在楼梯/转角塔以南，北端落地仍通 A 小楼梯；南接到小道坡东墙。
+function shortEastBlock(ctx) {
+  const { kit, box, block } = ctx;
+  const x0 = SHORT_X1;
+  const z0 = SHORT_EAST_Z0;
+  const top = 12.0;
   const y0 = A_SMALL_Y;
-  volume(5.0, 6.5, y0, y0 + 6.4, 33.2, 38.0, kit.plaster);
-  solid(5.0, 6.5, 33.2, 38.0, y0, y0 + 6.4);
-  box(1.7, 0.12, 4.9, kit.greenPaint, 5.85, y0 + 3.55, 35.6);
-  box(1.9, 0.08, 5.1, kit.greenPaint, 5.9, y0 + 3.62, 35.6);
-  box(0.12, 1.35, 0.9, kit.shutter, 6.52, y0 + 4.55, 35.2);
-  box(0.12, 1.35, 0.9, kit.shutter, 6.52, y0 + 4.55, 36.4);
-  box(0.18, 0.12, 2.2, kit.mass, 6.5, y0 + 5.28, 35.8);
+
+  block(x0, 26.0, z0, 50, top, kit.ochre);
+  block(x0, 27.02, 50, 56, top, kit.ochre);
+  block(x0, 27.02, 56, 62, top, kit.ochre);
+
+  box(26.0 - x0 + 0.2, 0.3, 50 - z0 + 0.2, kit.mass, (x0 + 26.0) / 2, top + 0.15, (z0 + 50) / 2);
+  box(27.02 - x0 + 0.2, 0.3, 12.2, kit.mass, (x0 + 27.02) / 2, top + 0.15, 56);
+
+  const wx0 = x0 - 0.18;
+  box(0.24, top - y0 - 1.0, 50 - z0 - 0.8, kit.plaster, wx0, (y0 + top) / 2 + 0.2, (z0 + 50) / 2);
+  for (const wz of [36.0, 41.0, 46.0]) {
+    for (const wy of [y0 + 3.4, y0 + 6.8]) {
+      box(0.14, 1.6, 1.3, kit.recess, wx0, wy, wz);
+      box(0.08, 1.4, 1.1, kit.dark, wx0 - 0.06, wy, wz);
+      box(0.3, 0.14, 1.5, kit.mass, wx0 - 0.08, wy + 0.95, wz);
+    }
+  }
+  for (const wz of [52.2, 58.4]) {
+    for (const wy of [y0 + 3.4, y0 + 6.8]) {
+      box(0.14, 1.6, 1.3, kit.recess, wx0, wy, wz);
+      box(0.08, 1.4, 1.1, kit.dark, wx0 - 0.06, wy, wz);
+      box(0.3, 0.14, 1.5, kit.mass, wx0 - 0.08, wy + 0.95, wz);
+    }
+  }
+
+  const nz = z0 - 0.18;
+  const ncx = (x0 + 26.0) / 2;
+  box(26.0 - x0 - 0.6, top - y0 - 1.2, 0.24, kit.plaster, ncx, (y0 + top) / 2 + 0.2, nz);
+  for (const wx of [16.4, 20.4, 24.2]) {
+    for (const wy of [y0 + 3.4, y0 + 6.8]) {
+      box(1.3, 1.6, 0.14, kit.recess, wx, wy, nz - 0.12);
+      box(1.1, 1.4, 0.08, kit.dark, wx, wy, nz - 0.2);
+      box(1.5, 0.14, 0.3, kit.mass, wx, wy + 0.95, nz - 0.14);
+    }
+  }
 }
 
 function shortDressing(ctx) {
@@ -152,15 +204,13 @@ function shortDressing(ctx) {
 
   const grate = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.7), kit.grate);
   grate.rotation.x = -Math.PI / 2;
-  grate.position.set(20.4, y0 + 0.025, 35.6);
+  grate.position.set(10.2, y0 + 0.025, 40.0);
   group.add(grate);
 
   box(0.16, 6.8, 0.16, kit.iron, 8.2, y0 + 3.4, 39.4);
   box(0.55, 0.12, 1.4, kit.iron, 8.2, y0 + 6.9, 39.4);
-  addWire(group, new THREE.Vector3(8.2, y0 + 6.75, 39.4), new THREE.Vector3(17.1, y0 + 8.6, 28.4), 1.1);
+  addWire(group, new THREE.Vector3(8.2, y0 + 6.75, 39.4), new THREE.Vector3(17.1, y0 + 8.6, 27.6), 1.1);
   addWire(group, new THREE.Vector3(8.2, y0 + 6.55, 39.4), new THREE.Vector3(22.2, A_PLAT_Y + 5.4, 20.5), 1.4);
-  addWire(group, new THREE.Vector3(6.2, y0 + 6.2, 35.8), new THREE.Vector3(8.2, y0 + 6.75, 39.4), 0.5);
-
 }
 
 function addWire(group, p0, p1, sag) {

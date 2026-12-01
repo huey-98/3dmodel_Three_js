@@ -6,7 +6,7 @@ const PALMS = [
   [6, 80, T_Y], [-34, 70, GARDEN_Y],
 ];
 const BARRELS = [
-  [-25, 8, B_Y], [48, 36, LONG_Y], [12, 10, CT_Y],
+  [-25, 8, B_Y], [40, 36, LONG_Y], [12, 10, CT_Y],
   [-31, 44, B2_Y], [-19, 30.6, B1_Y], [-20.2, 31.2, B1_Y],
 ];
 const LAMPS = [
@@ -17,7 +17,7 @@ const LAMPS = [
   // 警家南出口外原灯柱 (18,2.4,18) 已按要求清走
   { x: -23, y: 5.4, z: 10, g: B_Y },
   // A 包点字母旁原灯柱 (40, A_PLAT_Y+2.4, 10) 已按要求清走
-  { x: 51, y: 4.4, z: 40, g: LONG_Y },
+  { x: 43, y: 4.4, z: 40, g: LONG_Y },
   { x: -30, y: 3.4, z: 62, g: GARDEN_Y },
 ];
 
@@ -26,14 +26,14 @@ export function buildProps(ctx) {
 
   const letterGeo = new THREE.PlaneGeometry(7, 7);
   const decalA = new THREE.Mesh(letterGeo, kit.letter);
-  decalA.rotation.x = -Math.PI / 2; decalA.position.set(36, A_PLAT_Y + 0.03, 8); group.add(decalA);
+  decalA.rotation.x = -Math.PI / 2; decalA.position.set(28, A_PLAT_Y + 0.03, 8); group.add(decalA);
   const decalB = new THREE.Mesh(letterGeo, kit.letterB);
   decalB.rotation.x = -Math.PI / 2; decalB.position.set(-19, B_Y + 0.03, 14); group.add(decalB);
 
-  // A 包点三个白箱蓝顶。A 字 7×7 在 (36,8)：左缘 x=32.5，右下角 (39.5,11.5)
-  whiteBlueCrate(1.55, 32.5, 6.5, A_PLAT_Y);   // 左边，盖住方框左缘北段
-  whiteBlueCrate(1.55, 32.5, 8.15, A_PLAT_Y);  // 左边，盖住方框左缘南段
-  whiteBlueCrate(1.55, 38.95, 10.95, A_PLAT_Y); // 右下角
+  // A 包点三个白箱蓝顶。A 字 7×7 在 (28,8)：左缘 x=24.5，右下角 (31.5,11.5)
+  whiteBlueCrate(1.55, 24.5, 6.5, A_PLAT_Y);   // 左边，盖住方框左缘北段
+  whiteBlueCrate(1.55, 24.5, 8.15, A_PLAT_Y);  // 左边，盖住方框左缘南段
+  whiteBlueCrate(1.55, 30.95, 10.95, A_PLAT_Y); // 右下角
 
   crate(1.4, -23, 18, B_Y);
   crate(1.6, -21, 16, B_Y);
@@ -52,9 +52,9 @@ export function buildProps(ctx) {
   box(2.6, 0.16, 1.4, kit.wood, -7.3, CT_Y + 1.7, 8.5);
   platform(-8.6, -6.0, 7.8, 9.2, CT_Y + 1.78, CT_Y);
 
-  addCar(ctx, 48, 34, LONG_Y, 0.15);
-  crate(1.5, 45.2, 66, PIT_Y);
-  addContainer(ctx, 34, 72, ROAD_Y, 0.1);
+  addCar(ctx, 40, 34, LONG_Y, 0.15);
+  crate(1.5, 37.2, 66, PIT_Y);
+  addContainer(ctx, 28, 72, ROAD_Y, 0.1);
   crate(1.6, 8, 80, T_Y);
   crate(1.2, 10.2, 80, T_Y);
   crate(1.2, 8, 80, T_Y + 1.6);
