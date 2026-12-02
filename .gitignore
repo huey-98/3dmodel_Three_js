@@ -6,4 +6,5 @@ dist/
 .tmp_ref/
 .claude/
 .workbuddy-ai/
+.playwright-cli/
 tmp/
