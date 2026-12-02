@@ -1,9 +1,9 @@
-// 道具层：CS2 点位掩体。箱堆/车/集装箱/沙袋/脚手架/灯火/旗帜/包点喷图。
+// 道具层：CS2 点位掩体。箱堆/车/沙袋/脚手架/灯火/包点喷图。
 import * as THREE from 'three';
-import { A_PLAT_Y, B_Y, T_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, ROAD_Y, GARDEN_Y, LONG_Y } from '../layout.js';
+import { A_PLAT_Y, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, GARDEN_Y, LONG_Y } from '../layout.js';
 
 const PALMS = [
-  [6, 80, T_Y], [-34, 70, GARDEN_Y],
+  [-34, 70, GARDEN_Y],
 ];
 const BARRELS = [
   [-25, 8, B_Y], [40, 36, LONG_Y], [12, 10, CT_Y],
@@ -54,10 +54,7 @@ export function buildProps(ctx) {
 
   addCar(ctx, 40, 34, LONG_Y, 0.15);
   crate(1.5, 37.2, 66, PIT_Y);
-  addContainer(ctx, 28, 72, ROAD_Y, 0.1);
-  crate(1.6, 8, 80, T_Y);
-  crate(1.2, 10.2, 80, T_Y);
-  crate(1.2, 8, 80, T_Y + 1.6);
+  // 匪家：蓝集装箱、旗子、棕榈与箱堆已按要求清走
 
   for (const [x, z, y] of PALMS) addPalm(ctx, x, z, y);
   for (const [x, z, y] of BARRELS) {
@@ -77,9 +74,6 @@ export function buildProps(ctx) {
       box(0.16, 0.5, 0.16, kit.mass, lp.x, lp.y + 0.42, lp.z);
     }
   }
-  addFlag(ctx, 0, 82, T_Y, 0xb0352a);
-  // 警家外通道那面蓝旗 (12,22) 已按要求清走
-
   // 中路电线杆：街宽收到 10 m 后东缘在 x=5（猫道西沿），杆子挪到街内免得顶穿猫道
   box(0.18, 6.4, 0.18, kit.mass, 2.4, MID_Y + 3.2, 48);
   box(0.5, 0.12, 1.6, kit.mass, 2.4, MID_Y + 6.5, 48);
@@ -95,17 +89,6 @@ function woodFence(ctx, x, z, y, len) {
   const { kit, box, solid } = ctx;
   box(len, 1.1, 0.16, kit.wood, x, y + 0.55, z);
   solid(x - len / 2, x + len / 2, z - 0.2, z + 0.2);
-}
-
-function addContainer(ctx, x, z, y, yaw) {
-  const { kit, group, solid } = ctx;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 6.2), kit.blue);
-  body.position.set(x, y + 1.2, z);
-  body.rotation.y = yaw;
-  body.castShadow = true; body.receiveShadow = true;
-  group.add(body);
-  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
-  solid(x - (1.2 * c + 3.1 * s), x + (1.2 * c + 3.1 * s), z - (1.2 * s + 3.1 * c), z + (1.2 * s + 3.1 * c));
 }
 
 function addCar(ctx, x, z, y, yaw) {
@@ -160,28 +143,11 @@ function addPalm(ctx, x, z, y) {
   solid(x - 0.4, x + 0.4, z - 0.4, z + 0.4);
 }
 
-function addFlag(ctx, x, z, y, color) {
-  const { group, animated, kit } = ctx;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 7, 8), kit.mass);
-  pole.position.set(x, y + 3.5, z); pole.castShadow = true; group.add(pole);
-  const clothMat = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide });
-  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.3, 6, 1), clothMat);
-  cloth.position.set(x + 1.3, y + 6.2, z); group.add(cloth);
-  animated.push({ kind: 'flag', obj: cloth, seed: x * 0.7 });
-}
-
 export function updateProps(animated, t) {
   for (const item of animated) {
     if (item.kind === 'palm') {
       item.obj.rotation.z = Math.sin(t * 0.9 + item.seed) * 0.06;
       item.obj.rotation.x = Math.cos(t * 0.7 + item.seed) * 0.05;
-    } else if (item.kind === 'flag') {
-      const pos = item.obj.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const px = pos.getX(i);
-        pos.setZ(i, Math.sin(t * 3 + px * 2.4 + item.seed) * 0.16 * (px + 1.2));
-      }
-      pos.needsUpdate = true;
     }
   }
 }

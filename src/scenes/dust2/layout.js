@@ -1,6 +1,7 @@
 // 炙热沙城二（Dust2）· 按 CS2 官方雷达走位。X 东、Z 南、Y 上；雷达北=z 小。
 // 雷达上的黑色区域是封闭楼体。三条主路：后花园→B2→B；暗道→中路→中门→沙地；A 门→A 大→A 包点。
-// 匪家往西下后花园；往东是缓下坡，坡起点北侧可跳进暗道，坡终点是空地。
+// 匪家往西下后花园；往东是缓下坡，坡顶在平台新东缘 x=0，向东 20 m 降到空地。
+// 匪家北墙与暗道北巷顶棚已拆：匪家直接朝暗道敞开，可跳下 3.25 m 进暗道；暗道东口直通空地。
 // 空地往北分叉：西进中路，东到 A 门。进门后向右（东）才是 A 大通道，通道南端是 A 坑。
 // A 小只从中路经小道楼梯/Xbox 上猫道。猫道南延到 z=56，小道楼梯在 z[56,62]。
 // 中路街宽 10 m（x[-5,5]）：西缘是 B1 洞口，东缘是架空猫道 x[5,14]（宽 9 m，东楼从原 x=22 西压 8 m）。
@@ -42,14 +43,18 @@ export const VOID_Y = -5.6;
 export const SLAB = 0.8;
 
 export const FLOORS = [
-  { x0: -10, x1: 12, z0: 68, z1: 84, top: T_Y, kind: 'road', deep: true },
-  { x0: 12, x1: 13, z0: 78, z1: 84, top: T_Y, kind: 'road', deep: true },
+  // 匪家平台收窄到 x[-10,0]：东侧让给西移后的东斜坡；z[78,84] 仍留一条平台
+  { x0: -10, x1: 0, z0: 68, z1: 84, top: T_Y, kind: 'road', deep: true },
+  { x0: 0, x1: 13, z0: 78, z1: 84, top: T_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: 56, z1: 80, top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: 56, z1: 60, top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: 0, x1: 5, z0: 58, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
   { x0: 0, x1: 22, z0: 64, z1: 70, top: ROAD_Y, kind: 'cave', deep: true },
-  { x0: 5, x1: 21.6, z0: 63, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
-  { x0: 24, x1: LONG_X0, z0: 63, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
+  { x0: 5, x1: 22, z0: 63, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
+  // 空地西缘扩到 x=22，接暗道东口（原暗道东墙已拆）
+  { x0: 22, x1: LONG_X0, z0: 63, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
+  // 斜坡东端 x=20 与空地之间的平地，接上暗道南缘
+  { x0: 20, x1: 22, z0: 70, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
   { x0: -5, x1: 5, z0: 50, z1: 53, top: MID_S_Y, kind: 'road', deep: true },
   { x0: -5, x1: 0, z0: 53, z1: 60, top: MID_S_Y, kind: 'road', deep: true },
   { x0: 5, x1: 8, z0: 50, z1: 57, top: MID_S_Y, kind: 'road', deep: true },
@@ -101,7 +106,8 @@ export const STAIRS = [
 
 export const RAMPS = [
   { x0: -18, x1: -10, z0: 68, z1: 80, from: T_Y, to: GARDEN_Y, dir: '-x' },
-  { x0: 12, x1: 32, z0: 68, z1: 78, from: T_Y, to: ROAD_Y, dir: 'x' },
+  // 东斜坡整体西移 12 m：坡顶接匪家新东缘 x=0，向东 20 m 降到空地
+  { x0: 0, x1: 20, z0: 68, z1: 78, from: T_Y, to: ROAD_Y, dir: 'x' },
   { x0: -33, x1: -27, z0: 52, z1: 56, from: B2_Y, to: GARDEN_Y, dir: 'z' },
   { x0: -33, x1: -27, z0: 20, z1: 24, from: B2_Y, to: B_Y, dir: '-z' },
   { x0: -9, x1: -1, z0: 12, z1: 20, from: B_Y, to: CT_Y, dir: 'x' },
@@ -131,9 +137,8 @@ export const WALLS = [
   { x0: -5, x1: -4, z0: 25.4, z1: 26.2 },
   { x0: 4, x1: 5, z0: 25.4, z1: 26.2 },
   { x0: 58, x1: 58.6, z0: 20, z1: 50 },
-  { x0: -10.2, x1: 11.5, z0: 67.6, z1: 68.3 },
+  // 匪家北墙与暗道东墙已按要求拆除：匪家朝暗道敞开，暗道直通空地
   { x0: 20.4, x1: LONG_X0, z0: 67.6, z1: 68.3 },
-  { x0: 21.6, x1: 24.2, z0: 63, z1: 67.6 },
   { x0: LONG_X0 - 0.7, x1: LONG_X0 + 0.1, z0: 50.5, z1: 74 },
 ];
 
@@ -164,7 +169,7 @@ export const MASS = [
 
 export const CEILS = [
   { x0: -33, x1: -27, z0: 28, z1: 52, bottom: B2_Y + 4.6, kind: 'cave', room: true },
-  { x0: 0, x1: 5, z0: 54, z1: 63, bottom: 2.7, kind: 'cave', room: true },
+  // 暗道北巷顶棚已按要求拆除，暗道改为露天
   // B1 入口通道顶与 B1 顶板：把中门到 B1 的下行段封成室内，视线和灯一路照进底层
   { x0: -11.1, x1: -4.66, z0: 27.98, z1: 36.02, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
   { x0: -23, x1: -11.0, z0: 27.9, z1: 40.1, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
@@ -172,14 +177,13 @@ export const CEILS = [
 
 export const ROOMS = [
   { x0: -33, x1: -27, z0: 28, z1: 52, y0: GARDEN_Y, y1: B2_Y + 4.6 },
-  { x0: 0, x1: 5, z0: 54, z1: 63, y0: ROAD_Y, y1: 2.7 },
   { x0: 10, x1: 21.4, z0: 4, z1: 16.4, y0: CT_Y, y1: CT_Y + 4.05 },
   { x0: -11.1, x1: -4.6, z0: 27.9, z1: 36.1, y0: B1_Y, y1: MID_N_Y + 3.8 },   // B1 入口通道
   { x0: -23, x1: -11, z0: 28, z1: 40, y0: B1_Y, y1: MID_N_Y + 3.8 },          // B1
 ];
 
 export const SPAWNS = {
-  t: { x: 2, y: T_Y, z: 76, yaw: Math.PI, label: '匪家' },
+  t: { x: -4, y: T_Y, z: 76, yaw: Math.PI, label: '匪家' },
   garden: { x: -28, y: GARDEN_Y, z: 66, yaw: Math.PI, label: '后花园' },
   b2: { x: -30, y: B2_Y, z: 38, yaw: Math.PI, label: 'B2' },
   b: { x: -19, y: B_Y, z: 14, yaw: 0, label: 'B 包点' },
@@ -195,8 +199,8 @@ export const SPAWNS = {
 };
 
 export const ZONES = [
-  { name: '匪家', x0: -10, x1: 12, z0: 68, z1: 84, y0: 2.4, y1: 4.4 },
-  { name: '东斜坡', x0: 12, x1: 32, z0: 68, z1: 78, y0: 0.2, y1: 4.2 },
+  { name: '匪家', x0: -10, x1: 13, z0: 68, z1: 84, y0: 2.4, y1: 4.4 },
+  { name: '东斜坡', x0: 0, x1: 20, z0: 68, z1: 78, y0: 0.2, y1: 4.2 },
   { name: '后花园', x0: -42, x1: -16, z0: 56, z1: 80, y0: -0.8, y1: 1.2 },
   { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: 56, y0: 0, y1: 2.4 },
   { name: '旋转楼梯', x0: -27, x1: -23, z0: 30, z1: 40, y0: -2.4, y1: 2.4 },
