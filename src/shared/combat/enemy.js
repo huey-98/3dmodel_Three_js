@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { createCsT, CHAR_SCALE } from '@shared/csT.js';
-import { groundAt, slideMove, lineOfSight, GRAVITY } from './physics.js';
+import { createCsT, CHAR_SCALE } from '../csT.js';
+
+// 波次敌人：走位、索敌、点射和死亡动画。地图只通过 arena 询问，
+// 不读 world.rooms / world.group，也不导入任何一张图的 physics。
 
 // 命中盒和干员共用局部坐标系，随 group 的 CHAR_SCALE 一起缩放，和玩家看到的身体对齐。
 const EYE = 1.7 * CHAR_SCALE;
@@ -34,14 +36,24 @@ const muzzlePoint = new THREE.Vector3();
 const shotDir = new THREE.Vector3();
 const strafe = new THREE.Vector3();
 const playerChest = new THREE.Vector3();
-const raycaster = new THREE.Raycaster();
+const losDir = new THREE.Vector3();
+
+// 死亡下沉的落点：优先沉到脚下最低的地面（荒漠迷城有 0 兜底，阳台敌人会缓缓落回地面）；
+// 多层地图在 feet = -Infinity 时拿不到地面，就停在死亡瞬间的楼面，绝不瞬移到 0。
+// 两者都是 -Infinity 时保持 -Infinity：继续下坠，由越界回收处理，而不是立刻判死。
+export function deathSinkTarget(arena, x, z, r, feetY) {
+  const low = arena.groundAt(x, z, r, -Infinity);
+  if (Number.isFinite(low)) return low;
+  const here = arena.groundAt(x, z, r, feetY);
+  return Number.isFinite(here) ? here : -Infinity;
+}
 
 export function spawnEnemy({
-  world, scene, kind = 'walker', spawn, path, speed, interval, reaction: reactionTime = 0.3,
+  arena, scene, kind = 'walker', spawn, path, speed, interval, reaction: reactionTime = 0.3,
 }) {
   const body = createCsT({ armed: true });
   const group = body.group;
-  group.position.set(spawn.x, spawn.y ?? 0, spawn.z);
+  group.position.set(spawn.x, spawn.y, spawn.z);
   scene.add(group);
 
   const hitBox = new THREE.Group();
@@ -69,8 +81,9 @@ export function spawnEnemy({
   let strafeDir = Math.random() < 0.5 ? -1 : 1;
   let strafeTimer = 0;
   let deathTime = 0;
+  let sinkFloor;
   let vy = 0;
-  const lastSeen = new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z);
+  const lastSeen = new THREE.Vector3(spawn.x, spawn.y, spawn.z);
 
   function faceToward(x, z, dt, rate = 8) {
     const want = Math.atan2(x - group.position.x, z - group.position.z);
@@ -79,21 +92,8 @@ export function spawnEnemy({
     group.rotation.y += diff * Math.min(1, dt * rate);
   }
 
-  // 敌人不进屋子：封闭的房间（小卖部、西楼二楼）当禁入区，开放的棚子可以进。
-  // 用移动半径外扩一点，避免贴着门槛卡住。
-  function canWalkTo(x, z, r) {
-    for (const room of world.rooms) {
-      if (room.open) continue;
-      if (x > room.minX - r && x < room.maxX + r
-        && z > room.minZ - r && z < room.maxZ + r) return false;
-    }
-    return true;
-  }
-
   function moveTo(dx, dz) {
-    const p = group.position;
-    if (!canWalkTo(p.x + dx, p.z + dz, BODY_R)) return false;
-    return slideMove(world, p, dx, dz, BODY_R);
+    return arena.tryMove(group.position, dx, dz, BODY_R);
   }
 
   function aimPitchAt(player) {
@@ -116,7 +116,11 @@ export function spawnEnemy({
     eyeFrom.copy(group.position);
     eyeFrom.y += EYE;
     eyeTo.set(player.x, player.y + PLAYER_CHEST, player.z);
-    return lineOfSight(raycaster, world.group, eyeFrom, eyeTo);
+    losDir.copy(eyeTo).sub(eyeFrom);
+    if (losDir.lengthSq() < 1e-8) return true;
+    losDir.normalize();
+    // 终点前 0.02 米留给目标本身，避免把玩家所在的那面墙算成遮挡。
+    return arena.traceWorld(eyeFrom, losDir, dist, { near: 0.05, endMargin: 0.02 }) === null;
   }
 
   // 一次点射：一条真实弹道。打不中就是被掩体挡住了。
@@ -134,10 +138,8 @@ export function spawnEnemy({
     shotDir.z += (Math.random() * 2 - 1) * spread;
     shotDir.normalize();
 
-    raycaster.set(muzzlePoint, shotDir);
-    raycaster.far = range;
-    const wall = raycaster.intersectObject(world.group, true)
-      .find((hit) => hit.object.visible && hit.distance > 0.4);
+    // 敌人枪口就在身体前，近端阈值比玩家宽：0.4 米内不算被自己挡住。
+    const wall = arena.traceWorld(muzzlePoint, shotDir, range, { near: 0.4 });
     const hitDistance = wall ? wall.distance : range;
 
     // 弹道到身体中心的最近距离，超过肩宽一半就擦过去了。
@@ -151,7 +153,7 @@ export function spawnEnemy({
       end: muzzlePoint.clone().addScaledVector(shotDir, hitDistance),
       hitWall: Boolean(wall),
       wallPoint: wall ? wall.point : null,
-      wallNormal: wall ? wall.face.normal.clone().transformDirection(wall.object.matrixWorld) : null,
+      wallNormal: wall ? wall.normal : null,
     });
     if (hitPlayer) api.hitPlayer(10, muzzlePoint);
   }
@@ -164,7 +166,9 @@ export function spawnEnemy({
     if (state === STATE.DEAD) {
       deathTime += dt;
       group.rotation.z = Math.min(1.45, deathTime * 3.4);
-      p.y = Math.max(0, p.y - dt * 0.9);
+      if (sinkFloor === undefined) sinkFloor = deathSinkTarget(arena, p.x, p.z, BODY_R, p.y);
+      const next = p.y - dt * 0.9;
+      p.y = Number.isFinite(sinkFloor) ? Math.max(sinkFloor, next) : next;
       if (deathTime > 3) group.visible = false;
       return;
     }
@@ -201,7 +205,6 @@ export function spawnEnemy({
     }
 
     let moving = false;
-    if (state === STATE.DEAD) return;
 
     if (seen) {
       state = STATE.ENGAGE;
@@ -265,9 +268,9 @@ export function spawnEnemy({
     }
 
     // 传当前脚底高度：头顶的悬空跳台不该把敌人抬到台面上去。
-    const floor = groundAt(world, p.x, p.z, BODY_R, p.y);
+    const floor = arena.groundAt(p.x, p.z, BODY_R, p.y);
     if (p.y > floor + 0.02) {
-      vy -= GRAVITY * dt;
+      vy -= arena.gravity * dt;
       p.y = Math.max(floor, p.y + vy * dt);
     } else {
       p.y = floor;
@@ -298,6 +301,7 @@ export function spawnEnemy({
         hp = 0;
         state = STATE.DEAD;
         deathTime = 0;
+        sinkFloor = undefined;
         hitBox.visible = false;
         return true;
       }

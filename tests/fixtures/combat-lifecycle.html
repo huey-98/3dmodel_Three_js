@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>combat lifecycle fixture</title>
+<style>
+  body { font: 14px/1.5 "Microsoft YaHei", sans-serif; background: #111; color: #eee; margin: 0; padding: 16px; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<!--
+  局部浏览器夹具（A06 / A07）：在同一个宿主根节点里创建 → 启动 → 销毁两次 → 再创建，
+  用假 arena 与假 player 驱动真实战斗/武器模块，不建测试服务框架、不需要 WebGL。
+  打开方式：vite dev 下访问 /tests/fixtures/combat-lifecycle.html
+-->
+<div id="host"></div>
+<div id="gunhost"></div>
+<pre id="result">running</pre>
+<script type="module">
+import * as THREE from 'three';
+import { createCombat } from '@shared/combat/createCombat.js';
+import { createCombatEffects } from '@shared/combat/effects.js';
+import { createCarbine } from '@shared/weapons/createCarbine.js';
+
+const log = [];
+let failed = false;
+function check(name, ok, extra = '') {
+  if (!ok) failed = true;
+  log.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+}
+function finish() {
+  document.getElementById('result').textContent =
+    `${failed ? 'RESULT FAIL' : 'RESULT PASS'}\n${log.join('\n')}`;
+}
+
+const host = document.getElementById('host');
+const gunHost = document.getElementById('gunhost');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200);
+camera.position.set(0, 1.6, 0);
+camera.lookAt(0, 1.6, 10);
+camera.updateMatrixWorld(true);
+
+// ---------- 假 arena：没有地图几何，只记录查询次数 ----------
+const counts = { trace: 0 };
+let wallResult = null;
+const arena = {
+  gravity: 24,
+  groundAt: () => 0,
+  tryMove: () => true,
+  isOutOfBounds: () => false,
+  traceWorld() {
+    counts.trace += 1;
+    return wallResult;
+  },
+};
+
+const profile = {
+  id: 'fixture',
+  spawns: {
+    a: { x: 0, y: 0, z: 8, path: [{ x: 0, z: 4 }] },
+    b: { x: 2, y: 0, z: 8, path: [{ x: 2, z: 4 }] },
+    c: { x: -2, y: 0, z: 8, path: [{ x: -2, z: 4 }] },
+  },
+  planWave: () => [
+    { spawnKey: 'a', kind: 'walker', delay: 0 },
+    { spawnKey: 'b', kind: 'walker', delay: 1.4 },
+    { spawnKey: 'c', kind: 'walker', delay: 3.2 },
+  ],
+};
+
+const playerState = { hp: 100, armor: 100, kills: 0, refills: 0, respawns: 0 };
+const playerGroup = new THREE.Group();
+const player = {
+  group: playerGroup,
+  setVitals(next) { Object.assign(playerState, next); },
+  refillAmmo() { playerState.refills += 1; },
+  respawn() { playerState.respawns += 1; },
+};
+
+function combatOptions() {
+  return { scene, camera, arena, profile, player, hudRoot: host, getSound: () => false };
+}
+
+// ---------- 第一次挂载 ----------
+const combat = createCombat(combatOptions());
+check('初始 idle', combat.debugPlayer().phase === 'idle');
+check('只有一组波次 HUD', host.querySelectorAll('#wave').length === 1, `${host.querySelectorAll('#wave').length} 组`);
+check('idle 不 playing', combat.playing() === false);
+
+combat.start();
+combat.start();
+check('按一次只进一次倒计时', combat.debugPlayer().phase === 'countdown' && combat.debugPlayer().wave === 1);
+check('倒计时 HUD 文案', host.querySelector('#wave').textContent.includes('第 1 波'), host.querySelector('#wave').textContent);
+
+for (let i = 0; i < 62; i++) combat.update(0.05);
+check('3 秒后进入 fight', combat.debugPlayer().phase === 'fight', combat.debugPlayer().phase);
+
+for (let i = 0; i < 120 && combat.debugEnemies().length < 3; i++) combat.update(0.05);
+check('首波 3 人进场', combat.debugEnemies().length === 3, `${combat.debugEnemies().length} 人`);
+check('同时存活不超过 5', combat.debugEnemies().filter((e) => e.alive).length <= 5);
+
+// ---------- 开火结算：miss / wall / enemy ----------
+// 夹具没有渲染循环，命中盒的世界矩阵要手动刷新（真实页面由 renderer 每帧刷新）。
+const shot = (origin, direction, reach = 72) => {
+  scene.updateMatrixWorld(true);
+  return combat.resolveShot({ weapon: 'rifle', origin, direction, reach });
+};
+const FORWARD = new THREE.Vector3(0, 0, 1);
+
+counts.trace = 0;
+wallResult = null;
+// 朝 -Z 打：身后没有敌人也没有墙，才是真正的空击。
+const miss = shot(new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(0, 0, -1));
+check('空击返回 miss', miss.kind === 'miss');
+check('空击只查一次地图', counts.trace === 1, `${counts.trace} 次`);
+
+counts.trace = 0;
+wallResult = { distance: 1, point: new THREE.Vector3(0, 1, 1), normal: new THREE.Vector3(0, 0, -1) };
+const wallHit = shot(new THREE.Vector3(0, 1.6, 0), FORWARD);
+check('打墙返回 wall', wallHit.kind === 'wall');
+check('打墙只查一次地图', counts.trace === 1, `${counts.trace} 次`);
+
+wallResult = null;
+const target = combat.debugEnemies().find((e) => e.alive);
+const bodyOrigin = new THREE.Vector3(target.x, target.y + 1.25, target.z - 3);
+const beforeHp = combat.debugEnemiesRaw().find((e) => e && e.x === target.x)?.hp;
+counts.trace = 0;
+const bodyHit = shot(bodyOrigin, FORWARD);
+const afterHp = combat.debugEnemiesRaw().find((e) => e && e.x === target.x)?.hp;
+check('命中敌人返回 enemy', bodyHit.kind === 'enemy', bodyHit.kind);
+check('敌人命中只结算一次', beforeHp === 100 && afterHp === 67, `${beforeHp} → ${afterHp}`);
+check('命中敌人只查一次地图', counts.trace === 1, `${counts.trace} 次`);
+
+// ---------- 清波：补血、补甲、补弹 ----------
+for (let guard = 0; guard < 40; guard++) {
+  const alive = combat.debugEnemies().find((e) => e.alive);
+  if (!alive) break;
+  shot(new THREE.Vector3(alive.x, alive.y + 1.7, alive.z - 3), FORWARD);
+}
+check('三人都能被击杀', combat.debugPlayer().kills >= 3, `${combat.debugPlayer().kills} 杀`);
+
+const beforeWave = combat.debugPlayer();
+combat.update(0.05);
+const afterWave = combat.debugPlayer();
+check('清波进入 break', afterWave.phase === 'break', afterWave.phase);
+check('清波补血 25', afterWave.hp === Math.min(100, beforeWave.hp + 25), `${beforeWave.hp} → ${afterWave.hp}`);
+check('清波补甲 20', afterWave.armor === Math.min(100, beforeWave.armor + 20), `${beforeWave.armor} → ${afterWave.armor}`);
+check('清波补弹一次', playerState.refills === 1, `${playerState.refills} 次`);
+
+// ---------- 阵亡重开 ----------
+combat.hurt(500, new THREE.Vector3(0, 0, 1));
+check('伤害归零即阵亡', combat.debugPlayer().phase === 'dead');
+const refillsBeforeRestart = playerState.refills;
+combat.restart();
+check('阵亡后 restart 生效', combat.debugPlayer().phase === 'countdown');
+check('重开回到同一波', combat.debugPlayer().wave === 1, `第 ${combat.debugPlayer().wave} 波`);
+check('重开满血满甲、击杀归零', combat.debugPlayer().hp === 100 && combat.debugPlayer().armor === 100 && combat.debugPlayer().kills === 0);
+check('重开不补弹', playerState.refills === refillsBeforeRestart);
+const respawnsAfterRestart = playerState.respawns;
+combat.restart();
+check('非阵亡阶段 restart 无副作用', playerState.respawns === respawnsAfterRestart);
+
+// ---------- 销毁两次 + 重建 ----------
+combat.dispose();
+combat.dispose();
+check('销毁后 HUD 清空', host.querySelectorAll('#wave').length === 0 && host.querySelectorAll('#wave-banner').length === 0);
+check('销毁后场景无残留敌人', scene.children.filter((c) => c.isGroup).length === 0, `${scene.children.filter((c) => c.isGroup).length} 个 group`);
+
+// 旧引用不能改状态：销毁后再 hurt 不应改血量护甲，playing 也不该为真
+const staleHp = combat.debugPlayer().hp;
+const staleArmor = combat.debugPlayer().armor;
+combat.hurt(40, new THREE.Vector3(0, 0, 1));
+check('销毁后 hurt 不改血量', combat.debugPlayer().hp === staleHp, `${staleHp} → ${combat.debugPlayer().hp}`);
+check('销毁后 hurt 不改护甲', combat.debugPlayer().armor === staleArmor, `${staleArmor} → ${combat.debugPlayer().armor}`);
+check('销毁后 playing 为 false', combat.playing() === false);
+check('销毁后阶段为终态', combat.debugPlayer().phase === 'disposed', combat.debugPlayer().phase);
+
+combat.start();
+for (let i = 0; i < 100; i++) combat.update(0.05);
+check('销毁后旧实例不再推进', combat.debugEnemies().length === 0 && combat.debugPlayer().phase === 'disposed');
+
+const reborn = createCombat(combatOptions());
+check('重建后只有一组 HUD', host.querySelectorAll('#wave').length === 1, `${host.querySelectorAll('#wave').length} 组`);
+reborn.start();
+check('重建后可再开波', reborn.debugPlayer().phase === 'countdown');
+reborn.dispose();
+
+// ---------- 武器：同页重建、单点只消耗 1 发 ----------
+function makeGun(traceWorld) {
+  const dom = document.createElement('div');
+  gunHost.appendChild(dom);
+  const api = createCarbine({
+    scene, camera, domElement: dom, isFirstPerson: () => true,
+    traceWorld, hudRoot: gunHost, getSound: () => false,
+  });
+  return { api, dom };
+}
+
+let gunQueries = 0;
+const first = makeGun(() => { gunQueries += 1; return null; });
+check('武器 HUD 只有一组', gunHost.querySelectorAll('#ammo').length === 1, `${gunHost.querySelectorAll('#ammo').length} 组`);
+check('枪口灯挂在世界 scene', scene.children.filter((c) => c.isPointLight).length === 1);
+
+first.dom.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+window.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true }));
+const readout = gunHost.querySelector('#ammo').textContent.replace(/\s+/g, ' ').trim();
+check('单点只消耗 1 发', readout.includes('29'), readout);
+check('free 只查一次地图', gunQueries === 1, `${gunQueries} 次`);
+
+const second = makeGun(() => null);
+check('重建前 HUD 叠加到两组', gunHost.querySelectorAll('#ammo').length === 2);
+first.api.dispose();
+first.api.dispose();
+second.api.dispose();
+check('销毁后武器 HUD 清空', gunHost.querySelectorAll('#ammo').length === 0 && gunHost.querySelectorAll('#vitals').length === 0);
+check('销毁后枪口灯移除', scene.children.filter((c) => c.isPointLight).length === 0);
+
+// ---------- 提前销毁特效时释放独占材质 ----------
+const disposedMaterials = new Set();
+const originalDispose = THREE.Material.prototype.dispose;
+THREE.Material.prototype.dispose = function patchedDispose() {
+  disposedMaterials.add(this);
+  return originalDispose.call(this);
+};
+const fxScene = new THREE.Scene();
+const fx = createCombatEffects({ scene: fxScene });
+fx.spawnTracer(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 10), true);
+fx.spawnDust(new THREE.Vector3(0, 1, 5), new THREE.Vector3(0, 0, -1)); // 一次尘土 = 4 个面片
+const fxAlive = fxScene.children.length;
+check('1 个曳光 + 4 个尘土在场景里', fxAlive === 5, `${fxAlive} 个对象`);
+fx.dispose();
+fx.dispose();
+THREE.Material.prototype.dispose = originalDispose;
+check('提前销毁清空场景对象', fxScene.children.length === 0, `${fxScene.children.length} 个`);
+check('提前销毁释放 5 个独占材质', disposedMaterials.size === 5, `${disposedMaterials.size} 个`);
+
+finish();
+</script>
+</body>
+</html>

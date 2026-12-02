@@ -1,8 +1,8 @@
 // 武器数值、射程与时序常量：调手感只改这里。
+// 射程用世界米，不再乘任何地图比例：原 48 × MAP_SCALE(1.5) = 72。
 import * as THREE from 'three';
-import { MAP_SCALE } from '../constants.js';
 
-export const RANGE = 48 * MAP_SCALE;
+export const RANGE = 72;
 export const KNIFE_REACH = 2.1;
 export const KNIFE_TIME = 0.48;
 export const KNIFE_HIT = 0.2;

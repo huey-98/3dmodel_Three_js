@@ -5,6 +5,7 @@ const TRACER_SPEED = 120;
 
 // ---------- 弹道与受击效果 ----------
 
+// 模块级缓存的几何与贴图是跨实例共享的，实例退出时不释放。
 const tracerGeo = (() => {
   const geo = new THREE.BoxGeometry(0.03, 0.03, 1);
   const pos = geo.attributes.position;
@@ -21,7 +22,6 @@ const tracerGeo = (() => {
   return geo;
 })();
 
-const dustGeo = new THREE.SphereGeometry(0.06, 6, 5);
 const sparkGeo = new THREE.PlaneGeometry(0.26, 0.26);
 
 function canvasTex(size, draw) {
@@ -47,6 +47,7 @@ export function createCombatEffects({ scene }) {
   const effects = [];
   const damageNumbers = [];
   let flashLight = null;
+  let flashTimer = 0;
   const zAxis = new THREE.Vector3(0, 0, 1);
 
   // ---------- 受击与命中的少量特效 ----------
@@ -69,13 +70,17 @@ export function createCombatEffects({ scene }) {
       num.mesh.position.y += dt * 0.55;
       num.mesh.material.opacity = Math.max(0, num.life / 0.7);
       if (num.life <= 0) {
-        num.mesh.removeFromParent();
-        num.mesh.material.dispose();
-        num.mesh.geometry.dispose();
-        num.mesh.material.map?.dispose();
+        disposeDamageNumber(num);
         damageNumbers.splice(i, 1);
       }
     }
+  }
+
+  // 伤害数字的材质与 CanvasTexture 是本实例独占的，退出时要释放。
+  function disposeDamageNumber(num) {
+    num.mesh.removeFromParent();
+    num.mesh.material.dispose();
+    num.mesh.material.map?.dispose();
   }
 
   function spawnDust(point, normal) {
@@ -145,9 +150,9 @@ export function createCombatEffects({ scene }) {
     }
     flashLight.position.copy(point);
     flashLight.intensity = 16;
-    clearTimeout(spawnMuzzleLight.timer);
-    spawnMuzzleLight.timer = setTimeout(() => {
-      flashLight.intensity = 0;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      if (flashLight) flashLight.intensity = 0;
     }, 45);
   }
 
@@ -176,9 +181,22 @@ export function createCombatEffects({ scene }) {
     damageNumbers.push({ mesh: sprite, life: 0.7 });
   }
 
+  // 可重复调用：清掉本实例的残留特效、伤害数字与枪口灯，不碰共享几何/贴图。
+  // 材质是每个特效各自 new 的，提前销毁时也要和自然消失那条分支一样释放。
   function dispose() {
-    for (const fx of effects) fx.mesh.removeFromParent();
+    clearTimeout(flashTimer);
+    flashTimer = 0;
+    for (const fx of effects) {
+      fx.mesh.removeFromParent();
+      fx.mesh.material?.dispose();
+    }
     effects.length = 0;
+    for (const num of damageNumbers) disposeDamageNumber(num);
+    damageNumbers.length = 0;
+    if (flashLight) {
+      flashLight.removeFromParent();
+      flashLight = null;
+    }
   }
 
   return { tickEffects, spawnDust, spawnTracer, spawnMuzzleLight, spawnDamageNumber, dispose };

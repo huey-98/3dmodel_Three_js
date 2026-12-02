@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { spawnEnemy } from './enemy.js';
-import { createCombatEffects } from './combat/effects.js';
-import { createCombatAudio } from './combat/audio.js';
-import { createCombatHudDom } from './combat/hudDom.js';
-import { SPAWNS, BALCONY, wavePlan, waveTuning } from './combat/wavePlan.js';
-export { SPAWNS, BALCONY } from './combat/wavePlan.js';
+import { createCombatEffects } from './effects.js';
+import { createCombatAudio } from './audio.js';
+import { createCombatHudDom } from './hudDom.js';
+import { buildWaveQueue, waveTuning } from './wavePlan.js';
+import {
+  enemyShot, missShot, pickShotTarget, wallShot,
+} from '../shotResult.js';
 
-// 波次防守。大厅选了游戏模式才会创建；自由跑图不 import 这个模块的效果，
-// 战斗逻辑以 no-op 形式存在，main.js 的其它分支不用写两套。
+// 波次防守。地图只通过 arena / profile 接入，武器只通过 player 回调接入：
+// 这个模块不 import 任何场景，也不 import 武器模块。
 
 const MAX_ALIVE = 5;
 const WAVE_BREAK = 6;
@@ -16,8 +18,12 @@ const ARMOR_MAX = 100;
 const HP_MAX = 100;
 const HEALTH_PER_WAVE = 25;
 const ARMOR_PER_WAVE = 20;
+const HIT_DAMAGE = 33;
 
-export function createCombat({ scene, camera, domElement, world, player, settings, onState }) {
+export function createCombat({
+  scene, camera, arena, profile, player, hudRoot = document.body,
+  getSound = () => true, onState,
+}) {
   let enemies = [];
   let hp = HP_MAX;
   let armor = ARMOR_MAX;
@@ -29,12 +35,12 @@ export function createCombat({ scene, camera, domElement, world, player, setting
   let queue = 0;
   let planStart = 0;
   let tuning = waveTuning(1);
-  let dead = false;
   let hurtTimer = 0;
   let hurtDir = new THREE.Vector3();
   let hitMarker = 0;
   let killMarker = 0;
   let markerShown = 0;
+  let disposed = false;
   const raycaster = new THREE.Raycaster();
   const tmp = new THREE.Vector3();
 
@@ -43,7 +49,7 @@ export function createCombat({ scene, camera, domElement, world, player, setting
   const {
     top, waveLine, waveSub, banner, bannerMain, bannerSub, vignette,
     hurtRow, hurtArrow, marker, markerPath, over, overTitle, overSub,
-  } = createCombatHudDom();
+  } = createCombatHudDom(hudRoot);
 
   function setState(state) {
     if (state) onState?.(state);
@@ -103,16 +109,16 @@ export function createCombat({ scene, camera, domElement, world, player, setting
 
   // ---------- 敌人生命周期 ----------
 
-  function spawnFrom(entry, tuning) {
+  function spawnFrom(entry, waveTuningNow) {
     const record = spawnEnemy({
-      world,
+      arena,
       scene,
       kind: entry.kind,
-      spawn: entry.at,
-      path: entry.at.path || [],
-      speed: tuning.speed,
-      interval: tuning.interval,
-      reaction: tuning.reaction,
+      spawn: entry.spawn,
+      path: entry.spawn.path,
+      speed: waveTuningNow.speed,
+      interval: waveTuningNow.interval,
+      reaction: waveTuningNow.reaction,
     });
     enemies.push(record);
     return record;
@@ -126,9 +132,22 @@ export function createCombat({ scene, camera, domElement, world, player, setting
     });
   }
 
+  // 越界（掉出地图下界）的敌人直接回收：移出队列、释放活跃名额，不给击杀奖励。
+  function recycleStrayEnemies() {
+    if (!arena.isOutOfBounds) return;
+    const kept = [];
+    for (const e of enemies) {
+      if (e.alive && arena.isOutOfBounds(e.group.position)) discardEnemy(e);
+      else kept.push(e);
+    }
+    enemies = kept;
+  }
+
   function beginWave(n) {
+    // 先校验并生成队列：计划非法时抛出，阶段保持不变，不会进入 fight。
+    const nextPlan = buildWaveQueue(profile, n);
     wave = n;
-    plan = wavePlan(n).slice();
+    plan = nextPlan;
     planStart = 0;
     queue = 0;
     tuning = waveTuning(n);
@@ -176,15 +195,15 @@ export function createCombat({ scene, camera, domElement, world, player, setting
   function playerDied() {
     phase = 'dead';
     timer = RESPAWN_DELAY;
-    dead = true;
     over.style.display = 'flex';
     overSub.textContent = `第 ${wave} 波，击杀 ${kills}`;
     setState('dead');
   }
 
-  function restartWave() {
+  // 阵亡重开：点击遮罩和 3 秒倒计时都走这里，重复调用无副作用。
+  function restart() {
+    if (disposed || phase !== 'dead') return;
     over.style.display = 'none';
-    dead = false;
     hp = HP_MAX;
     armor = ARMOR_MAX;
     kills = 0;
@@ -193,14 +212,35 @@ export function createCombat({ scene, camera, domElement, world, player, setting
     beginWave(wave);
   }
 
+  // ---------- 开火结算 ----------
+
+  function pickEnemyHit(origin, direction, reach) {
+    const meshes = [];
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      for (const box of e.boxes) meshes.push(box);
+    }
+    if (meshes.length === 0) return null;
+    raycaster.set(origin, direction);
+    raycaster.far = reach;
+    const hit = raycaster.intersectObjects(meshes, false)
+      .find((item) => item.object.visible && item.distance > 0.05);
+    if (!hit) return null;
+    const record = enemies.find((e) => e.boxes.includes(hit.object));
+    return { distance: hit.distance, point: hit.point, object: hit.object, record };
+  }
+
   // ---------- 对外接口 ----------
 
   const api = {
     mode: 'game',
     playing() {
+      if (disposed) return false;
       return phase === 'fight' || phase === 'break';
     },
+    // 销毁后不再接受伤害：旧实例的引用（比如还挂在别处的回调）不能改血量。
     hurt(damage, dir) {
+      if (disposed) return;
       if (phase === 'dead' || phase === 'idle') return;
       let left = damage;
       if (armor > 0) {
@@ -214,29 +254,19 @@ export function createCombat({ scene, camera, domElement, world, player, setting
       paintVitals();
       if (hp <= 0) playerDied();
     },
-    // gun.js 每开一枪调一次：瞄准结果、命中部位都从敌人命中盒得出。
-    resolveShot({ weapon, origin, direction, reach, onHit }) {
-      raycaster.set(origin, direction);
-      raycaster.far = reach;
+    // 武器每开一枪调一次：地图墙面与存活敌人命中盒各查一次，最近者胜出。
+    resolveShot({ origin, direction, reach }) {
+      if (disposed) return missShot();
+      const { wall, target, kind } = pickShotTarget({
+        traceWorld: arena.traceWorld,
+        pickTarget: pickEnemyHit,
+        origin,
+        direction,
+        reach,
+      });
 
-      // 墙面要递归进 world.group 的子网格；命中盒本身是网格，递归与否都一样。
-      const pick = (list) => raycaster.intersectObjects(list, true)
-        .filter((hit) => hit.object.visible && hit.distance > 0.05);
-
-      const wallHits = pick([world.group]);
-      const enemyMeshes = [];
-      for (const e of enemies) {
-        if (e.alive) enemyMeshes.push(...e.boxes);
-      }
-      const enemyHits = pick(enemyMeshes);
-
-      const wall = wallHits[0] || null;
-      const target = enemyHits[0] || null;
-      const useEnemy = target && (!wall || target.distance < wall.distance);
-
-      if (useEnemy) {
-        const record = enemies.find((e) => e.boxes.includes(target.object));
-        const part = target.object.userData.part;
+      if (kind === 'enemy') {
+        const record = target.record;
         const mult = target.object.userData.scale;
         const killed = record ? record.damage(mult) : false;
         if (record && killed) {
@@ -247,29 +277,18 @@ export function createCombat({ scene, camera, domElement, world, player, setting
         } else if (record) {
           hitMarker = 0.14;
         }
-        combatFx.spawnDamageNumber(target.point, Math.round(33 * mult));
-        onHit?.({ point: target.point, normal: direction.clone().negate(), enemy: true, killed });
-        return {
-          point: target.point,
-          normal: direction.clone().negate(),
-          enemy: true,
-          killed,
-          damage: 33 * mult,
-        };
+        combatFx.spawnDamageNumber(target.point, Math.round(HIT_DAMAGE * mult));
+        return enemyShot(
+          { point: target.point, normal: direction.clone().negate() },
+          { killed, damage: HIT_DAMAGE * mult },
+        );
       }
 
-      if (wall) {
-        const normal = wall.face
-          ? wall.face.normal.clone().transformDirection(wall.object.matrixWorld).normalize()
-          : direction.clone().negate();
-        onHit?.({ point: wall.point, normal, enemy: false, killed: false });
-        return { point: wall.point, normal, enemy: false, killed: false };
-      }
-
-      onHit?.(null);
-      return null;
+      if (kind === 'wall') return wallShot(wall);
+      return missShot();
     },
     update(dt) {
+      if (disposed) return;
       if (phase === 'idle') {
         paintHud();
         return;
@@ -277,7 +296,7 @@ export function createCombat({ scene, camera, domElement, world, player, setting
       if (phase === 'dead') {
         timer -= dt;
         if (timer <= 0) {
-          restartWave();
+          restart();
           return;
         }
         setText(overSub, `第 ${wave} 波，击杀 ${kills}　${Math.ceil(timer)} 秒后重开`);
@@ -293,6 +312,7 @@ export function createCombat({ scene, camera, domElement, world, player, setting
         if (timer <= 0) beginWave(wave + 1);
       } else if (phase === 'fight') {
         spawnDue(dt);
+        recycleStrayEnemies();
         const anyAlive = enemies.some((e) => e.alive);
         const pending = plan.some((entry) => !entry.spawned);
         if (!anyAlive && !pending && plan.length > 0) finishWave();
@@ -340,20 +360,50 @@ export function createCombat({ scene, camera, domElement, world, player, setting
       paintHud();
     },
     start() {
+      if (disposed || phase !== 'idle') return;
       beginWave(1);
       over.style.display = 'none';
     },
+    restart,
+    debugEnemies() {
+      return enemies.map((e) => ({
+        state: e.state,
+        alive: e.alive,
+        x: e.group.position.x,
+        y: e.group.position.y,
+        z: e.group.position.z,
+      }));
+    },
+    debugEnemiesRaw() {
+      return enemies.map((e) => e.debug?.());
+    },
+    debugPlayer() {
+      return {
+        hp, armor, wave, phase, kills,
+        x: player.group.position.x,
+        y: player.group.position.y,
+        z: player.group.position.z,
+      };
+    },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      // 置一个终态：即使外部还留着旧引用，playing() / debugPlayer() 也不会再报成在打。
+      phase = 'disposed';
+      clearTimeout(bannerTimer);
+      bannerTimer = 0;
       for (const e of enemies) discardEnemy(e);
       enemies = [];
       combatFx.dispose();
+      toneShot.dispose();
+      over.removeEventListener('click', onOverClick);
       top.remove();
       banner.remove();
       vignette.remove();
       hurtRow.remove();
       marker.remove();
       over.remove();
-      clearTimeout(bannerTimer);
+      player.setVitals?.({ hp: HP_MAX, armor: ARMOR_MAX, kills: 0 });
     },
   };
 
@@ -364,40 +414,19 @@ export function createCombat({ scene, camera, domElement, world, player, setting
       combatFx.spawnDust(payload.wallPoint, payload.wallNormal || payload.dir.clone().negate());
     }
     // 离得远时音量按距离衰减，近处能听到枪声方向。
-    if (settings.sound()) {
+    if (getSound()) {
       toneShot(payload.muzzle.distanceTo(camera.position));
     }
   }
 
-  addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyG' || event.repeat) return;
-    if (phase === 'idle') api.start();
-  });
+  function onOverClick() {
+    if (phase === 'dead') restart();
+  }
 
-  over.addEventListener('click', () => {
-    if (phase === 'dead') restartWave();
-  });
+  over.addEventListener('click', onOverClick);
 
   paintHud();
   paintVitals();
 
-  // ?debug 时把战斗对象挂到 window，方便在浏览器里看敌人状态。
-  if (new URLSearchParams(location.search).has('debug')) {
-    api.debugEnemies = () => enemies.map((e) => ({
-      state: e.state,
-      alive: e.alive,
-      x: e.group.position.x,
-      y: e.group.position.y,
-      z: e.group.position.z,
-    }));
-    api.debugEnemiesRaw = () => enemies.map((e) => e.debug?.());
-    api.debugPlayer = () => ({
-      hp, armor, wave, phase, kills,
-      x: player.group.position.x,
-      y: player.group.position.y,
-      z: player.group.position.z,
-    });
-    window.__combat = api;
-  }
   return api;
 }

@@ -2,26 +2,33 @@ import * as THREE from 'three';
 import {
   WEAPONS, RANGE, KNIFE_REACH, KNIFE_TIME, KNIFE_HIT,
   RIFLE_MUZZLE_Z, RIFLE_ROLL, PISTOL_MUZZLE_Z,
-} from './gun/constants.js';
+} from './constants.js';
 import {
-  aim, hitPoint, hitNormal, gunMuzzle, flightDir, raycaster,
+  aim, gunMuzzle, flightDir,
+  chipGeo, holeGeo, slashGeo, flameGeo, tracerGeo,
   _origin, _aim, _dir, _muzzleLocal, aimQuat,
-} from './gun/resources.js';
-import { KNIFE_POSES, sampleKnife } from './gun/knifeMotion.js';
-import { createHudDom, drawWeaponIcon } from './gun/hud.js';
-import { createTone } from './gun/audio.js';
-import { createGunEffects } from './gun/effects.js';
-import { createWeaponViews } from './gun/viewmodels.js';
+} from './resources.js';
+import { KNIFE_POSES, sampleKnife } from './knifeMotion.js';
+import { createHudDom, drawWeaponIcon } from './hud.js';
+import { createTone } from './audio.js';
+import { createGunEffects } from './effects.js';
+import { createWeaponViews } from './viewmodels.js';
+import { traceWorldShot, WALL_OPTIONS } from '../shotResult.js';
 
-// 只给荒漠迷城的第一人称用。1 步枪连发，2 手枪单点，3 匕首刺击。
+// 第一人称武器：1 步枪连发，2 手枪单点，3 匕首刺击。
+// 命中结算只走一条路：传了 onShot 就由它结算（战斗模块），没传就直接查地图。
+// 两种模式都从相机位置发射，枪口只做视觉。
 
+// 这些几何来自 resources.js 的模块级缓存，多个实例共用，退出时不释放。
+const SHARED_GEOS = new Set([chipGeo, holeGeo, slashGeo, flameGeo, tracerGeo]);
 
 export function createCarbine({
   scene,
   camera,
   domElement,
   isFirstPerson,
-  target,
+  traceWorld,
+  hudRoot = document.body,
   getSound = () => true,
   onShot = null,
 }) {
@@ -45,10 +52,11 @@ export function createCarbine({
   let equip = 1;
   let bob = 0;
   let motion = { moving: false, running: false, airborne: false };
-  let lastImpact = null;
   let vitals = { hp: 100, armor: 100, kills: 0 };
   let tankFlash = 0;
+  let disposed = false;
   const effects = [];
+  const missEnd = new THREE.Vector3();
 
   const viewScene = new THREE.Scene();
   viewScene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7560, 1.05));
@@ -71,10 +79,9 @@ export function createCarbine({
 
   const {
     hud, icon, bar, fill, readout, magEl, sepEl, reserveEl, killLine, vitalsEl, hpRow, armorRow,
-  } = createHudDom();
+  } = createHudDom(hudRoot);
 
   let drawn = '';
-
 
   function paintVitals() {
     hpRow.num.textContent = String(Math.round(vitals.hp));
@@ -111,7 +118,6 @@ export function createCarbine({
     paint();
   }
 
-
   const tone = createTone(getSound);
 
   function spec() {
@@ -146,7 +152,7 @@ export function createCarbine({
   }
 
   const {
-    addEffect, spawnViewFlame, spawnTracer, spawnHole, spawnSlash, spawnHitSpark,
+    spawnViewFlame, spawnTracer, spawnHole, spawnSlash, spawnHitSpark,
   } = createGunEffects({ scene, camera, effects });
 
   function spawnShot(mark, scale, end, impacted, normal) {
@@ -164,6 +170,11 @@ export function createCarbine({
     tone(weapon === 'pistol' ? 210 : 140, 0.09, weapon === 'pistol' ? 0.14 : 0.22, 'square');
   }
 
+  // 只有没传 onShot 时才自己查地图：自由试枪、以及任何不接战斗的页面。
+  function worldShot(origin, direction, reach) {
+    return traceWorldShot(traceWorld, origin, direction, reach, WALL_OPTIONS);
+  }
+
   function aimShot(reach) {
     camera.updateMatrixWorld();
     camera.getWorldDirection(aim);
@@ -174,40 +185,17 @@ export function createCarbine({
 
     // 命中射线从相机发出，枪口只做视觉：枪口在相机前 0.35 米，贴墙时会落进墙体，
     // 而且距枪口 0.3 米内的近身命中会被战斗模块的过滤丢掉。
-    if (onShot) {
-      const result = onShot({
-        weapon,
-        origin: camera.position.clone(),
-        direction: aim.clone(),
-        reach,
-        mark,
-        gunMuzzle: gunMuzzle.clone(),
-      });
-      if (result) {
-        hitPoint.copy(result.point);
-        hitNormal.copy(result.normal);
-        lastImpact = result;
-        return result;
-      }
-    }
-
-    raycaster.set(camera.position, aim);
-    raycaster.far = reach;
-    const hits = raycaster.intersectObject(target, true);
-    const hit = hits.find((item) => item.object.visible && item.face && item.distance > 0.05 && item.distance <= reach);
-    if (hit) {
-      hitPoint.copy(hit.point);
-      hitNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
-      if (hitNormal.dot(aim) > 0) hitNormal.negate();
-      lastImpact = { point: hitPoint, normal: hitNormal, enemy: false, killed: false };
-    } else {
-      hitPoint.copy(camera.position).addScaledVector(aim, reach);
-      lastImpact = null;
-    }
-    return hit;
+    const origin = camera.position.clone();
+    const direction = aim.clone();
+    if (onShot) return onShot({ weapon, origin, direction, reach });
+    return worldShot(origin, direction, reach);
   }
 
-
+  // 结果点：miss 用射线末端，wall / enemy 用命中点。
+  function endOf(result, reach) {
+    if (result.kind === 'miss') return missEnd.copy(camera.position).addScaledVector(aim, reach);
+    return result.point;
+  }
 
   function reloadMotion() {
     if (!reloading || reloadDuration <= 0) return { drop: 0, mag: 0, bolt: 0, support: 0 };
@@ -338,7 +326,7 @@ export function createCarbine({
   }
 
   function tryFire() {
-    if (!isFirstPerson() || gap > 0) return;
+    if (disposed || !isFirstPerson() || gap > 0) return;
     if (weapon === 'knife') {
       gap = spec().gap;
       swing = KNIFE_TIME;
@@ -354,23 +342,14 @@ export function createCarbine({
     }
     ammo[weapon] -= 1;
     gap = item.gap;
-    lastImpact = null;
-    const hit = aimShot(RANGE);
-    const impact = lastImpact;
-    // 命中敌人时不画墙上的弹孔，敌人的受击反馈由战斗模块负责。
-    if (impact?.enemy) {
-      flightDir.copy(impact.point).sub(gunMuzzle);
-      if (flightDir.lengthSq() < 1e-6) flightDir.copy(aim);
-      flightDir.normalize();
-      const mark = weapon === 'pistol' ? pistolMuzzle : rifleMuzzle;
-      spawnShot(mark, item.flame, impact.point, false, impact.normal);
-    } else {
-      flightDir.copy(hitPoint).sub(gunMuzzle);
-      if (flightDir.lengthSq() < 1e-6) flightDir.copy(aim);
-      flightDir.normalize();
-      const mark = weapon === 'pistol' ? pistolMuzzle : rifleMuzzle;
-      spawnShot(mark, item.flame, hitPoint, Boolean(hit), hitNormal);
-    }
+    const result = aimShot(RANGE);
+    const end = endOf(result, RANGE);
+    flightDir.copy(end).sub(gunMuzzle);
+    if (flightDir.lengthSq() < 1e-6) flightDir.copy(aim);
+    flightDir.normalize();
+    const mark = weapon === 'pistol' ? pistolMuzzle : rifleMuzzle;
+    // 命中敌人时不画墙上的弹孔，敌人的受击反馈由战斗模块负责；空击也不留痕。
+    spawnShot(mark, item.flame, end, result.kind === 'wall', result.normal || aim);
     if (ammo[weapon] === 0) tryReload();
     paint();
   }
@@ -399,29 +378,35 @@ export function createCarbine({
     paint();
   }
 
-  domElement.addEventListener('mousedown', (event) => {
+  function onMouseDown(event) {
     if (event.button !== 0) return;
     holding = true;
     dryPlayed = false;
     tryFire();
-  });
-  addEventListener('mouseup', (event) => {
+  }
+  function onMouseUp(event) {
     if (event.button !== 0) return;
     holding = false;
     dryPlayed = false;
-  });
-  addEventListener('blur', () => {
+  }
+  function onBlur() {
     holding = false;
-  });
-  addEventListener('keydown', (event) => {
+  }
+  function onKeyDown(event) {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === 'Digit1') selectWeapon('rifle');
     else if (event.code === 'Digit2') selectWeapon('pistol');
     else if (event.code === 'Digit3') selectWeapon('knife');
     else if (event.code === 'KeyR') tryReload();
-  });
+  }
+
+  domElement.addEventListener('mousedown', onMouseDown);
+  addEventListener('mouseup', onMouseUp);
+  addEventListener('blur', onBlur);
+  addEventListener('keydown', onKeyDown);
 
   function update(dt, nextMotion = {}) {
+    if (disposed) return;
     motion = {
       moving: Boolean(nextMotion.moving),
       running: Boolean(nextMotion.running),
@@ -447,14 +432,9 @@ export function createCarbine({
         const prevElapsed = KNIFE_TIME - prevSwing;
         if (prevElapsed < KNIFE_HIT && elapsed >= KNIFE_HIT) {
           knifeStruck = true;
-          lastImpact = null;
-          const hit = aimShot(KNIFE_REACH);
-          const impact = lastImpact;
-          if (impact?.enemy) {
-            if (hit) spawnHitSpark(impact.point);
-          } else if (hit) {
-            spawnSlash(hitPoint, hitNormal);
-          }
+          const result = aimShot(KNIFE_REACH);
+          if (result.kind === 'enemy') spawnHitSpark(result.point);
+          else if (result.kind === 'wall') spawnSlash(result.point, result.normal);
         }
       }
     }
@@ -501,7 +481,7 @@ export function createCarbine({
   }
 
   function render(renderer) {
-    if (!isFirstPerson()) return;
+    if (disposed || !isFirstPerson()) return;
     viewCamera.fov = camera.fov;
     viewCamera.aspect = camera.aspect;
     viewCamera.updateProjectionMatrix();
@@ -514,7 +494,35 @@ export function createCarbine({
 
   // 在第一人称相机摆好之后调用，只抖一下，不改准星朝向
   function kick() {
+    if (disposed) return;
     if (recoil > 0 && isFirstPerson()) camera.rotateX(recoil);
+  }
+
+  // 可重复调用：撤掉监听、HUD、进行中的特效、世界场景里的枪口灯和实例独占的近景资源。
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    domElement.removeEventListener('mousedown', onMouseDown);
+    removeEventListener('mouseup', onMouseUp);
+    removeEventListener('blur', onBlur);
+    removeEventListener('keydown', onKeyDown);
+    for (const effect of effects) {
+      effect.mesh.removeFromParent();
+      effect.mesh.material?.dispose();
+    }
+    effects.length = 0;
+    flashLight.intensity = 0;
+    flashLight.removeFromParent();
+    hud.remove();
+    vitalsEl.remove();
+    for (const view of [rifleView, pistolView, knifeView]) {
+      view.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.geometry && !SHARED_GEOS.has(obj.geometry)) obj.geometry.dispose();
+        obj.material?.dispose();
+      });
+    }
+    tone.dispose();
   }
 
   paint();
@@ -525,5 +533,6 @@ export function createCarbine({
     setVitals,
     refillAmmo,
     crosshairGap() { return shotSpread; },
+    dispose,
   };
 }

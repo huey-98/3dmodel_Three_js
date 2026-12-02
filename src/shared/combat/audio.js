@@ -1,6 +1,7 @@
-// 敌人枪声：按距离衰减的方波提示音。
+// 敌人枪声：按距离衰减的方波提示音。每个战斗实例持有自己的 AudioContext。
 export function createCombatAudio() {
   let audio = null;
+
   function toneShot(distance) {
     const gain = Math.max(0.02, 0.24 * (1 - Math.min(1, distance / 40)));
     try {
@@ -21,5 +22,16 @@ export function createCombatAudio() {
       // 没有音频设备时静音继续
     }
   }
+
+  toneShot.dispose = () => {
+    if (!audio) return;
+    try {
+      audio.close();
+    } catch {
+      // 已经关闭时忽略
+    }
+    audio = null;
+  };
+
   return toneShot;
 }

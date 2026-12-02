@@ -1,4 +1,4 @@
-// 提示音工厂：每个 createCarbine 实例持有自己的 AudioContext。
+// 提示音工厂：每个 createCarbine 实例持有自己的 AudioContext，退出时关闭。
 export function createTone(getSound) {
   let audio;
   function tone(freq, dur, gainValue, type) {
@@ -21,5 +21,14 @@ export function createTone(getSound) {
       // 没有音频设备时仍然可以开火
     }
   }
+  tone.dispose = () => {
+    if (!audio) return;
+    try {
+      audio.close();
+    } catch {
+      // 已经关闭时忽略
+    }
+    audio = null;
+  };
   return tone;
 }

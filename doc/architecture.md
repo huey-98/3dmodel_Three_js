@@ -16,14 +16,18 @@ src/shared/
   firstPerson.js           第一人称切换、鼠标转向和准星
   playSettings.js          移动速度、鼠标灵敏度、第一人称视野和音效开关
   perfStats.js             ?stats 性能面板
+  worldTrace.js            只查地图几何的射线助手
+  shotResult.js            一次开火的 miss / wall / enemy 三态结算
+  combat/                  波次防守：状态机、敌人、波次队列、特效、音效、HUD
+  weapons/                 第一人称武器：状态机、常量、近景枪模、特效、音效、HUD
 src/scenes/bazaar/
   main.js                  页面入口：模式、玩家、镜头、输入和碰撞
   world.js / world/        街区组装入口及分节
   materials.js / materials/ 程序化贴图与材质包
   physics.js               AABB 碰撞、地面高度与视线检测
-  gun.js / gun/            第一人称界面及状态管理
-  combat.js / combat/      波次防守及其界面
-  enemy.js / operator.js   场景内非玩家角色逻辑 / CT 玩家角色
+  combatProfile.js         本图的出生点、阳台点位与每波编排
+  combatAdapter.js         把本图物理与地图射线包成战斗可用的 arena
+  operator.js              CT 玩家角色
 src/scenes/dust2/
   main.js                  页面入口：出生点、输入、碰撞、镜头和点位 HUD
   layout.js                楼板、楼梯、坡道、墙体、房间、出生点和区域数据
@@ -39,6 +43,8 @@ src/scenes/nuke/
 ```
 
 场景各有独立的 HTML 页面和 `main.js`，互不导入。共享代码从 `@shared/...` 导入。
+
+`src/shared` 不导入任何场景，`combat/` 与 `weapons/` 也不互相导入：战斗与武器的接线由场景入口完成。地图只通过 `arena`（地面、移动、地图射线、重力、越界）和 `profile`（出生点与每波编排）进入战斗；武器只通过 `traceWorld` 或一个可选的 `onShot` 回调拿到命中结果。因此纯跑图页面不会加载战斗或武器模块。模块间的相对路径在 `src/shared` 内部直接写 `../xxx.js`，这样 Node 里跑 `node --test` 时不必解析 Vite 别名。
 
 ## 构建
 

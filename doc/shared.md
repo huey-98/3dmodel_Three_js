@@ -10,6 +10,53 @@
 
 `createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城与核子危机使用默认外观，荒漠迷城的非玩家角色传入 `{ armed: true }` 取得场景所用的造型。
 
+## 地图射线 `worldTrace.js`
+
+`createWorldTrace(target)` 返回 `traceWorld(origin, direction, reach, options)`：只对 `target`（通常是地图根 group）递归求交，取最近的有效命中，返回 `{ distance, point, normal }`（世界坐标）或 `null`。敌人、枪模和特效不在查询范围里。`options` 保留了原先散在各处的阈值差异：
+
+| 选项 | 含义 | 用在哪 |
+| --- | --- | --- |
+| `near` | 小于等于该距离的命中忽略 | 玩家 0.05，敌人枪口 0.4 |
+| `endMargin` | 距终点不足该值的命中忽略 | 视线检测排除最后 0.02 米 |
+| `requireFace` | 必须带回命中面，否则跳过 | 玩家弹孔需要面法线 |
+| `flipNormal` | 法线翻到朝向射线来的一侧 | 玩家射线 |
+
+模块不碰 DOM，可以在 Node 里直接测。
+
+## 开火结果 `shotResult.js`
+
+一次开火只有三种结果，消费方必须显式判断 `kind`，不能用 `Boolean(result)`——`miss` 也是对象：
+
+- `{ kind: 'miss' }`
+- `{ kind: 'wall', point, normal }`
+- `{ kind: 'enemy', point, normal, killed, damage }`
+
+`shotHitKind({ wall, target })` 比较墙面与敌人命中盒的距离，等距时由墙挡住。`traceWorldShot(traceWorld, origin, direction, reach, options)` 只查一次地图，给不接战斗的场景用。`pickShotTarget({ traceWorld, pickTarget, origin, direction, reach })` 各查一次地图与敌人命中盒，返回 `{ wall, target, kind }` 供战斗结算伤害。`WALL_OPTIONS` 是玩家射线的那组过滤条件。
+
+## 战斗 `combat/`
+
+`createCombat({ scene, camera, arena, profile, player, hudRoot, getSound, onState })` 是波次防守的完整实现，不读 `location`、不注册全局按键、不挂全局对象：
+
+| 接口 | 说明 |
+| --- | --- |
+| `arena` | `{ groundAt(x,z,r,feetY), tryMove(position,dx,dz,r), traceWorld, gravity, isOutOfBounds(position) }`，由地图提供 |
+| `profile` | `{ id, spawns, planWave(n) }`；`spawns[key] = { x, y, z, path }`，`path` 是 `{x,z}` 数组 |
+| `player` | `{ group, setVitals, refillAmmo, respawn }`，由场景接线到武器和角色 |
+| `hudRoot` / `getSound` | HUD 挂载的根节点、音效开关读取函数 |
+
+返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文；共享的几何与贴图不释放。
+
+`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、坐标与延迟有限、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction })` 只通过 arena 移动、落地和查遮挡；死亡时沉到脚下最低的地面，多层地图没有兜底时停在死亡瞬间的楼面。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
+
+## 武器 `weapons/`
+
+`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。
+
+- 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
+- 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
+- `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的特效、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图不释放。
+
+
 ## 第一人称 `firstPerson.js`
 
 三个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1；`getFov` 缺省时不改相机视野。返回 `{ isActive, apply, facingYaw, setCrosshairSpread }`。模块监听 V，忽略按住连发以及 Ctrl / Alt / Meta 组合键。

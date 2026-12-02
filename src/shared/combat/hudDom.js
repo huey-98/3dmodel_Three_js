@@ -1,7 +1,8 @@
 // 波次 HUD、横幅、低血红晕、受击方向箭头、准星标记与阵亡遮罩的 DOM 创建。
+// 所有节点挂到调用方传入的根节点，方便整组销毁与同页重建。
 const FONT = '"Microsoft YaHei", sans-serif';
 
-export function createCombatHudDom() {
+export function createCombatHudDom(root = document.body) {
   // ---------- 界面 ----------
   const top = document.createElement('div');
   top.id = 'wave';
@@ -15,7 +16,7 @@ export function createCombatHudDom() {
   const waveSub = document.createElement('div');
   waveSub.style.cssText = 'font-size:13px;opacity:.85;line-height:1.4';
   top.append(waveLine, waveSub);
-  document.body.appendChild(top);
+  root.appendChild(top);
 
   const banner = document.createElement('div');
   banner.id = 'wave-banner';
@@ -30,7 +31,7 @@ export function createCombatHudDom() {
   const bannerSub = document.createElement('div');
   bannerSub.style.cssText = 'font-size:15px;opacity:.9;margin-top:6px;letter-spacing:1px';
   banner.append(bannerMain, bannerSub);
-  document.body.appendChild(banner);
+  root.appendChild(banner);
 
   const vignette = document.createElement('div');
   vignette.style.cssText = [
@@ -38,7 +39,7 @@ export function createCombatHudDom() {
     'transition:opacity .18s ease',
     'background:radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(150,10,10,.75) 100%)',
   ].join(';');
-  document.body.appendChild(vignette);
+  root.appendChild(vignette);
 
   const hurtRow = document.createElement('div');
   hurtRow.style.cssText = [
@@ -55,7 +56,7 @@ export function createCombatHudDom() {
     'transition:opacity .25s ease',
   ].join(';');
   hurtRow.appendChild(hurtArrow);
-  document.body.appendChild(hurtRow);
+  root.appendChild(hurtRow);
 
   // 命中标记：画在准星外围，和 firstPerson.js 的十字共用中心。
   const marker = document.createElement('div');
@@ -71,7 +72,7 @@ export function createCombatHudDom() {
     '</g>',
     '</svg>',
   ].join('');
-  document.body.appendChild(marker);
+  root.appendChild(marker);
   const markerPath = marker.querySelector('path');
 
   // 死亡遮罩
@@ -88,7 +89,7 @@ export function createCombatHudDom() {
   const overSub = document.createElement('div');
   overSub.style.cssText = 'font-size:14px;opacity:.85';
   over.append(overTitle, overSub);
-  document.body.appendChild(over);
+  root.appendChild(over);
 
   return {
     top, waveLine, waveSub, banner, bannerMain, bannerSub, vignette,

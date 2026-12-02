@@ -4,9 +4,10 @@ import { createCtOperator, CHAR_SCALE } from './operator.js';
 import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings } from '@shared/playSettings.js';
 import { createBazaar, MAP_SCALE } from './world.js';
-import { createCarbine } from './gun.js';
+import { createCarbine } from '@shared/weapons/createCarbine.js';
 import { createPerfStats } from '@shared/perfStats.js';
-import { createCombat } from './combat.js';
+import { missShot } from '@shared/shotResult.js';
+import { createBazaarCombatArena } from './combatAdapter.js';
 import {
   GRAVITY,
   JUMP_SPEED,
@@ -99,14 +100,24 @@ const view = createFirstPersonView({
   getFov: () => settings.fov(),
 });
 
+const arena = createBazaarCombatArena(world);
+
+// 枪和战斗互相需要：战斗要枪的射线结果，枪要战斗的结算。用可空引用接线，
+// 避免在构造期读到还没初始化的战斗实例。
+const combatRef = { current: null };
+
 const gun = createCarbine({
   scene,
   camera,
   domElement: renderer.domElement,
   isFirstPerson: () => view.isActive(),
-  target: world.group,
+  traceWorld: arena.traceWorld,
+  hudRoot: document.body,
   getSound: () => settings.sound(),
-  onShot: (shot) => (combat ? combat.resolveShot(shot) : null),
+  // 战斗模块按需加载，加载完成前开火按空击处理。
+  onShot: mode === 'game'
+    ? (shot) => (combatRef.current ? combatRef.current.resolveShot(shot) : missShot())
+    : null,
 });
 
 const PERSON_R = 0.32 * CHAR_SCALE;
@@ -116,7 +127,7 @@ let grounded = true;
 // 避免上下台阶时整级跳变造成画面抖动。
 let feetY = 0;
 
-// 战斗模块只需要这几个跟玩家有关的方法，弹药和血量都还留在 gun.js 里。
+// 战斗模块只需要这几个跟玩家有关的方法，弹药和血量都还留在武器模块里。
 const player = {
   group: person.group,
   setVitals(state) {
@@ -134,17 +145,55 @@ const player = {
 };
 
 let dismissHint = () => {};
+let combat = null;
+// 入口新增的监听、全局引用和实例都从这里撤掉，销毁路径只有一条。
+let detachCombat = () => {};
+// 页面已经真正离开：此时才加载完的战斗模块不再创建实例。
+let pageGone = false;
 
-const combat = mode === 'game'
-  ? createCombat({
-    scene, camera, domElement: renderer.domElement, world, player, settings,
-    onState: (state) => {
-      if (state !== 'idle') dismissHint();
-    },
-  })
-  : null;
+if (mode === 'game') {
+  // 战斗模块只在游戏模式按需加载：自由跑图和另两张跑图页都不会请求它。
+  Promise.all([
+    import('@shared/combat/createCombat.js'),
+    import('./combatProfile.js'),
+  ]).then(([{ createCombat }, { bazaarCombatProfile }]) => {
+    if (pageGone) return;
+    const instance = createCombat({
+      scene,
+      camera,
+      arena,
+      profile: bazaarCombatProfile,
+      player,
+      hudRoot: document.body,
+      getSound: () => settings.sound(),
+      onState: (state) => {
+        if (state !== 'idle') dismissHint();
+      },
+    });
+    combat = instance;
+    combatRef.current = instance;
+    dismissHint = showModeHint('游戏模式：按 G 开始第 1 波');
 
-if (combat) dismissHint = showModeHint('游戏模式：按 G 开始第 1 波');
+    // 全页唯一的 G 处理器：只在 idle 时开第一波，后续阶段由战斗自己推进。
+    const onStartKey = (event) => {
+      if (event.code !== 'KeyG' || event.repeat) return;
+      instance.start();
+    };
+    addEventListener('keydown', onStartKey);
+
+    // ?debug 由入口挂载，发布版不新增全局对象。
+    if (params.has('debug')) window.__combat = instance;
+
+    detachCombat = () => {
+      removeEventListener('keydown', onStartKey);
+      if (window.__combat === instance) delete window.__combat;
+      instance.dispose();
+      combat = null;
+    };
+  }).catch((error) => {
+    console.error('[bazaar] 战斗模块加载失败', error);
+  });
+}
 
 function placePlayer(spawn) {
   person.group.position.set(spawn.x, groundAt(world, spawn.x, spawn.z, 0.29), spawn.z);
@@ -197,9 +246,6 @@ function showModeHint(text) {
     hint.style.opacity = '0';
     setTimeout(() => hint.remove(), 500);
   }
-  addEventListener('keydown', (event) => {
-    if (event.code === 'KeyG') dismiss();
-  });
   return dismiss;
 }
 
@@ -352,4 +398,13 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+});
+
+// 页面真正离开时拆掉本页新增的战斗与武器实例。bfcache 可恢复时保留，
+// 回到页面还能继续跑，不在可恢复的页面里销毁却不重建。
+addEventListener('pagehide', (event) => {
+  if (event.persisted) return;
+  pageGone = true;
+  detachCombat();
+  gun.dispose();
 });

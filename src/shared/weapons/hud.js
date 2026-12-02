@@ -1,5 +1,5 @@
-// 弹药与血量 HUD 的 DOM 工厂，以及武器简图绘制。
-export function createHudDom() {
+// 弹药与血量 HUD 的 DOM 工厂，以及武器简图绘制。节点挂到调用方传入的根节点。
+export function createHudDom(root = document.body) {
   const font = '"Microsoft YaHei", sans-serif';
   const hud = document.createElement('div');
   hud.id = 'ammo';
@@ -47,7 +47,7 @@ export function createHudDom() {
   const killLine = document.createElement('div');
   killLine.style.cssText = 'font-size:13px;opacity:.9;letter-spacing:.5px;min-height:18px';
   hud.append(killLine, icon, bar, readout);
-  document.body.appendChild(hud);
+  root.appendChild(hud);
 
   const vitalsEl = document.createElement('div');
   vitalsEl.id = 'vitals';
@@ -68,7 +68,7 @@ export function createHudDom() {
   const hpRow = vitalRow('血量', '#7CFF6B');
   const armorRow = vitalRow('护甲', '#8EB6FF');
   vitalsEl.append(hpRow.row, armorRow.row);
-  document.body.appendChild(vitalsEl);
+  root.appendChild(vitalsEl);
 
   function vitalRow(name, color) {
     const row = document.createElement('div');
