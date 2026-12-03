@@ -43,13 +43,16 @@ export const VOID_Y = -5.6;
 export const SLAB = 0.8;
 
 export const FLOORS = [
-  // 匪家平台收窄到 x[-10,0]：东侧让给西移后的东斜坡；z[78,84] 仍留一条平台
+  // 匪家平台收窄到 x[-10,0]：东侧让给西移后的东斜坡。平台是直边矩形，
+  // 南侧 x[0,13] z[78,84] 不再抬高，压到地面 0，接空地与斜坡南侧
   { x0: -10, x1: 0, z0: 68, z1: 84, top: T_Y, kind: 'road', deep: true },
-  { x0: 0, x1: 13, z0: 78, z1: 84, top: T_Y, kind: 'road', deep: true },
+  { x0: 0, x1: 13, z0: 78, z1: 84, top: ROAD_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: 56, z1: 80, top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: 56, z1: 60, top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: 0, x1: 5, z0: 58, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
   { x0: 0, x1: 22, z0: 64, z1: 70, top: ROAD_Y, kind: 'cave', deep: true },
+  // 暗道西端：西侧楼体东脸退到 x=-5 后让出的地面，铺到 0 接暗道与中路坡脚
+  { x0: -5, x1: 0, z0: 60, z1: 68, top: ROAD_Y, kind: 'cave', deep: true },
   { x0: 5, x1: 22, z0: 63, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
   // 空地西缘扩到 x=22，接暗道东口（原暗道东墙已拆）
   { x0: 22, x1: LONG_X0, z0: 63, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
@@ -149,8 +152,9 @@ export const MASS = [
   { x0: -23, x1: -11, z0: 40, z1: 56 },
   { x0: -11, x1: -5, z0: 36, z1: 56 },
   { x0: -11, x1: -5, z0: 22, z1: 28 },
-  { x0: -11, x1: -5, z0: 56, z1: 66 },
-  { x0: -18, x1: 0, z0: 60, z1: 68 },
+  // 暗道西侧楼：原来 x[-18,0] z[60,68] 与北侧 x[-11,-5] z[56,66] 两栋合并成一栋，
+  // 东脸统一退到 x=-5（与北侧楼齐平），高度统一由 maxTopNear 算（贴匪家平台 = 3.25+6）
+  { x0: -18, x1: -5, z0: 56, z1: 68 },
   { x0: 26, x1: LONG_X0 - 0.4, z0: 35, z1: 42 },
   // 猫道东侧原 MASS 改由 world/short.js shortEastBlock 按可见高度登记（赭黄楼，西脸 SHORT_X1）
   // 转角塔 / 拱廊的地下部分并进了上面那条猫道填实，
@@ -199,7 +203,7 @@ export const SPAWNS = {
 };
 
 export const ZONES = [
-  { name: '匪家', x0: -10, x1: 13, z0: 68, z1: 84, y0: 2.4, y1: 4.4 },
+  { name: '匪家', x0: -10, x1: 0, z0: 68, z1: 84, y0: 2.4, y1: 4.4 },
   { name: '东斜坡', x0: 0, x1: 20, z0: 68, z1: 78, y0: 0.2, y1: 4.2 },
   { name: '后花园', x0: -42, x1: -16, z0: 56, z1: 80, y0: -0.8, y1: 1.2 },
   { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: 56, y0: 0, y1: 2.4 },
@@ -220,7 +224,7 @@ export const ZONES = [
   { name: '小道楼梯', x0: 8, x1: SHORT_X1, z0: 56, z1: 62, y0: 0.4, y1: 2.2 },
   { name: '中门', x0: -4, x1: 4, z0: 24, z1: 30, y0: -1.4, y1: 1.2 },
   { name: '中路', x0: -5, x1: 5, z0: 26, z1: 60, y0: -1.4, y1: 1.8 },
-  { name: '暗道', x0: 0, x1: 24, z0: 54, z1: 70, y0: -0.8, y1: 1.0 },
+  { name: '暗道', x0: -5, x1: 24, z0: 54, z1: 70, y0: -0.8, y1: 1.0 },
   { name: '空地', x0: 24, x1: LONG_X0, z0: 63, z1: 78, y0: -0.6, y1: 1.2 },
   { name: 'A 平台', x0: 22, x1: LONG_X1, z0: A_SITE_Z0, z1: 24.2, y0: 4.2, y1: 7.2 },
   { name: 'A 斜坡', x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, y0: 0.4, y1: 6.2 },
