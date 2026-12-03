@@ -9,6 +9,7 @@ import { buildASite } from './world/asite.js';
 import { buildCtSpawn } from './world/ctspawn.js';
 import { buildMid } from './world/mid.js';
 import { buildShort } from './world/short.js';
+import { buildTunnelBridge } from './world/bridge.js';
 import { buildDoors } from './world/doors.js';
 import { buildProps, updateProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
@@ -33,6 +34,7 @@ export function createDust2World() {
   buildCtSpawn(ctx);
   buildMid(ctx);
   buildShort(ctx);
+  buildTunnelBridge(ctx);
   buildDoors(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);

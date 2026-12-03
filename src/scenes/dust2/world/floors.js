@@ -72,8 +72,9 @@ export function buildFloors(ctx) {
 
   for (const m of MASS) {
     const top = m.top ?? maxTopNear(FLOORS, m.x0, m.x1, m.z0, m.z1) + WALL_H;
-    volume(m.x0, m.x1, VOID_Y, top, m.z0, m.z1, kit.mass);
-    solid(m.x0, m.x1, m.z0, m.z1);
+    // bottom 用来做「架空的楼身」：楼体从 bottom 起算，下面的高度段留空给人走（如楼梯过梁）
+    volume(m.x0, m.x1, m.bottom ?? VOID_Y, top, m.z0, m.z1, kit.mass);
+    solid(m.x0, m.x1, m.z0, m.z1, m.bottom ?? -Infinity);
   }
 
   // 下沉沿口警示石条（纯视觉，放在下落前一侧的地面上）

@@ -49,17 +49,20 @@ export const FLOORS = [
   { x0: 0, x1: 13, z0: 78, z1: 84, top: ROAD_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: 56, z1: 80, top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: 56, z1: 60, top: GARDEN_Y, kind: 'sand', deep: true },
-  { x0: 0, x1: 5, z0: 58, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
-  { x0: 0, x1: 22, z0: 64, z1: 70, top: ROAD_Y, kind: 'cave', deep: true },
-  // 暗道西端：西侧楼体东脸退到 x=-5 后让出的地面，铺到 0 接暗道与中路坡脚
-  { x0: -5, x1: 0, z0: 60, z1: 68, top: ROAD_Y, kind: 'cave', deep: true },
-  { x0: 5, x1: 22, z0: 63, z1: 64, top: ROAD_Y, kind: 'cave', deep: true },
+  // 暗道被北侧新楼填掉后，只剩斜坡边缘这条 z[68,70] 的窄地（x20~22 段露在外面）
+  { x0: 0, x1: 22, z0: 68, z1: 70, top: ROAD_Y, kind: 'cave', deep: true },
+  // 暗道本体：西侧楼东脸 x=-5 与北侧新楼西脸 x=0 之间的小道，z 56~68
+  { x0: -5, x1: 0, z0: 64, z1: 68, top: ROAD_Y, kind: 'cave', deep: true },
+  // 暗道北侧走道（空地西路 → 中路）：z 62~64 抬到 +1.2，西端三级台阶下到坡道
+  { x0: 5, x1: 22, z0: 63, z1: 64, top: MID_S_Y, kind: 'road', deep: true },
   // 空地西缘扩到 x=22，接暗道东口（原暗道东墙已拆）
   { x0: 22, x1: LONG_X0, z0: 63, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
   // 斜坡东端 x=20 与空地之间的平地，接上暗道南缘
   { x0: 20, x1: 22, z0: 70, z1: 78, top: ROAD_Y, kind: 'road', deep: true },
   { x0: -5, x1: 5, z0: 50, z1: 53, top: MID_S_Y, kind: 'road', deep: true },
-  { x0: -5, x1: 0, z0: 53, z1: 60, top: MID_S_Y, kind: 'road', deep: true },
+  { x0: -5, x1: 0, z0: 53, z1: 56, top: MID_S_Y, kind: 'road', deep: true },
+  // 中路东南角：新楼占掉原坡道后补平的地面，楼北脸贴 z=56
+  { x0: 0, x1: 5, z0: 53, z1: 56, top: MID_S_Y, kind: 'road', deep: true },
   { x0: 5, x1: 8, z0: 50, z1: 57, top: MID_S_Y, kind: 'road', deep: true },
   { x0: 5, x1: 8, z0: 57, z1: 63, top: MID_S_Y, kind: 'road', deep: true },
   { x0: 8, x1: 10, z0: 53, z1: 56, top: MID_S_Y, kind: 'road', deep: true },
@@ -105,6 +108,8 @@ export const FLOORS = [
 export const STAIRS = [
   { x0: -27, x1: -23, z0: 30, z1: 40, from: B1_Y, to: B2_Y, dir: '-x' },
   { x0: 22.2, x1: 26.0, z0: 24.2, z1: 30.6, from: A_SMALL_Y, to: A_PLAT_Y, dir: '-z', stepH: 0.14, kind: 'stone' },
+  // 暗道北侧走道西端：三级台阶下到新坡道的坡脚（1.2 → 0.24）
+  { x0: 0, x1: 5, z0: 62, z1: 64, from: MID_S_Y, to: 0.24, dir: '-x', stepH: 0.32 },
 ];
 
 export const RAMPS = [
@@ -117,7 +122,8 @@ export const RAMPS = [
   { x0: 8, x1: SHORT_X1, z0: 56, z1: 62, from: MID_S_Y, to: A_SMALL_Y, dir: '-z' },
   { x0: -13, x1: -5, z0: 28, z1: 36, from: MID_N_Y, to: B1_Y, dir: '-x' },
   { x0: -5, x1: 5, z0: 30, z1: 52, from: MID_N_Y, to: MID_S_Y, dir: 'z' },
-  { x0: 0, x1: 5, z0: 52, z1: 64, from: ROAD_Y, to: MID_S_Y, dir: '-z' },
+  // 暗道上中路的坡道改走暗道西侧楼与新楼之间的夹缝：x[-5,0]，8 m 缓坡从 0 升到 +1.2
+  { x0: -5, x1: 0, z0: 56, z1: 64, from: ROAD_Y, to: MID_S_Y, dir: '-z' },
   { x0: 24, x1: LONG_X0, z0: 62, z1: 66, from: ROAD_Y, to: MID_S_Y, dir: '-x' },
   { x0: 27, x1: LONG_X0, z0: 50, z1: 64, from: LONG_Y, to: ROAD_Y, dir: 'z' },
   { x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, from: A_PLAT_Y, to: LONG_Y, dir: 'z' },
@@ -155,6 +161,15 @@ export const MASS = [
   // 暗道西侧楼：原来 x[-18,0] z[60,68] 与北侧 x[-11,-5] z[56,66] 两栋合并成一栋，
   // 东脸统一退到 x=-5（与北侧楼齐平），高度统一由 maxTopNear 算（贴匪家平台 = 3.25+6）
   { x0: -18, x1: -5, z0: 56, z1: 68 },
+  // 匪家东斜坡北侧的新楼：x 0~22，南脸 z=68 贴在斜坡北缘上，进深到 z=56，
+  // 与东侧石板院东楼（x≥14 z56~62，12 m）连成一条。楼基打穿两处：
+  //   x[8,14] z[56,62] 抬到 4.2 —— 小道楼梯（中路 → 猫道）从楼下穿过；
+  //   x[0,22] z[62,64] 抬到 4.2 —— 暗道北侧走道（西路 → 三级台阶）从楼下穿过。
+  // 南半条 z[64,68] 落地，把原来的暗道整片填掉，只剩它与西侧楼中间那条小道。
+  { x0: 0, x1: 8, z0: 56, z1: 62, top: 9.25 },
+  { x0: 8, x1: 14, z0: 56, z1: 62, top: 9.25, bottom: 4.2 },
+  { x0: 0, x1: 22, z0: 62, z1: 64, top: 9.25, bottom: 4.2 },
+  { x0: 0, x1: 22, z0: 64, z1: 68, top: 9.25 },
   { x0: 26, x1: LONG_X0 - 0.4, z0: 35, z1: 42 },
   // 猫道东侧原 MASS 改由 world/short.js shortEastBlock 按可见高度登记（赭黄楼，西脸 SHORT_X1）
   // 转角塔 / 拱廊的地下部分并进了上面那条猫道填实，
@@ -170,6 +185,10 @@ export const MASS = [
   { x0: -23, x1: -11, z0: 24, z1: 28 },
   { x0: LONG_X1, x1: 60, z0: A_SITE_Z0, z1: 78 },
 ];
+
+// 暗道两侧楼（西楼东脸 x=-5、新楼西脸 x=0）之间的天桥：
+// 5 m 跨、4 m 宽，桥面 +7.6（贴近两侧楼顶 9.25，栏顶 8.58），正好架在暗道上方。
+export const T_BRIDGE = { x0: -5, x1: 0, z0: 64, z1: 68, top: 7.6, thick: 0.55 };
 
 export const CEILS = [
   { x0: -33, x1: -27, z0: 28, z1: 52, bottom: B2_Y + 4.6, kind: 'cave', room: true },
@@ -193,7 +212,7 @@ export const SPAWNS = {
   b: { x: -19, y: B_Y, z: 14, yaw: 0, label: 'B 包点' },
   b1: { x: -17, y: B1_Y, z: 34, yaw: 0, label: 'B1' },
   mid: { x: 0, y: MID_N_Y, z: 28, yaw: Math.PI, label: '中路' },
-  midfar: { x: 16, y: ROAD_Y, z: 66, yaw: Math.PI, label: '暗道' },
+  midfar: { x: -2.5, y: ROAD_Y, z: 66, yaw: Math.PI, label: '暗道' },
   ct: { x: 16, y: CT_Y, z: 12, yaw: 0, label: '警家' },
   a: { x: 25, y: A_PLAT_Y, z: 20, yaw: 0, label: 'A 平台' },
   asmall: { x: 9.5, y: A_SMALL_Y, z: 43, yaw: Math.PI, label: 'A 小' },
@@ -223,8 +242,9 @@ export const ZONES = [
   { name: 'A 小道', x0: SHORT_X0, x1: 22, z0: 26, z1: 56, y0: 0.8, y1: 2.2 },
   { name: '小道楼梯', x0: 8, x1: SHORT_X1, z0: 56, z1: 62, y0: 0.4, y1: 2.2 },
   { name: '中门', x0: -4, x1: 4, z0: 24, z1: 30, y0: -1.4, y1: 1.2 },
-  { name: '中路', x0: -5, x1: 5, z0: 26, z1: 60, y0: -1.4, y1: 1.8 },
-  { name: '暗道', x0: -5, x1: 24, z0: 54, z1: 70, y0: -0.8, y1: 1.0 },
+  { name: '中路', x0: -5, x1: 5, z0: 26, z1: 56, y0: -1.4, y1: 1.8 },
+  // 暗道只剩两栋楼中间那条小道（西楼东脸 x=-5 ↔ 新楼西脸 x=0），z 56~68
+  { name: '暗道', x0: -5, x1: 0, z0: 56, z1: 68, y0: -0.8, y1: 1.4 },
   { name: '空地', x0: 24, x1: LONG_X0, z0: 63, z1: 78, y0: -0.6, y1: 1.2 },
   { name: 'A 平台', x0: 22, x1: LONG_X1, z0: A_SITE_Z0, z1: 24.2, y0: 4.2, y1: 7.2 },
   { name: 'A 斜坡', x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, y0: 0.4, y1: 6.2 },
