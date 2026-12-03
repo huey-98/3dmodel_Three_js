@@ -150,10 +150,11 @@ function animate(now) {
   const iz = worldDir ? arrowZ : wasdZ;
   if (climbLock > 0) climbLock = Math.max(0, climbLock - dt);
 
-  // 爬梯：W / ↑ 向上，S / ↓ 向下。人已经在梯身上（z 贴近梯柱）时，到顶再按向上才跨上平台。
+  // 爬梯：W / ↑ 向上，S / ↓ 向下。axis='z' 的梯子贴 x 线，其余贴 z 线。
   const wantUp = keys.has('KeyW') || keys.has('ArrowUp');
   const wantDown = keys.has('KeyS') || keys.has('ArrowDown');
   const lad = climbLock > 0 ? null : ladderAt(world, p.x, p.z, feetY);
+  const alongZ = lad ? lad.axis === 'z' : false;
   const supportedTop = lad
     && groundAt(world, p.x, p.z, PERSON_R, lad.top) >= lad.top - 0.25;
   let onLadder = false;
@@ -170,7 +171,7 @@ function animate(now) {
     if (nextY > lad.top) nextY = lad.top;
     if (nextY < lad.bottom) nextY = lad.bottom;
     const exitGround = groundAt(world, lad.exitX, lad.exitZ, PERSON_R, lad.top);
-    const onLine = Math.abs(p.z - lad.z) < 0.28;
+    const onLine = alongZ ? Math.abs(p.x - lad.x) < 0.28 : Math.abs(p.z - lad.z) < 0.28;
     const canMount = onLine && wantUp && nextY >= lad.top - 0.05
       && exitGround >= lad.top - 0.25
       && !blockedAt(world, lad.exitX, lad.exitZ, PERSON_R, lad.top);
@@ -196,11 +197,17 @@ function animate(now) {
     } else {
       onLadder = true;
       feetY = nextY;
-      p.z = lad.z;
-      const strafe = worldDir ? arrowX : wasdX;
+      if (alongZ) p.x = lad.x; else p.z = lad.z;
+      const strafe = alongZ ? (worldDir ? arrowZ : wasdZ) : (worldDir ? arrowX : wasdX);
       if (strafe !== 0) {
-        tryMove(Math.sign(strafe) * WALK_SPEED * settings.moveScale() * dt, 0);
-        p.z = lad.z;
+        const step = Math.sign(strafe) * WALK_SPEED * settings.moveScale() * dt;
+        if (alongZ) {
+          tryMove(0, step);
+          p.x = lad.x;
+        } else {
+          tryMove(step, 0);
+          p.z = lad.z;
+        }
         moving = true;
       }
       if (climb !== 0) moving = true;
