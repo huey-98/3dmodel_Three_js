@@ -1,4 +1,4 @@
-// 室内道具：两台售货机、奖杯柜、控制室 U 形台、更衣柜。都不登记碰撞。
+// 室内道具：两台售货机、奖杯柜、控制室 U 形台。都不登记碰撞。
 import * as THREE from 'three';
 import { ZONES, FLOOR_Y } from '../layout.js';
 
@@ -106,31 +106,8 @@ function buildControl(ctx) {
   group.add(light);
 }
 
-function buildLockers(ctx) {
-  const room = zoneByName('更衣室');
-  if (!room) return;
-  const { box, kit } = ctx;
-  const depth = 0.42;
-  const width = 0.48;
-  const height = 1.9;
-  const count = Math.max(2, Math.min(4, Math.floor((room.z1 - room.z0 - 0.9) / (width + 0.04))));
-  const x = room.x1 - 0.22 - depth / 2;
-  let z = room.z0 + 0.4 + width / 2;
-  for (let i = 0; i < count; i++) {
-    if (z + width / 2 > room.z1 - 0.25) break;
-    box(depth, height, width, i % 2 ? kit.panel : kit.metal, x, FLOOR_Y + height / 2, z);
-    box(0.04, 0.14, 0.04, kit.trim, x - depth / 2 - 0.02, FLOOR_Y + 1.05, z);
-    z += width + 0.04;
-  }
-  const glass = ctx.volume(37.3, 39.3, FLOOR_Y + 1.15, FLOOR_Y + 2.45, room.z1 - 0.08, room.z1 - 0.02, kit.glass);
-  if (glass) {
-    glass.castShadow = false;
-  }
-}
-
 export function buildInterior(ctx) {
   buildVending(ctx);
   buildTrophy(ctx);
   buildControl(ctx);
-  buildLockers(ctx);
 }

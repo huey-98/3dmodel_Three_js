@@ -52,8 +52,8 @@ export function buildFloors(ctx) {
       const z0 = along === 'z' ? (s.dir === 'z' ? s.z0 + i * stepD : s.z1 - (i + 1) * stepD) : s.z0;
       const z1 = along === 'z' ? z0 + stepD : s.z1;
       volume(x0, x1, base, t, z0, z1, mat);
-      // 夹层楼梯的挡体只保留一块板厚，避免从虚空一直顶到上层把下层封死。
-      platform(x0, x1, z0, z1, t, Math.max(base, t - SLAB));
+      // 楼梯踏面只提供落脚高度：半径会碰到前方第二级台阶，若参与水平阻挡会把人挤向侧面。
+      platform(x0, x1, z0, z1, t, Math.max(base, t - SLAB), true, true);
     }
   }
 

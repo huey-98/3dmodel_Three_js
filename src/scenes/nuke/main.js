@@ -8,7 +8,7 @@ import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside, ladderAt } from './physics.js';
+import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside, ladderAt, stairAt } from './physics.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xb7c6d4);
@@ -198,7 +198,8 @@ function animate(now) {
       onLadder = true;
       feetY = nextY;
       if (alongZ) p.x = lad.x; else p.z = lad.z;
-      const strafe = alongZ ? (worldDir ? arrowZ : wasdZ) : (worldDir ? arrowX : wasdX);
+      // 梯梁沿 Z 时，W/S 只负责上下，横移改用 A/D；否则 W/S 会同时触发横移导致侧滑。
+      const strafe = alongZ ? wasdX : (worldDir ? arrowX : wasdX);
       if (strafe !== 0) {
         const step = Math.sign(strafe) * WALK_SPEED * settings.moveScale() * dt;
         if (alongZ) {
@@ -228,8 +229,10 @@ function animate(now) {
     }
     moving = true;
     const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN_SPEED : WALK_SPEED) * settings.moveScale();
-    const dx = move.x * speed * dt;
-    const dz = move.z * speed * dt;
+    let dx = move.x * speed * dt;
+    let dz = move.z * speed * dt;
+    // 站在楼梯踏面上时只保留沿楼梯方向的分量，斜向输入不会把人带出踏面。
+    if (stairAt(world, p.x, p.z, feetY)) dx = 0;
     // 没按向下时，上层平台的梯口当墙，避免直接走空。
     const mouth = ladderAt(world, p.x + dx, p.z + dz, feetY);
     const steppingOff = mouth

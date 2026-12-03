@@ -30,6 +30,7 @@ export function blockedAt(world, x, z, r, feet) {
     if (boxOverlaps(x, z, solid, r)) return true;
   }
   for (const plat of world.platforms) {
+    if (plat.noBlock) continue;                    // 楼梯踏面只管落脚，不做水平阻挡
     if (plat.top <= feet + STEP_UP) continue;      // 可以踩上去的高度不算墙
     if (plat.bottom >= feet + 0.55) continue;      // 底面在膝盖以上：从下方穿过没问题
     if (boxOverlaps(x, z, plat, r)) return true;
@@ -101,6 +102,17 @@ export function ladderAt(world, x, z, feet) {
   for (const lad of ladders) {
     if (feet < lad.bottom - 0.35 || feet > lad.top + 0.25) continue;
     if (x > lad.minX && x < lad.maxX && z > lad.minZ && z < lad.maxZ) return lad;
+  }
+  return null;
+}
+
+// 脚底正踩在楼梯踏面上时返回该踏面，用来把水平输入约束到楼梯方向。
+export function stairAt(world, x, z, feet) {
+  for (const plat of world.platforms) {
+    if (!plat.stair) continue;
+    if (x <= plat.minX || x >= plat.maxX || z <= plat.minZ || z >= plat.maxZ) continue;
+    if (Math.abs(feet - plat.top) > 0.6) continue;
+    return plat;
   }
   return null;
 }

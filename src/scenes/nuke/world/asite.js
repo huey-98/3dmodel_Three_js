@@ -173,14 +173,6 @@ function buildCrane(ctx) {
   box(0.34, 0.26, 0.34, mat, (c.x0 + c.x1) / 2, yBot - 0.16, z);
 }
 
-function addSign(group, mat, w, h, d, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  group.add(mesh);
-}
-
 function frameDoor(ctx, span0, span1, fixed, along, h) {
   const { kit, box, volume } = ctx;
   const jamb = 0.16;
@@ -200,13 +192,10 @@ function frameDoor(ctx, span0, span1, fixed, along, h) {
 }
 
 function buildMiniGate(ctx) {
-  const { kit, group } = ctx;
-  // 北侧两扇门进 A。东侧门是警家经连廊进来的口，南侧已封死。
+  // 北侧两扇门进 A。东侧连廊门已拆，南侧封死。
   const z = 32.35;
   frameDoor(ctx, 7.2, 10.6, z, 'x', 3.05);
   frameDoor(ctx, 16.2, 19.4, z, 'x', 3.05);
-  frameDoor(ctx, 35.7, 37.4, 20.2, 'z', 2.28);
-  addSign(group, kit.aSign, 0.06, 0.84, 0.84, 20.42, FLOOR_Y + 3.15, 36.55);
 }
 
 function addGlass(ctx, x0, x1, y0, y1, z0, z1) {

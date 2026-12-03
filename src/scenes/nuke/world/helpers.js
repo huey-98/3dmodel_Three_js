@@ -60,11 +60,13 @@ export function createWorldHelpers(ctx) {
   }
 
   // 可站平台。bottom 默认往下一块板厚。底面高于膝盖时人可以从下面穿过。
-  function platform(x0, x1, z0, z1, top, bottom = top - SLAB) {
+  // noBlock 用于楼梯踏面：只提供落脚高度，不参与水平阻挡，避免台阶边缘把人挤向侧面。
+  // stair 标记用于把水平输入约束到楼梯方向。
+  function platform(x0, x1, z0, z1, top, bottom = top - SLAB, noBlock = false, stair = false) {
     platforms.push({
       minX: Math.min(x0, x1), maxX: Math.max(x0, x1),
       minZ: Math.min(z0, z1), maxZ: Math.max(z0, z1),
-      top, bottom,
+      top, bottom, noBlock, stair,
     });
   }
 
