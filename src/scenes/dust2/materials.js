@@ -562,6 +562,53 @@ function grateTex() {
   });
 }
 
+// A 门券心：米白几何星纹，贴在拱肩 alfiz 上
+function archLatticeTex() {
+  return canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#b89668';
+    ctx.fillRect(0, 0, w, h);
+    const step = 48;
+    function star(x, y, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 8;
+        const px = x + Math.cos(a) * r;
+        const py = y + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        const b = a + Math.PI / 8;
+        ctx.lineTo(x + Math.cos(b) * r * 0.42, y + Math.sin(b) * r * 0.42);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = '#f3ece0';
+    ctx.strokeStyle = '#e8dcc8';
+    ctx.lineWidth = 1.4;
+    for (let y = 0; y <= h + step; y += step) {
+      for (let x = 0; x <= w + step; x += step) {
+        star(x, y, 21);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#efe6d4';
+    for (let y = step / 2; y <= h + step; y += step) {
+      for (let x = step / 2; x <= w + step; x += step) {
+        star(x, y, 13);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = 'rgba(90,70,40,0.18)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y <= h; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    for (let x = 0; x <= w; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    noise(ctx, w, h, 280, 0.05);
+  });
+}
+
 function pharmacyCrossTex() {
   return canvasTex(256, 256, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
@@ -626,6 +673,7 @@ export function createDust2Kit() {
   const banner = mk(pharmacyBannerTex(), 0.85);
   const ochre = mk(ochreTex());
   const stone = mk(stoneTex(), 0.9);
+  const archLattice = mk(archLatticeTex(), 0.82);
   const grate = new THREE.MeshStandardMaterial({ map: grateTex(), roughness: 0.55, metalness: 0.45 });
   const cross = new THREE.MeshStandardMaterial({
     map: pharmacyCrossTex(), transparent: true, roughness: 0.7, metalness: 0.05,
@@ -658,6 +706,7 @@ export function createDust2Kit() {
     banner,
     ochre,
     stone,
+    archLattice,
     grate,
     shutter: new THREE.MeshStandardMaterial({ color: 0x8a3a32, roughness: 0.75, metalness: 0.05 }),
     cross,

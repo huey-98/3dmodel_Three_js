@@ -1,13 +1,15 @@
 // 道具层：CS2 点位掩体。箱堆/车/沙袋/脚手架/灯火/包点喷图。
 import * as THREE from 'three';
-import { A_PLAT_Y, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, GARDEN_Y, LONG_Y } from '../layout.js';
+import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, GARDEN_Y, LONG_Y, NS_INSERT } from '../layout.js';
 
 const PALMS = [
-  [-34, 70, GARDEN_Y],
+  [-34, 70 + NS_INSERT, GARDEN_Y],
+  [32.15, ADOOR_S_Z + 2.4, LONG_Y],   // A 门南脸外，对照空地外立面右侧棕榈
 ];
 const BARRELS = [
   [-25, 8, B_Y], [40, 36, LONG_Y], [12, 10, CT_Y],
   [-31, 44, B2_Y], [-19, 30.6, B1_Y], [-20.2, 31.2, B1_Y],
+  [33.15, ADOOR_N_Z - 1.65, LONG_Y],  // A 门北脸外，对照北门外左侧油桶
 ];
 const LAMPS = [
   { x: -30, y: 6.2, z: 38 },            // B2 顶板下吊灯（顶板底 B2_Y+4.6 = 6.2）
@@ -18,7 +20,7 @@ const LAMPS = [
   { x: -23, y: 5.4, z: 10, g: B_Y },
   // A 包点字母旁原灯柱 (40, A_PLAT_Y+2.4, 10) 已按要求清走
   { x: 43, y: 4.4, z: 40, g: LONG_Y },
-  { x: -30, y: 3.4, z: 62, g: GARDEN_Y },
+  { x: -30, y: 3.4, z: 62 + NS_INSERT, g: GARDEN_Y },
 ];
 
 export function buildProps(ctx) {
@@ -53,7 +55,8 @@ export function buildProps(ctx) {
   platform(-8.6, -6.0, 7.8, 9.2, CT_Y + 1.78, CT_Y);
 
   addCar(ctx, 40, 34, LONG_Y, 0.15);
-  crate(1.5, 37.2, 66, PIT_Y);
+  addCar(ctx, 23.5, 71 + NS_INSERT, LONG_Y, 0.35);
+  crate(1.5, 37.2, 66 + NS_INSERT, PIT_Y);
   // 匪家：蓝集装箱、旗子、棕榈与箱堆已按要求清走
 
   for (const [x, z, y] of PALMS) addPalm(ctx, x, z, y);

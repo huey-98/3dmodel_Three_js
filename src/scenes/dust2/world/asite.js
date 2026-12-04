@@ -2,7 +2,7 @@
 // 向南看：A 小楼梯上来是 1 m 厚的悬空桥面（x[21.9,26.5] z[16,24.2]，宽 4.6 m），桥下通到楼北巷。
 // A 斜坡在绿线以北：低端 z=16 接 A 大，向北升到 z=0 进东段包点（16 m 缓坡）。西段台地南墙仍在 z=16 接天桥。宫殿贴北缘 A_SITE_Z0。
 import * as THREE from 'three';
-import { A_PLAT_Y, A_SITE_Z0, LONG_X0, LONG_X1, LONG_Y, CT_Y } from '../layout.js';
+import { A_PLAT_Y, A_SITE_Z0, ADOOR_S_Z, LONG_X0, LONG_X1, LONG_Y, CT_Y } from '../layout.js';
 
 export function buildASite(ctx) {
   pharmacyFacade(ctx);
@@ -18,7 +18,7 @@ function pharmacyFacade(ctx) {
   const face = LONG_X0 + 0.04;
   const y0 = LONG_Y;
   const zA = 35.0;                    // 药房北界 = A 后巷南界面
-  const zB = 42.0;                    // 南界与 A 门厅北墙齐平
+  const zB = 42.0;                    // 南界与 A 门北侧空地北沿齐平
   const shopZ = 38.5;                 // 铺面中心
   volume(LONG_X0 - 5.98, LONG_X0 - 0.02, y0 + 6.4, y0 + 9.2, zA, zB, kit.weathered);
 
@@ -191,7 +191,7 @@ function longStreetDressing(ctx) {
   const { kit, box, group, solid } = ctx;
   const east = LONG_X1 - 0.5;
   const pole = LONG_X1 - 0.8;
-  for (let z = 16; z < 48; z += 1.6) {
+  for (let z = 16; z < ADOOR_S_Z - 2; z += 1.6) {
     const mat = ((z / 1.6) | 0) % 2 ? kit.curbRed : kit.curbWhite;
     box(0.22, 0.16, 1.5, mat, east, LONG_Y + 0.1, z + 0.75);
   }
@@ -199,7 +199,7 @@ function longStreetDressing(ctx) {
   box(0.7, 0.14, 1.8, kit.iron, pole, LONG_Y + 7.3, 40);
   const a = new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 7.1, 32);
   const b = new THREE.Vector3(pole, LONG_Y + 7.2, 40);
-  const c = new THREE.Vector3(LONG_X1, LONG_Y + 6.8, 46);
+  const c = new THREE.Vector3(LONG_X1, LONG_Y + 6.8, ADOOR_S_Z - 4);
   addWire(group, a, b, 0.9);
   addWire(group, b, c, 1.1);
   addWire(group, new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 6.7, 32), new THREE.Vector3(pole, LONG_Y + 6.8, 40), 0.8);

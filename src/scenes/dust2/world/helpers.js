@@ -175,6 +175,39 @@ export function createWorldHelpers(ctx) {
     return mesh;
   }
 
+  // 马蹄券拱肩：外框矩形减去券洞，沿 +Z 挤出。局部底边 y=0、中线 x=0。
+  function horseshoeSpandrel(frameW, frameH, holeW, holeH, depth, mat) {
+    const key = `hshoe|${frameW.toFixed(2)}|${frameH.toFixed(2)}|${holeW.toFixed(2)}|${holeH.toFixed(2)}|${depth.toFixed(2)}`;
+    let geo = geoCache.get(key);
+    if (!geo) {
+      const outer = new THREE.Shape();
+      outer.moveTo(-frameW / 2, 0);
+      outer.lineTo(frameW / 2, 0);
+      outer.lineTo(frameW / 2, frameH);
+      outer.lineTo(-frameW / 2, frameH);
+      outer.closePath();
+      const hw = holeW / 2;
+      const spring = holeH * 0.44;
+      const hole = new THREE.Path();
+      hole.moveTo(-hw, 0);
+      hole.lineTo(hw, 0);
+      hole.lineTo(hw, spring);
+      hole.bezierCurveTo(hw * 1.18, spring + (holeH - spring) * 0.38, hw * 0.28, holeH + 0.02, 0, holeH);
+      hole.bezierCurveTo(-hw * 0.28, holeH + 0.02, -hw * 1.18, spring + (holeH - spring) * 0.38, -hw, spring);
+      hole.closePath();
+      outer.holes.push(hole);
+      geo = new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: false, curveSegments: 22 });
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        uv.setXY(i, pos.getX(i) * UV_PER_M, pos.getY(i) * UV_PER_M);
+      }
+      uv.needsUpdate = true;
+      geoCache.set(key, geo);
+    }
+    return add(new THREE.Mesh(geo, mat));
+  }
+
   // 拱门框：两根柱 + 顶梁，中间过人是空的。axis 'z' 表示洞朝 Z 开口。
   function archGate(cx, cz, w, h, thick, axis, mat, sill = 0) {
     if (axis === 'z') {
@@ -193,6 +226,6 @@ export function createWorldHelpers(ctx) {
     volume(cx - w / 2, cx + w / 2, y0, y0 + h, cz - d / 2, cz + d / 2, kit.recess);
   }
 
-  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteBlueCrate, whiteCrate, archPane, archSpandrel, rampMesh, archGate, darkOpening };
+  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteBlueCrate, whiteCrate, archPane, archSpandrel, horseshoeSpandrel, rampMesh, archGate, darkOpening };
 }
 

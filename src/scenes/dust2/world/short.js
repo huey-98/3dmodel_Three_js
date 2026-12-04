@@ -1,6 +1,6 @@
 // A 小（Short）：赭黄转角塔、Short Stairs、Lower Tunnels 拱廊。对照 CS2 从院子北望石阶。
 import * as THREE from 'three';
-import { A_SMALL_Y, A_PLAT_Y, SHORT_X1, SHORT_EAST_Z0 } from '../layout.js';
+import { A_SMALL_Y, A_PLAT_Y, ADOOR_S_Z, SHORT_X1, SHORT_EAST_Z0 } from '../layout.js';
 
 export function buildShort(ctx) {
   cornerTower(ctx);
@@ -154,31 +154,21 @@ function lowerTunnelsArcade(ctx) {
 }
 
 // 石板院东楼：把原 x=22 的东墙整体西压到 SHORT_X1，院子走道收到 9 m。
-// 北脸在楼梯/转角塔以南，北端落地仍通 A 小楼梯；南接到小道坡东墙。
+// 北脸在楼梯/转角塔以南；南脸收到 A 门南脸，更南让给空地广场。
 function shortEastBlock(ctx) {
   const { kit, box, block } = ctx;
   const x0 = SHORT_X1;
   const z0 = SHORT_EAST_Z0;
+  const z1 = ADOOR_S_Z;
   const top = 12.0;
   const y0 = A_SMALL_Y;
 
-  block(x0, 26.0, z0, 50, top, kit.ochre);
-  block(x0, 27.02, 50, 56, top, kit.ochre);
-  block(x0, 27.02, 56, 62, top, kit.ochre);
-
-  box(26.0 - x0 + 0.2, 0.3, 50 - z0 + 0.2, kit.mass, (x0 + 26.0) / 2, top + 0.15, (z0 + 50) / 2);
-  box(27.02 - x0 + 0.2, 0.3, 12.2, kit.mass, (x0 + 27.02) / 2, top + 0.15, 56);
+  block(x0, 26.0, z0, z1, top, kit.ochre);
+  box(26.0 - x0 + 0.2, 0.3, z1 - z0 + 0.2, kit.mass, (x0 + 26.0) / 2, top + 0.15, (z0 + z1) / 2);
 
   const wx0 = x0 - 0.18;
-  box(0.24, top - y0 - 1.0, 50 - z0 - 0.8, kit.plaster, wx0, (y0 + top) / 2 + 0.2, (z0 + 50) / 2);
-  for (const wz of [36.0, 41.0, 46.0]) {
-    for (const wy of [y0 + 3.4, y0 + 6.8]) {
-      box(0.14, 1.6, 1.3, kit.recess, wx0, wy, wz);
-      box(0.08, 1.4, 1.1, kit.dark, wx0 - 0.06, wy, wz);
-      box(0.3, 0.14, 1.5, kit.mass, wx0 - 0.08, wy + 0.95, wz);
-    }
-  }
-  for (const wz of [52.2, 58.4]) {
+  box(0.24, top - y0 - 1.0, z1 - z0 - 0.8, kit.plaster, wx0, (y0 + top) / 2 + 0.2, (z0 + z1) / 2);
+  for (const wz of [36.0, 41.0, 46.0, 51.0, 56.0]) {
     for (const wy of [y0 + 3.4, y0 + 6.8]) {
       box(0.14, 1.6, 1.3, kit.recess, wx0, wy, wz);
       box(0.08, 1.4, 1.1, kit.dark, wx0 - 0.06, wy, wz);

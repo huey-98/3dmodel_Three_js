@@ -1,5 +1,5 @@
 // 墙体系统：WALLS 自动定高 + 城垛/假窗/过梁外立面。
-import { WALLS, FLOORS, WALL_H, VOID_Y, B_Y } from '../layout.js';
+import { WALLS, FLOORS, WALL_H, VOID_Y, B_Y, ADOOR_S_Z, NS_INSERT } from '../layout.js';
 import { maxTopNear } from './floors.js';
 
 export function buildWalls(ctx) {
@@ -18,7 +18,7 @@ export function buildWalls(ctx) {
 }
 
 const CRENELS = [
-  { axis: 'x', at: 84.3, lo: -10, hi: 12, top: 9.25, step: 3 },
+  { axis: 'x', at: 84.3 + NS_INSERT, lo: -10, hi: 12, top: 9.25, step: 3 },
   { axis: 'z', at: -9.3, lo: 20, hi: 22, top: 8.3, step: 3 },
 ];
 
@@ -36,9 +36,15 @@ function facadeDetails(ctx) {
       box(w + 0.9, 0.16, 0.5, kit.mass, (lo + hi) / 2, y - h / 2 - 0.2, face + side * 0.34);
     }
   }
-  blindWindow('x', 27.02, 52.2, 53.8, 4.6, 1.5, 2.0, 1);
-  blindWindow('z', 62, 20.9, 22.5, 4.6, 1.5, 2.0, 1);
-  blindWindow('z', 62, 26.1, 27.7, 4.6, 1.5, 2.0, 1);
+  // A 小东楼南脸朝空地开窗
+  blindWindow('z', ADOOR_S_Z, 16.4, 18.0, 4.6, 1.5, 2.0, 1);
+  blindWindow('z', ADOOR_S_Z, 20.4, 22.0, 4.6, 1.5, 2.0, 1);
+  // 铺面楼东脸（x=14，z[59,65]+NS_INSERT）朝空地：铁卷帘铺面
+  box(0.18, 3.2, 5.4, kit.weathered, 14.12, 2.4, 62 + NS_INSERT);
+  box(0.08, 2.4, 1.15, kit.iron, 14.22, 2.1, 59.9 + NS_INSERT);
+  box(0.08, 2.4, 1.15, kit.iron, 14.22, 2.1, 61.2 + NS_INSERT);
+  box(0.08, 2.4, 1.15, kit.iron, 14.22, 2.1, 62.5 + NS_INSERT);
+  box(0.08, 2.4, 1.15, kit.iron, 14.22, 2.1, 63.8 + NS_INSERT);
   box(0.6, 0.7, 16.2, kit.sand, -9.3, B_Y + 5.6, 13);
   for (const c of CRENELS) {
     for (let p = c.lo; p < c.hi; p += c.step) {

@@ -1,5 +1,5 @@
 // 多层地面系统：FLOORS 楼板、STAIRS 自动踏步、CEILS 顶棚、MASS 楼体。
-import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B2_Y } from '../layout.js';
+import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B2_Y, NS_INSERT } from '../layout.js';
 
 const KIND_MAT = { road: 'road', sand: 'dirt', cobble: 'cobble', cave: 'cave', wood: 'wood', apt: 'apt', asphalt: 'asphalt' };
 
@@ -17,7 +17,7 @@ export function buildFloors(ctx) {
   const { kit, box, volume, solid, platform, rampMesh, group } = ctx;
   const matFor = (kind) => kit[KIND_MAT[kind] || 'dirt'] || kit.dirt;
 
-  box(128, 0.3, 108, kit.dirt, 12, VOID_Y + 0.15, 42);
+  box(128, 0.3, 120, kit.dirt, 12, VOID_Y + 0.15, 47);
 
   for (const f of FLOORS) {
     const bottom = f.bottom ?? (f.deep ? VOID_Y : f.top - SLAB);
@@ -78,7 +78,7 @@ export function buildFloors(ctx) {
   }
 
   // 下沉沿口警示石条（纯视觉，放在下落前一侧的地面上）
-  box(6, 0.25, 0.7, kit.mass, -30, B2_Y + 0.12, 51.8);
+  box(6, 0.25, 0.7, kit.mass, -30, B2_Y + 0.12, 51.8 + NS_INSERT);
 }
 
 

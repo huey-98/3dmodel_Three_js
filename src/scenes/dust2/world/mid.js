@@ -28,12 +28,12 @@ function midDoorsFrame(ctx) {
 function catwalkEdge(ctx) {
   const { kit, box } = ctx;
   const y = A_SMALL_Y;
-  box(0.18, 0.22, 16.4, kit.mass, 5.08, y + 0.1, 47.6);
+  box(0.18, 0.22, 26.4, kit.mass, 5.08, y + 0.1, 52.6);
   box(0.18, 0.22, 1.6, kit.mass, 5.08, y + 0.1, 32.2);
-  for (const z of [31.6, 39.4, 43.2, 47.2, 51.2, 55.2]) {
+  for (const z of [31.6, 39.4, 43.2, 47.2, 51.2, 55.2, 59.2, 63.2]) {
     box(0.16, y - MID_Y + 0.15, 0.16, kit.timber, 5.12, (MID_Y + y) / 2, z);
   }
-  box(0.14, 0.85, 16.2, kit.weathered, 5.06, y + 0.48, 47.7);
+  box(0.14, 0.85, 26.2, kit.weathered, 5.06, y + 0.48, 52.7);
 }
 
 function xbox(ctx) {
@@ -102,7 +102,7 @@ function midStreetDressing(ctx) {
     box(0.16, h, 1.2, kit.recess, -4.81, y0 + h / 2 + 0.15, z);
     box(1.4, 0.12, 1.7, kit.mass, -4.98, y0 + 0.7, z);
   }
-  box(0.2, 1.1, 18, kit.mass, -5.15, MID_S_Y + 0.4, 46);
+  box(0.2, 1.1, 28, kit.mass, -5.15, MID_S_Y + 0.4, 51);
 
   const a = new THREE.Vector3(-1.4, CT_Y + 4.75, 18.5);
   const b = new THREE.Vector3(2.4, MID_Y + 6.35, 48);
