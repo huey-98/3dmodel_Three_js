@@ -8,7 +8,7 @@ import {
   freezeStaticMatrices,
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
-import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated } from '../src/shared/atlasMerge.js';
+import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
 
 function meshCount(root) {
   let n = 0;
@@ -154,6 +154,56 @@ test('buildShadowProxy 少于两个投射体时不创建', () => {
   assert.equal(buildShadowProxy(root), null);
 });
 
+test('相距超过图集切块的同管线箱子分成两块，近处仍合在一起', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  for (const x of [0, 2, 80, 82]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    mesh.position.set(x, 0, 0);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  const stats = atlasMergeStatic(root, { chunkSize: 24 });
+  assert.equal(stats.mergedMeshes, 2);
+  assert.equal(meshCount(root), 2);
+  const spheres = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry.boundingSphere) spheres.push(obj.geometry.boundingSphere.radius);
+  });
+  assert.ok(spheres.every((r) => r < 8), `chunk spheres should stay tight, got ${spheres}`);
+});
+
+test('超大切块的地面盒子会细分成紧包围球的多块', () => {
+  const root = new THREE.Group();
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(80, 1, 80),
+    new THREE.MeshStandardMaterial({ color: 0xc8ab77 }),
+  );
+  ground.receiveShadow = true;
+  root.add(ground);
+  const stats = atlasMergeStatic(root);
+  assert.ok(stats.mergedMeshes >= 4, `expected several chunks, got ${stats.mergedMeshes}`);
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData.atlasMesh) return;
+    obj.geometry.computeBoundingSphere();
+    assert.ok(obj.geometry.boundingSphere.radius < 30, obj.geometry.boundingSphere.radius);
+  });
+});
+
+test('splitGeometryByChunk 按三角形质心切开', () => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+    80, 0, 0, 81, 0, 0, 80, 1, 0,
+  ], 3));
+  const split = splitGeometryByChunk(geo, 24);
+  assert.equal(split.length, 2);
+  for (const part of split) {
+    part.computeBoundingSphere();
+    assert.ok(part.boundingSphere.radius < 5, part.boundingSphere.radius);
+  }
+});
+
 test('纹理数组合并把不同颜色的标准材质打进一个网格', () => {
   const root = new THREE.Group();
   for (const color of [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff]) {
@@ -172,6 +222,8 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.ok(merged.geometry.getAttribute('texLayer'));
   assert.ok(merged.geometry.getAttribute('color'));
   assert.ok(merged.geometry.getAttribute('matProps'));
+  assert.equal(merged.material.map.isDataTexture, true);
+  assert.equal(merged.material.map.isDataArrayTexture, undefined);
 });
 
 test('标准材质与 MeshBasic 远景分成两条管线', () => {

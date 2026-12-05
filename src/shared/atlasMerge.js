@@ -13,19 +13,12 @@ function shouldSkip(mesh, skip) {
   return false;
 }
 
-/** 纹理数组单层边长。源 Canvas 更大时缩小，凭 mipmap 和顶点色保外观。 */
-export const ATLAS_LAYER = 512;
+/** 2D 图集单格边长。源 Canvas 更大时缩小，凭 mipmap 和顶点色保外观。 */
+export const ATLAS_TILE = 256;
+/** 静态不透明图集按根节点局部 XZ 切块，让视锥能裁掉屏幕外的块。 */
+export const ATLAS_CHUNK = 24;
 const MAX_BONES = 16;
 const WHITE = '__white__';
-
-let dummy = null;
-function dummyMap() {
-  if (dummy) return dummy;
-  dummy = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  dummy.colorSpace = THREE.SRGBColorSpace;
-  dummy.needsUpdate = true;
-  return dummy;
-}
 
 function relativeMatrix(mesh, root) {
   return new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
@@ -91,7 +84,7 @@ function copyLayer(tex, size) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, size, size);
   ctx.save();
-  // DataArrayTexture.flipY 为 false；CanvasTexture 上传时会翻 Y。这里预先翻过来对齐 UV。
+  // DataTexture.flipY 为 false；CanvasTexture 上传时会翻 Y。这里预先翻过来对齐 UV。
   ctx.translate(0, size);
   ctx.scale(1, -1);
   try {
@@ -105,15 +98,27 @@ function copyLayer(tex, size) {
   return data;
 }
 
-export function buildArrayTexture(textures, size = ATLAS_LAYER) {
+/** 把多张贴图打进一张 2D DataTexture。llvmpipe 上 sampler2D 比纹理数组便宜。 */
+export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   const list = textures.length ? textures : [null];
-  const depth = list.length;
-  const data = new Uint8Array(size * size * 4 * depth);
-  const layerBytes = size * size * 4;
-  for (let i = 0; i < depth; i += 1) {
-    data.set(copyLayer(list[i], size), i * layerBytes);
+  const count = list.length;
+  const cols = Math.max(1, Math.ceil(Math.sqrt(count)));
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const width = cols * tileSize;
+  const height = rows * tileSize;
+  const data = new Uint8Array(width * height * 4);
+  data.fill(255);
+  for (let i = 0; i < count; i += 1) {
+    const tile = copyLayer(list[i], tileSize);
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    for (let y = 0; y < tileSize; y += 1) {
+      const dst = ((row * tileSize + y) * width + col * tileSize) * 4;
+      const src = y * tileSize * 4;
+      data.set(tile.subarray(src, src + tileSize * 4), dst);
+    }
   }
-  const tex = new THREE.DataArrayTexture(data, size, size, depth);
+  const tex = new THREE.DataTexture(data, width, height);
   tex.format = THREE.RGBAFormat;
   tex.type = THREE.UnsignedByteType;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -122,8 +127,10 @@ export function buildArrayTexture(textures, size = ATLAS_LAYER) {
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = 8;
+  tex.anisotropy = 1;
+  tex.flipY = false;
   tex.needsUpdate = true;
+  tex.userData.atlasLayout = { cols, rows, tileSize, count };
   return tex;
 }
 
@@ -191,11 +198,13 @@ function cloneForAtlas(mesh, root, layer, boneIndex) {
   return cloned;
 }
 
-function patchAtlas(material, arrayTex, { skinned = false } = {}) {
-  const key = `atlas-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}`;
+function patchAtlas(material, atlasTex, { skinned = false } = {}) {
+  const layout = atlasTex.userData.atlasLayout || { cols: 1, rows: 1, tileSize: ATLAS_TILE };
+  const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}`;
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.mapArray = { value: arrayTex };
+    shader.uniforms.atlasTiles = { value: new THREE.Vector2(layout.cols, layout.rows) };
+    shader.uniforms.atlasInset = { value: 0.5 / layout.tileSize };
     if (skinned) {
       shader.uniforms.boneMatrices = material.userData.boneUniform;
     }
@@ -244,18 +253,22 @@ vAtlasEmissive = atlasEmissive;`,
     fragment = fragment.replace(
       '#include <common>',
       `#include <common>
-uniform sampler2DArray mapArray;
+uniform vec2 atlasTiles;
+uniform float atlasInset;
 varying float vTexLayer;
 varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;`,
     );
-    fragment = fragment.replace('#include <map_pars_fragment>', '');
     fragment = fragment.replace(
       '#include <map_fragment>',
       `{
   vec2 atlasUv = mix(clamp(vMapUv, 0.0, 1.0), fract(vMapUv), vTexWrap);
-  vec4 sampledDiffuseColor = texture(mapArray, vec3(atlasUv, vTexLayer + 0.1));
+  vec2 local = atlasUv * (1.0 - 2.0 * atlasInset) + atlasInset;
+  float col = mod(vTexLayer, atlasTiles.x);
+  float row = floor(vTexLayer / atlasTiles.x + 1e-4);
+  vec2 uv = (vec2(col, row) + local) / atlasTiles;
+  vec4 sampledDiffuseColor = texture2D(map, uv);
   diffuseColor *= sampledDiffuseColor;
   diffuseColor.a *= vMatProps.z;
 }`,
@@ -297,14 +310,14 @@ transformed = (boneMatrices[int(boneIndex + 0.5)] * vec4(transformed, 1.0)).xyz;
   };
 }
 
-function createPipelineMaterial(key, arrayTex, { skinned = false, boneUniform = null } = {}) {
+function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = null } = {}) {
   const [kind, mode] = key.split('|');
   const isBasic = kind === 'basic';
   const cutout = mode === 'cutout' || skinned;
   const blend = mode === 'blend';
   const params = {
     color: 0xffffff,
-    map: dummyMap(),
+    map: atlasTex,
     vertexColors: true,
     fog: true,
     side: cutout ? THREE.DoubleSide : THREE.FrontSide,
@@ -325,8 +338,127 @@ function createPipelineMaterial(key, arrayTex, { skinned = false, boneUniform = 
       emissive: 0x000000,
     });
   if (skinned && boneUniform) material.userData.boneUniform = boneUniform;
-  patchAtlas(material, arrayTex, { skinned });
+  patchAtlas(material, atlasTex, { skinned });
   return material;
+}
+
+function chunkablePipeline(pipeKey) {
+  return pipeKey === 'std|opaque' || pipeKey === 'basic|opaque';
+}
+
+function readVert(geometry, index) {
+  const vert = {};
+  for (const name of Object.keys(geometry.attributes)) {
+    const attr = geometry.getAttribute(name);
+    vert[name] = attr.array.slice(index * attr.itemSize, index * attr.itemSize + attr.itemSize);
+  }
+  return vert;
+}
+
+function lerpVert(a, b, t) {
+  const vert = {};
+  for (const name of Object.keys(a)) {
+    vert[name] = a[name].map((value, i) => value + (b[name][i] - value) * t);
+  }
+  return vert;
+}
+
+function xzSpan(a, b, c) {
+  const xs = [a.position[0], b.position[0], c.position[0]];
+  const zs = [a.position[2], b.position[2], c.position[2]];
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+}
+
+function xzLen2(a, b) {
+  const dx = a.position[0] - b.position[0];
+  const dz = a.position[2] - b.position[2];
+  return dx * dx + dz * dz;
+}
+
+/** 大面（整块地面、远景台地）先细分成不超过切块边长的三角形，再按格子切开。 */
+export function tessellateXZ(geometry, maxSpan) {
+  const pos = geometry.getAttribute('position');
+  if (!pos || maxSpan <= 0) return geometry;
+  const names = Object.keys(geometry.attributes);
+  if (!names.includes('position')) return geometry;
+  const queue = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    queue.push([readVert(geometry, i), readVert(geometry, i + 1), readVert(geometry, i + 2)]);
+  }
+  const out = [];
+  let guard = 0;
+  while (queue.length && guard < 80000) {
+    guard += 1;
+    const [a, b, c] = queue.pop();
+    if (xzSpan(a, b, c) <= maxSpan) {
+      out.push(a, b, c);
+      continue;
+    }
+    const eab = xzLen2(a, b);
+    const ebc = xzLen2(b, c);
+    const eca = xzLen2(c, a);
+    if (eab >= ebc && eab >= eca) {
+      const mid = lerpVert(a, b, 0.5);
+      queue.push([a, mid, c], [mid, b, c]);
+    } else if (ebc >= eca) {
+      const mid = lerpVert(b, c, 0.5);
+      queue.push([a, b, mid], [a, mid, c]);
+    } else {
+      const mid = lerpVert(c, a, 0.5);
+      queue.push([a, b, mid], [b, c, mid]);
+    }
+  }
+  const counts = Object.fromEntries(names.map((name) => [name, []]));
+  for (const vert of out) {
+    for (const name of names) counts[name].push(...vert[name]);
+  }
+  const rebuilt = new THREE.BufferGeometry();
+  for (const name of names) {
+    const item = geometry.getAttribute(name).itemSize;
+    rebuilt.setAttribute(name, new THREE.Float32BufferAttribute(counts[name], item));
+  }
+  geometry.dispose();
+  return rebuilt;
+}
+
+/** 按三角形质心把合批几何切到 XZ 格子里，每块有紧包围球，才能被视锥裁掉。 */
+export function splitGeometryByChunk(geometry, size) {
+  const pos = geometry.getAttribute('position');
+  if (!pos || size <= 0) return [geometry];
+  const names = Object.keys(geometry.attributes);
+  const cells = new Map();
+  const count = pos.count;
+  for (let i = 0; i + 2 < count; i += 3) {
+    const mx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+    const mz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    const key = `${Math.floor(mx / size)}|${Math.floor(mz / size)}`;
+    let cell = cells.get(key);
+    if (!cell) {
+      cell = [];
+      cells.set(key, cell);
+    }
+    cell.push(i, i + 1, i + 2);
+  }
+  if (cells.size <= 1) return [geometry];
+
+  const parts = [];
+  for (const verts of cells.values()) {
+    const geo = new THREE.BufferGeometry();
+    for (const name of names) {
+      const attr = geometry.getAttribute(name);
+      const item = attr.itemSize;
+      const data = new Float32Array(verts.length * item);
+      for (let v = 0; v < verts.length; v += 1) {
+        const src = verts[v] * item;
+        const dst = v * item;
+        for (let k = 0; k < item; k += 1) data[dst + k] = attr.array[src + k];
+      }
+      geo.setAttribute(name, new THREE.BufferAttribute(data, item));
+    }
+    parts.push(geo);
+  }
+  geometry.dispose();
+  return parts;
 }
 
 function makeMergedMesh(merged, material, { receiveShadow, skinned = false, boneUniform = null }) {
@@ -335,6 +467,7 @@ function makeMergedMesh(merged, material, { receiveShadow, skinned = false, bone
   const mesh = new THREE.Mesh(merged, material);
   mesh.castShadow = false;
   mesh.receiveShadow = receiveShadow;
+  mesh.frustumCulled = true;
   mesh.matrixAutoUpdate = false;
   mesh.matrix.identity();
   mesh.matrixWorldNeedsUpdate = true;
@@ -359,12 +492,13 @@ export function atlasMergeMeshes(root, meshes, {
   skinned = false,
   boneOf = null,
   receiveShadow = true,
+  chunkSize = 0,
 } = {}) {
   if (!meshes.length) return { meshes: [], ranges: [] };
 
   root.updateMatrixWorld(true);
   const { textures, indexOf } = collectMaps(meshes);
-  const arrayTex = buildArrayTexture(textures);
+  const atlasTex = buildAtlasTexture(textures);
 
   const bones = [];
   const boneIndexOf = new Map();
@@ -389,46 +523,91 @@ export function atlasMergeMeshes(root, meshes, {
     return index;
   }
 
-  const buckets = new Map();
+  const _center = new THREE.Vector3();
+  function chunkFromBox(geometry, size) {
+    geometry.computeBoundingBox();
+    geometry.boundingBox.getCenter(_center);
+    return `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
+  }
+
+  const prepared = [];
+  const sources = new Set();
   for (const mesh of meshes) {
-    const key = pipelineKey(mesh, forceKey);
-    if (!key) continue;
+    const pipe = pipelineKey(mesh, forceKey);
+    if (!pipe) continue;
+    const layer = indexOf.get(mapKey(mesh.material)) ?? 0;
+    let cloned = cloneForAtlas(mesh, root, layer, indexBone(mesh));
+    sources.add(mesh);
+    const doChunk = !skinned && chunkSize > 0 && chunkablePipeline(pipe);
+    if (!doChunk) {
+      prepared.push({ pipe, chunk: 'all', cloned, source: mesh });
+      continue;
+    }
+    cloned.computeBoundingBox();
+    const bb = cloned.boundingBox;
+    const span = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
+    // 只细分标准不透明的大面。MeshBasic 台地按包围盒中心进格，避免切成上百块。
+    const canTessellate = pipe === 'std|opaque' && span > chunkSize && cloned.getAttribute('position').count <= 72;
+    if (canTessellate) {
+      cloned = tessellateXZ(cloned, chunkSize);
+      const parts = splitGeometryByChunk(cloned, chunkSize);
+      for (const part of parts) {
+        prepared.push({ pipe, chunk: chunkFromBox(part, chunkSize), cloned: part, source: mesh });
+      }
+    } else {
+      prepared.push({ pipe, chunk: chunkFromBox(cloned, chunkSize), cloned, source: mesh });
+    }
+  }
+
+  const buckets = new Map();
+  for (const item of prepared) {
+    const key = `${item.pipe}#${item.chunk}`;
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { key, items: [] };
+      bucket = { key: item.pipe, chunk: item.chunk, items: [] };
       buckets.set(key, bucket);
     }
-    bucket.items.push(mesh);
+    bucket.items.push(item);
   }
 
   const outMeshes = [];
   const ranges = [];
+  const pipelineMats = new Map();
+
+  function materialFor(pipeKey) {
+    let material = pipelineMats.get(pipeKey);
+    if (!material) {
+      material = createPipelineMaterial(pipeKey, atlasTex, { skinned, boneUniform });
+      pipelineMats.set(pipeKey, material);
+    }
+    return material;
+  }
 
   for (const bucket of buckets.values()) {
+    let start = 0;
     const clones = [];
-    for (const mesh of bucket.items) {
-      const layer = indexOf.get(mapKey(mesh.material)) ?? 0;
-      const cloned = cloneForAtlas(mesh, root, layer, indexBone(mesh));
+    for (const item of bucket.items) {
       ranges.push({
-        source: mesh,
+        source: item.source,
         key: bucket.key,
-        start: clones.reduce((sum, geo) => sum + geo.getAttribute('position').count, 0),
-        count: cloned.getAttribute('position').count,
-        base: Float32Array.from(cloned.getAttribute('position').array),
+        start,
+        count: item.cloned.getAttribute('position').count,
+        base: Float32Array.from(item.cloned.getAttribute('position').array),
       });
-      clones.push(cloned);
+      start += item.cloned.getAttribute('position').count;
+      clones.push(item.cloned);
     }
     const merged = mergeGeometries(clones, false);
     for (const geo of clones) geo.dispose();
     if (!merged) continue;
-    const material = createPipelineMaterial(bucket.key, arrayTex, { skinned, boneUniform });
+    const material = materialFor(bucket.key);
     const recv = receiveShadow && !bucket.key.startsWith('basic');
     const mesh = makeMergedMesh(merged, material, { receiveShadow: recv, skinned, boneUniform });
-    mesh.name = `atlas:${bucket.key}`;
-    for (const item of bucket.items) item.removeFromParent();
+    mesh.name = bucket.chunk === 'all' ? `atlas:${bucket.key}` : `atlas:${bucket.key}:${bucket.chunk}`;
     root.add(mesh);
     outMeshes.push(mesh);
   }
+  for (const mesh of sources) mesh.removeFromParent();
 
   let update = null;
   if (skinned) {
@@ -456,11 +635,11 @@ export function atlasMergeMeshes(root, meshes, {
   };
 }
 
-export function atlasMergeStatic(root, { skip = new Set(), forceKey = null } = {}) {
+export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chunkSize = ATLAS_CHUNK } = {}) {
   if (!root) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
   const meshes = collectMeshes(root, skip);
   if (meshes.length < 1) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
-  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true });
+  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true, chunkSize });
   return {
     sourceMeshes: result.sourceMeshes,
     mergedMeshes: result.meshes.length,
