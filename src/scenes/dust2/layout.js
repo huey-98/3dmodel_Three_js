@@ -54,10 +54,10 @@ export const ADOOR_S_Z = 50 + NS_INSERT;     // 南门（原 50），通道 10 m
 const SZ = (z) => z + NS_INSERT;
 
 export const FLOORS = [
-  // 匪家平台收窄到 x[-10,0]：东侧让给西移后的东斜坡。平台是直边矩形，
-  // 南侧 x[0,13] 不再抬高，压到地面 0，接空地与斜坡南侧
-  { x0: -10, x1: 0, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
-  { x0: 0, x1: 13, z0: SZ(78), z1: SZ(84), top: ROAD_Y, kind: 'road', deep: true },
+  // 匪家平台收窄到 x[-10,-5]：东缘与暗道西侧楼东脸、东斜坡坡顶西缘齐平 x=-5。
+  // 南侧 x[-5,13] 不再抬高，压到地面 0，接空地与斜坡南侧
+  { x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
+  { x0: -5, x1: 13, z0: SZ(78), z1: SZ(84), top: ROAD_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: SZ(56), z1: SZ(80), top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: SZ(56), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
   // 暗道本体：西侧楼东脸 x=-5 与铺面楼西脸 x=0 之间的小道
@@ -232,7 +232,7 @@ export const SPAWNS = {
 };
 
 export const ZONES = [
-  { name: '匪家', x0: -10, x1: 0, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
+  { name: '匪家', x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
   { name: '东斜坡', x0: -5, x1: 15, z0: SZ(68), z1: SZ(78), y0: 0.2, y1: 4.2 },
   { name: '后花园', x0: -42, x1: -16, z0: SZ(56), z1: SZ(80), y0: -0.8, y1: 1.2 },
   { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: SZ(56), y0: 0, y1: 2.4 },
