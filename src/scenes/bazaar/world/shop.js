@@ -244,16 +244,13 @@ export function buildShop(ctx) {
 
   // 吊顶下两排冷白荧光灯管。
   const tubeMat = new THREE.MeshStandardMaterial({
-    color: 0xf6fafc, emissive: 0xeef4ff, emissiveIntensity: 1.6, roughness: 0.4,
+    color: 0xf6fafc, emissive: 0xeef4ff, emissiveIntensity: 2.2, roughness: 0.4,
   });
   const shopMidX = (ix0 + ix1) / 2;
   for (const x of [shopMidX - 1.5, shopMidX + 1.5]) {
     for (const z of [-3.6, 6.4]) {
       box(0.22, 0.06, 2.4, kit.metalDark, x, inH - 0.38, z);
       box(0.16, 0.05, 2.3, tubeMat, x, inH - 0.43, z);
-      const lamp = new THREE.PointLight(0xeef4ff, 2.6, 12, 2);
-      lamp.position.set(x, inH - 0.6, z);
-      add(lamp);
     }
   }
 

@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { makeTex, makeRectTex, drawStucco, drawAdobe, drawCobble, drawTile, drawGraffiti, drawStone, drawAMark, drawSign, drawPanel, drawWood, drawTarp, drawCloth, drawCrate, drawBark, drawLeaf, drawMarkA, drawMarkB, drawArchWindow, drawSiteFrame, drawArrow, mapped } from './textures.js';
+import { makeTex, makeRectTex, drawStucco, drawAdobe, drawCobble, drawTile, drawGraffiti, drawStone, drawAMark, drawSign, drawWood, drawTarp, drawCloth, drawCrate, drawMarkA, drawMarkB, drawArchWindow, drawSiteFrame, drawArrow, mapped } from './textures.js';
 
 export function createBazaarKit() {
   const stuccoSand = makeTex(512, (ctx, s) => drawStucco(ctx, s, '#d6c07a', '#b89a58', '#ead89a'));
-  const stuccoPink = makeTex(512, (ctx, s) => drawStucco(ctx, s, '#e3a898', '#c47d72', '#f0d2c6', '#d5cdc2'));
   const stuccoWhite = makeTex(512, (ctx, s) => drawStucco(ctx, s, '#e7e1d6', '#bdb6aa', '#f7f4ee', '#cfc6b8'));
   const stuccoBlue = makeTex(512, (ctx, s) => drawStucco(ctx, s, '#7ea4c6', '#688eae', '#c5d4e2', '#e3d2b4'));
   const stuccoShop = makeTex(512, (ctx, s) => drawStucco(ctx, s, '#9aa694', '#8f9b89', '#a6b2a0'));
@@ -13,7 +12,6 @@ export function createBazaarKit() {
   const graffitiMap = makeRectTex(256, 192, drawGraffiti);
   const aMarkMap = makeRectTex(256, 256, drawAMark);
   const signMap = makeRectTex(128, 160, drawSign);
-  const panel = makeTex(512, drawPanel);
   const cobbleMap = makeTex(512, drawCobble);
   cobbleMap.repeat.set(22, 22);
   const woodMap = makeTex(256, drawWood);
@@ -21,9 +19,6 @@ export function createBazaarKit() {
   const tarpSolid = makeTex(512, (ctx, s) => drawTarp(ctx, s, false));
   const cloth = makeTex(512, drawCloth);
   const crateMap = makeTex(256, drawCrate);
-  const barkMap = makeTex(256, drawBark);
-  barkMap.repeat.set(2, 3);
-  const leafMap = makeTex(256, drawLeaf, { repeat: false });
   const markB = makeRectTex(512, 512, drawMarkB);
   const markA = makeRectTex(512, 512, drawMarkA);
   const archWinTex = makeRectTex(256, 320, drawArchWindow);
@@ -42,10 +37,10 @@ export function createBazaarKit() {
     sand: mapped(stuccoSand, { roughness: 0.93 }),
     // A 包点北墙那整面夯土（土坯）墙体。
     adobe: mapped(adobeMap, { roughness: 0.95 }),
-    pink: mapped(stuccoPink, { roughness: 0.92 }),
+    pink: new THREE.MeshStandardMaterial({ color: 0xe3a898, roughness: 0.92 }),
     white: mapped(stuccoWhite, { roughness: 0.93 }),
     blue: mapped(stuccoBlue, { roughness: 0.9 }),
-    panel: mapped(panel, { roughness: 0.88 }),
+    panel: new THREE.MeshStandardMaterial({ color: 0xcfc6b8, roughness: 0.88 }),
     cobble: mapped(cobbleMap, { roughness: 0.96 }),
     tarp: mapped(tarpTorn, {
       roughness: 0.82,
@@ -57,11 +52,9 @@ export function createBazaarKit() {
     wood: wood(0xd2b48a, 0.74),
     beam: wood(0x6d5138, 0.88),
     door: wood(0x624832, 0.86),
-    bark: mapped(barkMap, { roughness: 0.95 }),
-    leaf: mapped(leafMap, { roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.45 }),
-    leafDry: mapped(leafMap, {
-      color: 0xd7e4a4, roughness: 0.82, side: THREE.DoubleSide, alphaTest: 0.45,
-    }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x6d5138, roughness: 0.95 }),
+    leaf: new THREE.MeshStandardMaterial({ color: 0x6a8f4e, roughness: 0.8 }),
+    leafDry: new THREE.MeshStandardMaterial({ color: 0xd7e4a4, roughness: 0.82 }),
     markB: mapped(markB, {
       roughness: 0.62,
       transparent: true,
@@ -82,6 +75,9 @@ export function createBazaarKit() {
     }),
     trim: new THREE.MeshStandardMaterial({ color: 0xefe4d2, roughness: 0.86 }),
     cream: new THREE.MeshStandardMaterial({ color: 0xffefb0, roughness: 0.86 }),
+    lampWarm: new THREE.MeshStandardMaterial({
+      color: 0xfff4d2, emissive: 0xffe3ba, emissiveIntensity: 1.6, roughness: 0.5,
+    }),
     creamFloor: new THREE.MeshStandardMaterial({
       color: 0xf3d56a, roughness: 0.86,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -144,8 +140,10 @@ export function createBazaarKit() {
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     }),
     far: [0xd4cfc2, 0xc5ccc8, 0xddd6c8, 0xb7c0b8].map((color) => (
-      new THREE.MeshStandardMaterial({ color, roughness: 1 })
+      new THREE.MeshBasicMaterial({ color, fog: true })
     )),
+    farWhite: new THREE.MeshBasicMaterial({ color: 0xe7e1d6, fog: true }),
+    farGlass: new THREE.MeshBasicMaterial({ color: 0x100e0c, fog: true, side: THREE.DoubleSide }),
     crate(color) {
       const key = typeof color === 'number' ? color : new THREE.Color(color).getHex();
       let m = crateCache.get(key);

@@ -52,6 +52,8 @@ sun.shadow.bias = -0.00025;
 sun.shadow.normalBias = 0.035;
 sun.shadow.camera.updateProjectionMatrix();
 enableShadowProxyOn(sun);
+renderer.shadowMap.autoUpdate = false;
+sun.shadow.needsUpdate = true;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffe6cc, 0.28);
 fill.position.set(16 * MAP_SCALE, 10, 6 * MAP_SCALE);
@@ -269,6 +271,7 @@ const camDir = new THREE.Vector3();
 const eye = new THREE.Vector3();
 let last = performance.now();
 let elapsed = 0;
+let shadowWarm = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -382,6 +385,17 @@ function animate(now) {
         camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, Math.max(0.6, maxD)));
       }
     }
+  }
+
+  const liveCombat = combat && combat.playing();
+  if (moving || !grounded || liveCombat) {
+    sun.shadow.needsUpdate = true;
+    shadowWarm = 0;
+  } else if (shadowWarm < 3) {
+    sun.shadow.needsUpdate = true;
+    shadowWarm += 1;
+  } else {
+    sun.shadow.needsUpdate = false;
   }
 
   const running = moving && (keys.has('ShiftLeft') || keys.has('ShiftRight'));

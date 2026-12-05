@@ -93,7 +93,7 @@ export function createWorldHelpers(ctx) {
       shape.lineTo(w / 2, h - r);
       shape.absarc(0, h - r, r, 0, Math.PI, false);
       shape.closePath();
-      geo = new THREE.ShapeGeometry(shape, 14);
+      geo = new THREE.ShapeGeometry(shape, 8);
       archCache.set(key, geo);
     }
     return geo;
@@ -199,7 +199,7 @@ export function createWorldHelpers(ctx) {
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth,
       bevelEnabled: false,
-      curveSegments: 14,
+      curveSegments: 8,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
@@ -247,8 +247,8 @@ export function createWorldHelpers(ctx) {
   }
 
   function hangCloth(a, b, drop) {
-    const segU = 18;
-    const segV = 8;
+    const segU = 12;
+    const segV = 6;
     const positions = [];
     const uvs = [];
     const indices = [];
@@ -297,7 +297,7 @@ export function createWorldHelpers(ctx) {
     const mid = a.clone().lerp(b, 0.5);
     mid.y -= sag;
     const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.012, 4, false), kit.wire);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.012, 4, false), kit.wire);
     mesh.userData.noShadow = true;
     mesh.userData.noReceive = true;
     add(mesh);
