@@ -15,6 +15,7 @@ import { buildProps, updateProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
+import { bakePointLightsIntoAtlas } from '@shared/bakePointLights.js';
 
 export function createDust2World() {
   const kit = createDust2Kit();
@@ -40,6 +41,7 @@ export function createDust2World() {
   buildProps(ctx);
   buildBackdrop(ctx);
   const baked = bakeStaticWorld(group, animated);
+  bakePointLightsIntoAtlas(group);
 
   return {
     group,

@@ -127,7 +127,7 @@ function backBlock(ctx) {
     group.add(lamp);
     const light = new THREE.PointLight(0xffb060, 12, 10, 1.8);
     light.position.set(lx, y0 + 2.3, z0 - 0.8);
-    group.add(light);
+    group.add(light); // 组装后打进图集自发光并移除
   }
 }
 

@@ -260,6 +260,10 @@ varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;`,
     );
+    // MeshBasic 没有 emissivemap_fragment；自发光加在漫反射上，灯具和点光烘焙才看得见。
+    const unlitEmissive = material.isMeshBasicMaterial
+      ? '  diffuseColor.rgb += vAtlasEmissive;\n'
+      : '';
     fragment = fragment.replace(
       '#include <map_fragment>',
       `{
@@ -271,7 +275,7 @@ varying vec3 vAtlasEmissive;`,
   vec4 sampledDiffuseColor = texture2D(map, uv);
   diffuseColor *= sampledDiffuseColor;
   diffuseColor.a *= vMatProps.z;
-}`,
+${unlitEmissive}}`,
     );
     if (fragment.includes('#include <roughnessmap_fragment>')) {
       fragment = fragment.replace(

@@ -76,7 +76,7 @@ function lowerTunnelsMouth(ctx) {
     group.add(lamp);
     const light = new THREE.PointLight(0xffb060, 14, 10, 1.8);
     light.position.set(lx, head - 1.5, 28.9);
-    group.add(light);
+    group.add(light); // 组装后打进图集自发光并移除
   }
 }
 

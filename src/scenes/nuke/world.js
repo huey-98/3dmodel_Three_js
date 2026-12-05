@@ -13,7 +13,8 @@ import { buildProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
-import { bakePointLightsIntoAtlas, chunkAtlasMeshes } from './postBake.js';
+import { bakePointLightsIntoAtlas } from '@shared/bakePointLights.js';
+import { chunkAtlasMeshes } from './postBake.js';
 import { indexWorld } from './physics.js';
 
 export function createNukeWorld() {
