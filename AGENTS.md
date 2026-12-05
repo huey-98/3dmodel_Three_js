@@ -51,7 +51,7 @@ src/scenes/<name>/ 单个场景的页面和逻辑（内部可再分子文件夹�
 ### 画面怎么做
 
 - 几何体、角色和贴图在运行时用代码生成。用 `CanvasTexture`，并设置 `THREE.SRGBColorSpace`。不加载 glTF，不新增 `public/` 模型目录。
-- 渲染器与现有 `main.js` 对齐：`PCFShadowMap`、`ACESFilmicToneMapping`。默认关掉抗锯齿（`playSettings.js` 在 `getContext` 覆盖场景里写的 `antialias: true`）。默认关掉阴影贴图 pass（`attachPixelRatioCap` 覆盖场景里写的 `shadowMap.enabled = true`）；设置面板只写说明、没有开关。默认彩色缓冲 DPR 0.35（`createPerfStats` 包住实例 `setPixelRatio`）；高清档仍可到 `min(devicePixelRatio, 2)`。不低于 0.35。静态世界在组装后走 `bakeStaticWorld()`，不要为了加几块静态盒子关掉合批。
+- 渲染器与现有 `main.js` 对齐：`PCFShadowMap`、`ACESFilmicToneMapping`。默认关掉抗锯齿（`playSettings.js` 在 `getContext` 覆盖场景里写的 `antialias: true`）。默认关掉阴影贴图 pass（`attachPixelRatioCap` 覆盖场景里写的 `shadowMap.enabled = true`）；设置面板只写说明、没有开关。默认彩色缓冲 DPR 0.33（`createPerfStats` 包住实例 `setPixelRatio`）；高清档仍可到 `min(devicePixelRatio, 2)`。不低于 0.33。静态世界在组装后走 `bakeStaticWorld()`，不要为了加几块静态盒子关掉合批。
 - 帧间隔夹到最多 `0.05` 秒。`resize` 时更新相机宽高比和 `renderer.setSize`。
 - 单位按米，Y 轴向上。角色局部 +Z 是正面；按移动方向设置朝向时用 `rotation.y = atan2(move.x, move.z)`。
 
