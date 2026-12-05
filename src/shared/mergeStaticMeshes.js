@@ -229,7 +229,7 @@ export function buildShadowProxy(root, { skip = new Set() } = {}) {
 /**
  * 让定向光的阴影相机同时看到第 0 层（角色）和第 1 层（静态代理）。
  * 同时把阴影贴图从场景默认的 2048 收到 SHADOW_MAP_SIZE，并收紧正交范围。
- * 渲染器上的阴影贴图 pass 由 playSettings 关掉。默认彩色缓冲 DPR 0.5。
+ * 渲染器上的阴影贴图 pass 由 playSettings 关掉。默认彩色缓冲 DPR 0.35。
  */
 export function enableShadowProxyOn(light) {
   if (!light || !light.shadow || !light.shadow.camera) return;
