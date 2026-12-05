@@ -4,7 +4,7 @@
 
 ## 共用贴图助手 `canvasTex.js`
 
-`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
+`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`，以及核子危机的 `materials.js` 与 `world/props.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
 
 ## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 

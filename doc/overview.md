@@ -30,13 +30,13 @@ npm run preview
 
 ## 场景在做什么
 
-**炙热沙城**是 Dust2 多层跑图场景，底部 HUD 随位置显示点位名。`?spawn=` 可选择 13 个出生点（含 `lane`，即 A 通道）。详见 [dust2.md](./dust2.md)。
+**炙热沙城**是 Dust2 多层跑图场景，底部 HUD 随位置显示点位名。`?spawn=` 可选择 15 个出生点（含 `lane` 即 A 通道，以及 `yard`、`adoor`）。详见 [dust2.md](./dust2.md)。
 
 **核子危机**是 CS2 核电站跑图。A 在上层，B 在下层，外场连接西侧匪家和东侧警家。没有下包、枪械或敌人。`?spawn=` 缺省匪家。详见 [nuke.md](./nuke.md)。
 
 **荒漠迷城**是围绕绿篷搭建的旧街区，包含可进入的小卖部、带顶通道和室外高台。从首页进入时可选择**自由跑图**或**游戏模式**，两种模式共用同一街区。详见 [bazaar.md](./bazaar.md)。
 
-任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
+任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。默认关掉抗锯齿和阴影贴图 pass，彩色缓冲 DPR 0.32；静态世界走 MeshBasic 图集加烘焙自发光。已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
 
 ## 单位与朝向
 
