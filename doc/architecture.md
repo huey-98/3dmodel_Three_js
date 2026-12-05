@@ -25,7 +25,8 @@ src/shared/
   weapons/                 第一人称武器：状态机、常量、近景枪模、特效、音效、HUD
 src/scenes/bazaar/
   main.js                  页面入口：模式、玩家、镜头、输入和碰撞
-  world.js / world/        街区组装入口及分节
+  constants.js             MAP_SCALE = 1.5，由 world.js 重新导出
+  world.js / world/        街区组装入口及分节（含 chunkBaked.js）
   materials.js / materials/ 程序化贴图与材质包
   physics.js               AABB 碰撞、地面高度与视线检测
   combatProfile.js         本图的出生点、阳台点位与每波编排
@@ -33,16 +34,19 @@ src/scenes/bazaar/
   operator.js              CT 玩家角色
 src/scenes/dust2/
   main.js                  页面入口：出生点、输入、碰撞、镜头和点位 HUD
+  constants.js             步行、跳跃、半径等移动常数
   layout.js                楼板、楼梯、坡道、墙体、房间、出生点和区域数据
   physics.js               AABB 碰撞、脚底感知地面高度、区域与镜头射线
   materials.js             贴图与材质包
   world.js / world/        世界组装入口及分节
 src/scenes/nuke/
   main.js                  页面入口：出生点、输入、碰撞、镜头和点位 HUD
+  constants.js             与炙热沙城相同的移动常数，另有爬梯速度
   layout.js                楼板、爬梯、密道楼梯、斜坡、墙体、房间、出生点和区域数据
   physics.js               AABB 碰撞、脚底感知地面高度、区域与镜头射线
   materials.js             贴图与材质包
   world.js / world/        世界组装入口及分节
+  postBake.js              远景 atlas:basic| 按 48 米再切；点光烘焙走共享模块
 ```
 
 场景各有独立的 HTML 页面和 `main.js`，互不导入。共享代码从 `@shared/...` 导入。
@@ -55,9 +59,9 @@ src/scenes/nuke/
 
 ## 渲染约定
 
-三个场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。光照为半球光加定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 在 `getContext` 里把抗锯齿关掉，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 0.32，测量和未开「高清画质」时是 DPR 0.32（1280×720 视口下绘制缓冲 floor 为 409×230）；设置里打开后可升到 `min(devicePixelRatio, 2)`。不低于 0.32。设置面板有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+三个场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。主光是半球光加一盏投影定向光；炙热沙城和荒漠迷城另有一盏不投影的补光定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 在 `getContext` 里把抗锯齿关掉，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 0.32，测量和未开「高清画质」时是 DPR 0.32（1280×720 视口下绘制缓冲 floor 为 409×230）；设置里打开后可升到 `min(devicePixelRatio, 2)`。不低于 0.32。设置面板有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
 
-世界组装完成后调用 `bakeStaticWorld()`：先把原来会投影的几何合成第 1 层上的阴影代理（树冠和篷布按静止姿态打进代理），再把不同贴图打进一张 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic；镂空、半透明和蒙皮保持 Standard，仍可收阴影。MeshBasic 片元在采样图集后把 `atlasEmissive` 加进漫反射（Three 的 MeshBasic 没有 `emissiveMap`），所以灯具自发光和 `bakePointLightsIntoAtlas()` 打进去的室内补光能显示。标准材质仍走 `totalEmissiveRadiance = vAtlasEmissive`。核子危机和炙热沙城在合批后调用 `bakePointLightsIntoAtlas()`，把点光累加进顶点自发光再从场景移除。标准不透明管线再按 24 米 XZ 切块，让视锥裁掉屏幕外的几何。炙热沙城的棕榈树冠标 `noMerge`，两棵合成一张网格后由顶点着色器摆动；共享的 `bakePalmBones` 仍会把未跳过的树冠打成蒙皮网格。篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机仍只看第 0 层；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认关掉抗锯齿。彩色缓冲默认 DPR 0.32。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
+世界组装完成后调用 `bakeStaticWorld()`：先把原来会投影的几何合成第 1 层上的阴影代理（树冠和篷布按静止姿态打进代理），再把不同贴图打进一张 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic；镂空、半透明和蒙皮保持 Standard，仍可收阴影。MeshBasic 片元在采样图集后把 `atlasEmissive` 加进漫反射（Three 的 MeshBasic 没有 `emissiveMap`），所以灯具自发光和 `bakePointLightsIntoAtlas()` 打进去的室内补光能显示。标准材质仍走 `totalEmissiveRadiance = vAtlasEmissive`。核子危机和炙热沙城在合批后调用 `bakePointLightsIntoAtlas()`，把点光累加进顶点自发光再从场景移除；荒漠迷城用灯片顶点自发光，不再挂 `PointLight`。不透明管线（`std|opaque` 转成的 MeshBasic，以及远景 `basic|opaque`）再按 24 米 XZ 切块，让视锥裁掉屏幕外的几何；大面只对 `std|opaque` 细分。核子危机随后只把远景 `atlas:basic|` 再按 48 米切开，厂区 24 米块和阴影代理不再切。荒漠迷城再按未缩放局部 X=18 把静态图集网格和阴影代理切成东西两块（篷布/布帘不切）。炙热沙城的棕榈树冠标 `noMerge`，两棵合成一张网格后由顶点着色器摆动；共享的 `bakePalmBones` 仍会把未跳过的树冠打成蒙皮网格。篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机仍只看第 0 层；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认关掉抗锯齿。彩色缓冲默认 DPR 0.32。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
 
 ## 性能面板
 
