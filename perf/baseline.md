@@ -1,5 +1,24 @@
 # 场景性能基线
 
+## 2026-12-05：DPR 0.5 未封顶 `renderer.render`
+
+- 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。默认绘制缓冲 **640×360**（DPR 0.5）。没有再改分辨率或材质。
+- 上一节四个视点的 rAF 都贴在约 16.7 ms vsync，只能证明 ≥35× / 25× / 16× / 6.6×。100× 在 Dust2 A 上是约 **5.8 ms**，低于这条 vsync 下限。
+- 脚本现在额外计时：每个样本先等一帧 rAF，再在同一帧里连画 8 次 `renderer.render(scene, camera)`，用 1×1 `readPixels` 做 GPU fence（ANGLE/Chromium 上 `gl.finish()` 不会等绘制完成），总耗时除以 8。热身 4 次 + 40 个样本。rAF 间隔仍照旧采。
+- 倍数相对原始 rAF 基线（Dust2 A 579、T 409、核子危机 268、荒漠迷城 110 ms）。
+
+| 视点 | 调用 | rAF（vsync） | 未封顶 render | 原 rAF | 相对原始 | 相对 5.8 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dust2 · A 平台 `spawn=a` | 36 | 16.7 | **10.2** | 579 | **57×** | 1.8× 于目标 |
+| Dust2 · 默认出生点 `spawn=t` | 47 | 16.7 | **10.1** | 409 | **41×** | 1.7× 于目标 |
+| 核子危机默认出生 | 30 | 16.7 | **9.8** | 268 | **27×** | 1.7× 于目标 |
+| 荒漠迷城 · 自由跑图初始视点 | 23 | 16.7 | **10.2** | 110 | **11×** | 1.8× 于目标 |
+
+**结果**
+
+- 四个视点 `pixelRatio` 0.5、绘制缓冲 640×360、`antialias` false、阴影贴图仍开。rAF 仍全是 16.7 ms。未封顶着色均值 **10.2 / 10.1 / 9.8 / 10.2 ms**（P95 11.0 / 10.7 / 10.3 / 10.8）。
+- **Dust2 A 未封顶 10.2 ms，仍高于约 8 ms。到此打住，不再改分辨率或材质。** 100× 要到约 5.8 ms；现在大约还差 1.8×。剩下可见成本：彩色缓冲 **640×360 ≈ 0.23M** 像素 + 阴影贴图 512²。JS 已是 0.25–0.62 ms。
+
 ## 2026-12-05：默认彩色缓冲 DPR 0.5
 
 - 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。默认绘制缓冲 **640×360**（DPR 0.5）。没有再往下压分辨率。
@@ -15,8 +34,7 @@
 
 **结果**
 
-- 四个视点 `pixelRatio` 0.5、绘制缓冲 640×360、`antialias` false、阴影贴图仍开。rAF 均值全部贴在约 **16.7 ms**（P95 16.8），也就是本机 `requestAnimationFrame` 的 vsync 下限，不能再当作未封顶 GPU 耗时。
-- **Dust2 A 是 16.7 ms，仍高于约 8 ms。到此打住，不再低于 DPR 0.5。** 100× 要到约 5.8 ms；这份 rAF 已经卡在 vsync，证明不了真实着色是否已经低于 8 ms。剩下可见成本：彩色缓冲 **640×360 ≈ 0.23M** 像素 + 阴影贴图 512²。JS 已是 0.30–0.47 ms。
+- 四个视点 `pixelRatio` 0.5、绘制缓冲 640×360、`antialias` false、阴影贴图仍开。rAF 均值全部贴在约 **16.7 ms**（P95 16.8），也就是本机 `requestAnimationFrame` 的 vsync 下限，不能再当作未封顶 GPU 耗时。当时只能证明 ≥35× / 25× / 16× / 6.6×。未封顶 `renderer.render` 见上一节：Dust2 A **10.2 ms**，仍高于约 8 ms。
 
 ## 2026-12-05：大块静态不透明改为无光照 MeshBasic
 

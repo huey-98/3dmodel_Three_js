@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Headless Chrome sampler for ?stats scenes.
-// Captures vsync-capped rAF gaps plus uncapped JS time, draw calls, triangles, and mesh counts.
+// Captures vsync-capped rAF gaps plus uncapped renderer.render time:
+// several draws inside one rAF, then a 1×1 readPixels GPU fence, divided by count.
+// gl.finish() on ANGLE/Chromium does not wait for GPU, so it is not used as the fence.
 // Viewport 1280×720, deviceScaleFactor 1.5（页面 devicePixelRatio 1.5）。
 // 默认渲染器上限是 DPR 0.5，所以绘制缓冲是 640×360；高清档才会到 1920×1080。
 
@@ -11,6 +13,9 @@ const CHROME = process.env.CHROME || '/usr/bin/google-chrome-stable';
 const VIEW = { width: 1280, height: 720, deviceScaleFactor: 1.5 };
 const STATIC_FRAMES = 150;
 const WARMUP = 40;
+const RENDER_INNER = 8;
+const RENDER_SAMPLES = 40;
+const RENDER_WARMUP = 4;
 
 const PAGES = process.argv.slice(2).length
   ? process.argv.slice(2)
@@ -48,9 +53,12 @@ async function samplePage(browser, path) {
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err)));
   await page.goto(url, { waitUntil: 'networkidle0' });
-  await page.waitForFunction(() => window.__perf && window.__perfRenderer && window.__perfScene, { timeout: 60000 });
+  await page.waitForFunction(
+    () => window.__perf && window.__perfRenderer && window.__perfScene && window.__perfCamera,
+    { timeout: 60000 },
+  );
 
-  const result = await page.evaluate(async ({ frames, warmup }) => {
+  const result = await page.evaluate(async ({ frames, warmup, inner, renderSamples, renderWarmup }) => {
     const waitFrames = (n) => new Promise((resolve) => {
       let i = 0;
       const tick = () => {
@@ -78,6 +86,22 @@ async function samplePage(browser, path) {
     const snap = window.__perf.snapshot();
     const renderer = window.__perfRenderer;
     const scene = window.__perfScene;
+    const camera = window.__perfCamera;
+    const gl = renderer.getContext();
+    const fence = new Uint8Array(4);
+
+    const uncapped = [];
+    for (let s = 0; s < renderWarmup + renderSamples; s += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const t0 = performance.now();
+      for (let i = 0; i < inner; i += 1) renderer.render(scene, camera);
+      // Force GPU completion. Chromium ANGLE often returns from gl.finish()
+      // before the draws land; a 1×1 readPixels is a real client-side fence.
+      gl.flush();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, fence);
+      const dt = (performance.now() - t0) / inner;
+      if (s >= renderWarmup) uncapped.push(dt);
+    }
     let meshes = 0;
     const mat = new Set();
     const geo = new Set();
@@ -98,7 +122,6 @@ async function samplePage(browser, path) {
       });
     });
 
-    const gl = renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
       || gl.getExtension('EXT_disjoint_timer_query');
@@ -120,11 +143,19 @@ async function samplePage(browser, path) {
       antialias: Boolean(gl.getContextAttributes()?.antialias),
       shadows: renderer.shadowMap.enabled,
       shadowType: renderer.shadowMap.type,
+      uncapped,
     };
-  }, { frames: STATIC_FRAMES, warmup: WARMUP });
+  }, {
+    frames: STATIC_FRAMES,
+    warmup: WARMUP,
+    inner: RENDER_INNER,
+    renderSamples: RENDER_SAMPLES,
+    renderWarmup: RENDER_WARMUP,
+  });
 
   await page.close();
   const gap = summarize(result.gaps);
+  const render = summarize(result.uncapped);
   return {
     path,
     errors,
@@ -146,6 +177,7 @@ async function samplePage(browser, path) {
     panelFrameP95Ms: result.snap.frameP95Ms,
     panelFrames: result.snap.frames,
     raf: gap,
+    render,
   };
 }
 
@@ -185,5 +217,7 @@ console.log(JSON.stringify(rows.map((r) => ({
   jsP95Ms: r.jsP95Ms,
   rafAvg: r.raf?.avg,
   rafP95: r.raf?.p95,
+  renderAvg: r.render?.avg,
+  renderP95: r.render?.p95,
   error: r.error,
 })), null, 2));
