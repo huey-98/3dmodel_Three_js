@@ -15,7 +15,7 @@
 3. `bakePalmBones` 把会摇的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
 
-`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。阴影仍开启。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
+`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。渲染器上的阴影贴图 pass 由 `playSettings` 关掉。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
 
 ## CS T 方 `csT.js`
 
@@ -88,14 +88,15 @@
 | 第一人称鼠标灵敏度倍率 | 25%–300% | 100% | 5% |
 | 第一人称视野 | 70°–110° | 90° | 1° |
 | 高清画质 | 关 / 开 | 关（DPR 0.5） | — |
+| 阴影贴图 | 说明文字 | 关（不可开） | — |
 
-模块加载时拦截 `HTMLCanvasElement.getContext`，WebGL 上下文强制 `antialias: false`（场景入口仍写 `antialias: true`）。`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效）。默认上限 0.5，所以场景里写的 `min(devicePixelRatio, 2)` 实际落到 DPR 0.5。打开「高清画质」后上限为 2。无存档和测量脚本都走默认档。彩色缓冲不低于 DPR 0.5。
+模块加载时拦截 `HTMLCanvasElement.getContext`，WebGL 上下文强制 `antialias: false`（场景入口仍写 `antialias: true`）。`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），并把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）。默认上限 0.5，所以场景里写的 `min(devicePixelRatio, 2)` 实际落到 DPR 0.5。打开「高清画质」后上限为 2。无存档和测量脚本都走默认档。彩色缓冲不低于 DPR 0.5。
 
 返回 `{ moveScale, lookScale, fov, sound, highDpr }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `highDpr: true` 才打开对应项。存储写入失败不影响当前页操作。
 
 ## 性能面板 `perfStats.js`
 
-`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认 DPR 0.5 上限。未带 `?stats` 时不创建 DOM，两个方法为空。
+`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认 DPR 0.5 上限并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
 
 开启时把 `renderer.info.autoReset` 设为 `false`。`beginFrame()` 重置渲染统计并记下 JS 起点，`endFrame(now)` 记录 JS 耗时与帧间隔；同帧多次 `render` 的绘制统计会累加。
 

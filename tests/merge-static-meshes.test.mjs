@@ -15,6 +15,7 @@ import {
   ANTIALIAS_DEFAULT,
   PIXEL_RATIO_DEFAULT,
   PIXEL_RATIO_HIGH,
+  SHADOW_MAP_DEFAULT,
   attachPixelRatioCap,
   setPixelRatioCap,
 } from '../src/shared/playSettings.js';
@@ -155,19 +156,22 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
   assert.equal(nested.children.length, 2);
 });
 
-test('默认彩色缓冲像素比是 0.5，高清档上限是 2，默认关掉抗锯齿', () => {
+test('默认彩色缓冲像素比是 0.5，高清档上限是 2，默认关掉抗锯齿和阴影贴图', () => {
   assert.equal(PIXEL_RATIO_DEFAULT, 0.5);
   assert.equal(PIXEL_RATIO_HIGH, 2);
   assert.equal(ANTIALIAS_DEFAULT, false);
+  assert.equal(SHADOW_MAP_DEFAULT, false);
 });
 
 test('attachPixelRatioCap 包住实例方法，默认把像素比收到 0.5', () => {
   let stored = 1.5;
   const renderer = {
+    shadowMap: { enabled: true },
     getPixelRatio() { return stored; },
     setPixelRatio(value) { stored = value; },
   };
   attachPixelRatioCap(renderer);
+  assert.equal(renderer.shadowMap.enabled, false);
   assert.equal(stored, 0.5);
   renderer.setPixelRatio(2);
   assert.equal(stored, 0.5);

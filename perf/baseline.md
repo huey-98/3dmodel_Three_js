@@ -1,5 +1,23 @@
 # 场景性能基线
 
+## 2026-12-05：关掉阴影贴图 pass
+
+- 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。默认绘制缓冲 **640×360**（DPR 0.5）。没有再往下压分辨率。
+- 只关阴影贴图 pass：`attachPixelRatioCap()` 把 `renderer.shadowMap.enabled` 设为 false（场景入口仍写 true）。设置面板加一条「阴影贴图：关（性能档，不可开）」，没有开关。彩色缓冲、抗锯齿、无光照静态图集都没动。
+- 每个样本先等一帧 rAF，再在同一帧里连画 8 次 `renderer.render(scene, camera)`，用 1×1 `readPixels` 做 GPU fence，总耗时除以 8。热身 4 次 + 40 个样本。倍数相对原始 rAF 基线（Dust2 A 579、T 409、核子危机 268、荒漠迷城 110 ms）。100× 在 Dust2 A 上仍是约 **5.8 ms**。
+
+| 视点 | 调用 | rAF（vsync） | 阴影开 · 未封顶 | 阴影关 · 未封顶 | 原 rAF | 相对原始 | 相对 5.8 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dust2 · A 平台 `spawn=a` | 34 | 16.7 | 10.2 | **8.4** | 579 | **69×** | 1.4× 于目标 |
+| Dust2 · 默认出生点 `spawn=t` | 45 | 16.7 | 10.1 | **8.4** | 409 | **49×** | 1.4× 于目标 |
+| 核子危机默认出生 | 28 | 16.7 | 9.8 | **7.3** | 268 | **37×** | 1.3× 于目标 |
+| 荒漠迷城 · 自由跑图初始视点 | 21 | 16.7 | 10.2 | **7.2** | 110 | **15×** | 1.2× 于目标 |
+
+**结果**
+
+- 四个视点 `pixelRatio` 0.5、绘制缓冲 640×360、`antialias` false、`shadowMap.enabled` false。rAF 仍全是 16.7 ms。未封顶着色均值 **8.4 / 8.4 / 7.3 / 7.2 ms**（P95 9.3 / 8.9 / 8.0 / 7.8）。
+- **Dust2 A 未封顶 8.4 ms，仍高于约 8 ms。到此打住，不再降 DPR（已是 0.5 下限）。** 100× 要到约 5.8 ms；现在大约还差 1.4×。剩下可见成本：彩色缓冲 **640×360 ≈ 0.23M** 像素，无光照静态切块 + 镂空/半透明/角色仍受光。阴影 pass 不再画。JS 已是 0.41–0.44 ms。
+
 ## 2026-12-05：DPR 0.5 未封顶 `renderer.render`
 
 - 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。默认绘制缓冲 **640×360**（DPR 0.5）。没有再改分辨率或材质。

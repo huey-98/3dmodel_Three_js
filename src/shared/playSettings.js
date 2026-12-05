@@ -12,6 +12,8 @@ export const PIXEL_RATIO_DEFAULT = 0.5;
 export const PIXEL_RATIO_HIGH = 2;
 /** 默认关掉 MSAA。场景入口仍写 antialias: true，在 getContext 里覆盖。 */
 export const ANTIALIAS_DEFAULT = false;
+/** 默认关掉阴影贴图 pass。场景入口仍写 shadowMap.enabled = true，挂渲染器时关掉。 */
+export const SHADOW_MAP_DEFAULT = false;
 
 if (typeof HTMLCanvasElement !== 'undefined') {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -29,11 +31,12 @@ const tracked = [];
 
 /**
  * 包住实例上的 setPixelRatio（Three 不走原型方法），把默认上限收到 0.5。
- * 场景在 createPerfStats 里传入 renderer，测量脚本带 ?stats 也会打到这里。
+ * 同时关掉阴影贴图 pass。场景在 createPerfStats 里传入 renderer。
  */
 export function attachPixelRatioCap(renderer) {
   if (!renderer || wrappedRenderers.has(renderer)) return;
   wrappedRenderers.add(renderer);
+  if (renderer.shadowMap) renderer.shadowMap.enabled = SHADOW_MAP_DEFAULT;
   const orig = renderer.setPixelRatio.bind(renderer);
   renderer.setPixelRatio = function setPixelRatioCapped(value) {
     const numeric = Number(value);
@@ -147,6 +150,7 @@ export function createPlaySettings({ withSound = true } = {}) {
     setPixelRatioCap(on ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
     save(state);
   });
+  addNote(panel, '阴影贴图：关（性能档，不可开）');
   setPixelRatioCap(state.highDpr ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
   if (withSound) {
     addToggle(panel, '音效', state.sound, (on) => {
@@ -176,6 +180,13 @@ export function createPlaySettings({ withSound = true } = {}) {
     sound() { return state.sound; },
     highDpr() { return state.highDpr; },
   };
+}
+
+function addNote(panel, text) {
+  const note = document.createElement('div');
+  note.style.cssText = 'color:#c8c8c8;font-size:12px;line-height:1.4';
+  note.textContent = text;
+  panel.append(note);
 }
 
 function addToggle(panel, name, current, onChange) {
