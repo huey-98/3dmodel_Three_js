@@ -1,5 +1,23 @@
 # 场景性能基线
 
+## 2026-12-05：默认彩色缓冲 DPR 0.5
+
+- 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。默认绘制缓冲 **640×360**（DPR 0.5）。没有再往下压分辨率。
+- 静态第三人称各取 40 帧热身 + 150 个连续 `requestAnimationFrame`。倍数和 rAF 对比相对原始基线（Dust2 A 579、T 409、核子危机 268、荒漠迷城 110 ms）。
+- 只改默认像素比上限为 0.5。无光照静态网格、关 MSAA、阴影贴图 512 与上一节相同。设置里「高清画质」仍可升到 `min(devicePixelRatio, 2)`。没有改场景文件夹。
+
+| 视点 | 调用 | JS 均值（ms） | 原 rAF | 无光照 · DPR 1.0 | DPR 0.5 | 相对原始 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dust2 · A 平台 `spawn=a` | 36 | 0.32 | 579 | 23 | **16.7** | **35×** |
+| Dust2 · 默认出生点 `spawn=t` | 47 | 0.33 | 409 | 22 | **16.7** | **25×** |
+| 核子危机默认出生 | 30 | 0.30 | 268 | 22 | **16.7** | **16×** |
+| 荒漠迷城 · 自由跑图初始视点 | 23 | 0.47 | 110 | 23 | **16.7** | **6.6×** |
+
+**结果**
+
+- 四个视点 `pixelRatio` 0.5、绘制缓冲 640×360、`antialias` false、阴影贴图仍开。rAF 均值全部贴在约 **16.7 ms**（P95 16.8），也就是本机 `requestAnimationFrame` 的 vsync 下限，不能再当作未封顶 GPU 耗时。
+- **Dust2 A 是 16.7 ms，仍高于约 8 ms。到此打住，不再低于 DPR 0.5。** 100× 要到约 5.8 ms；这份 rAF 已经卡在 vsync，证明不了真实着色是否已经低于 8 ms。剩下可见成本：彩色缓冲 **640×360 ≈ 0.23M** 像素 + 阴影贴图 512²。JS 已是 0.30–0.47 ms。
+
 ## 2026-12-05：大块静态不透明改为无光照 MeshBasic
 
 - 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。彩色缓冲保持 DPR 1.0（绘制缓冲 **1280×720**），没有再降分辨率。
