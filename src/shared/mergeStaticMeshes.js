@@ -4,6 +4,11 @@ import { atlasMergeStatic, bakePalmBones, bakeVertexAnimated } from './atlasMerg
 
 /** 阴影代理所在层。主相机仍只看第 0 层，所以代理不会进入彩色 pass。 */
 export const SHADOW_PROXY_LAYER = 1;
+/** 运行时阴影贴图边长。场景里仍写 2048，enableShadowProxyOn 会压到这个值。 */
+export const SHADOW_MAP_SIZE = 512;
+/** 把场景给的正交阴影范围往里收，让 512 贴图盖在可玩区域而不是空白远景。 */
+const SHADOW_FRUSTUM_SCALE = 0.78;
+const SHADOW_FAR_SCALE = 0.82;
 
 function materialKey(mat) {
   if (!mat) return 'none';
@@ -221,11 +226,33 @@ export function buildShadowProxy(root, { skip = new Set() } = {}) {
   return proxy;
 }
 
-/** 让定向光的阴影相机同时看到第 0 层（角色）和第 1 层（静态代理）。 */
+/**
+ * 让定向光的阴影相机同时看到第 0 层（角色）和第 1 层（静态代理）。
+ * 同时把阴影贴图从场景默认的 2048 收到 SHADOW_MAP_SIZE，并收紧正交范围，
+ * 少画阴影像素。阴影保持开启；不改彩色缓冲的 DPR。
+ */
 export function enableShadowProxyOn(light) {
   if (!light || !light.shadow || !light.shadow.camera) return;
-  light.shadow.camera.layers.enable(0);
-  light.shadow.camera.layers.enable(SHADOW_PROXY_LAYER);
+  const cam = light.shadow.camera;
+  cam.layers.enable(0);
+  cam.layers.enable(SHADOW_PROXY_LAYER);
+
+  if (light.shadow.mapSize.x > SHADOW_MAP_SIZE || light.shadow.mapSize.y > SHADOW_MAP_SIZE) {
+    light.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+    if (light.shadow.map) {
+      light.shadow.map.dispose();
+      light.shadow.map = null;
+    }
+  }
+
+  if (cam.isOrthographicCamera) {
+    cam.left *= SHADOW_FRUSTUM_SCALE;
+    cam.right *= SHADOW_FRUSTUM_SCALE;
+    cam.top *= SHADOW_FRUSTUM_SCALE;
+    cam.bottom *= SHADOW_FRUSTUM_SCALE;
+    cam.far = cam.near + (cam.far - cam.near) * SHADOW_FAR_SCALE;
+    cam.updateProjectionMatrix();
+  }
 }
 
 /** 冻结静态物体的本地矩阵；userData.dynamicTransform 的物体每帧仍会改旋转/位移。 */

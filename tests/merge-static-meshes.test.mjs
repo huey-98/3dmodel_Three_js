@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
+  SHADOW_MAP_SIZE,
   SHADOW_PROXY_LAYER,
   bakeStaticWorld,
   buildShadowProxy,
+  enableShadowProxyOn,
   freezeStaticMatrices,
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
@@ -144,6 +146,26 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
   mergeStaticMeshes(root, { direct: true });
   assert.equal(meshCount(root), 3);
   assert.equal(nested.children.length, 2);
+});
+
+test('enableShadowProxyOn 缩小阴影贴图并收紧正交相机', () => {
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.camera.left = -100;
+  light.shadow.camera.right = 100;
+  light.shadow.camera.top = 80;
+  light.shadow.camera.bottom = -80;
+  light.shadow.camera.near = 1;
+  light.shadow.camera.far = 200;
+  enableShadowProxyOn(light);
+  assert.equal(light.shadow.mapSize.x, SHADOW_MAP_SIZE);
+  assert.equal(light.shadow.mapSize.y, SHADOW_MAP_SIZE);
+  assert.equal(light.shadow.camera.layers.mask & (1 << SHADOW_PROXY_LAYER), 1 << SHADOW_PROXY_LAYER);
+  assert.ok(Math.abs(light.shadow.camera.left) < 100);
+  assert.ok(Math.abs(light.shadow.camera.right) < 100);
+  assert.ok(light.shadow.camera.far < 200);
+  assert.ok(light.shadow.camera.far > light.shadow.camera.near);
 });
 
 test('buildShadowProxy 少于两个投射体时不创建', () => {
