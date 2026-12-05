@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Headless Chrome sampler for ?stats scenes.
 // Captures vsync-capped rAF gaps plus uncapped JS time, draw calls, triangles, and mesh counts.
-// Viewport 1280×720, deviceScaleFactor 1.5 (drawing buffer 1920×1080) to match perf/baseline.md.
+// Viewport 1280×720, deviceScaleFactor 1.5（页面 devicePixelRatio 1.5）。
+// 默认渲染器上限是 DPR 1.0，所以绘制缓冲是 1280×720；高清档才会到 1920×1080。
 
 import puppeteer from 'puppeteer-core';
 

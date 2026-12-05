@@ -11,11 +11,11 @@
 `bakeStaticWorld(root, animated)` 在三个场景的世界组装末尾调用。顺序：
 
 1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。不透明标准材质再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。同一管线的切块共用一份材质。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用 `MeshLambertMaterial`（仍受光、仍收阴影）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。同一管线的切块共用一份材质。
 3. `bakePalmBones` 把会摇的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
 
-`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。阴影仍开启，彩色缓冲 DPR 不变。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
+`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。阴影仍开启。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
 
 ## CS T 方 `csT.js`
 
@@ -87,12 +87,15 @@
 | 移动速度倍率 | 50%–250% | 100% | 5% |
 | 第一人称鼠标灵敏度倍率 | 25%–300% | 100% | 5% |
 | 第一人称视野 | 70°–110° | 90° | 1° |
+| 高清画质 | 关 / 开 | 关（DPR 1.0） | — |
 
-返回 `{ moveScale, lookScale, fov, sound }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 才开启音效。存储写入失败不影响当前页操作。
+`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效）。默认上限 1，所以场景里写的 `min(devicePixelRatio, 2)` 实际落到 DPR 1.0。打开「高清画质」后上限为 2。无存档和测量脚本都走默认档。
+
+返回 `{ moveScale, lookScale, fov, sound, highDpr }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `highDpr: true` 才打开对应项。存储写入失败不影响当前页操作。
 
 ## 性能面板 `perfStats.js`
 
-`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。未带 `?stats` 时不创建 DOM，两个方法为空。
+`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认 DPR 1.0 上限。未带 `?stats` 时不创建 DOM，两个方法为空。
 
 开启时把 `renderer.info.autoReset` 设为 `false`。`beginFrame()` 重置渲染统计并记下 JS 起点，`endFrame(now)` 记录 JS 耗时与帧间隔；同帧多次 `render` 的绘制统计会累加。
 

@@ -1,5 +1,25 @@
 # 场景性能基线
 
+## 2026-12-05：默认 DPR 1.0 + Lambert 静态网格
+
+- 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。阴影保持开启。
+- 静态第三人称各取 40 帧热身 + 150 个连续 `requestAnimationFrame`。倍数和 rAF 对比相对原始基线（Dust2 A 579、T 409、核子危机 268、荒漠迷城 110 ms）。
+- 默认彩色缓冲改到 DPR 1.0：`createPerfStats()` 包住渲染器实例上的 `setPixelRatio`（Three 不走原型方法）。测量视口下绘制缓冲是 **1280×720**，不是 1920×1080。设置里「高清画质」仍可升到 `min(devicePixelRatio, 2)`；无存档和 `measure-perf` 都走默认档。
+- 默认 DPR 1.0 之后仍远未 100×，再把大块静态不透明图集从 `MeshStandardMaterial` 换成 `MeshLambertMaterial`（仍受光、仍收阴影）。镂空、半透明和蒙皮角色仍是 Standard。没有关阴影、没有改场景文件夹。
+
+| 视点 | 调用 | JS 均值（ms） | 原 rAF | 阴影 512 · DPR 1.5 | DPR 1.0 · Standard | DPR 1.0 · Lambert | 相对原始 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dust2 · A 平台 `spawn=a` | 36 | 0.77 | 579 | 536 | 254 | **174** | **3.3×** |
+| Dust2 · 默认出生点 `spawn=t` | 47 | 0.81 | 409 | 377 | 188 | **128** | **3.2×** |
+| 核子危机默认出生 | 30 | 0.48 | 268 | 243 | 122 | **96** | **2.8×** |
+| 荒漠迷城 · 自由跑图初始视点 | 23 | 0.45 | 110 | 102 | 64 | **46** | **2.4×** |
+
+**结果**
+
+- 四个视点绘制缓冲均为 1280×720、`pixelRatio` 1.0、阴影开启。DPR 1.0 单独就把 Dust2 A 从 536 ms 收到 254 ms（约 2.3× 相对原始）。Lambert 再收到 174 ms。
+- **100× 帧时间仍做不到。** Dust2 A 要到约 5.8 ms 才是 100×；现在 174 ms，大约 3.3×。剩下的像素成本：彩色缓冲 **1280×720 ≈ 0.92M** 像素，Lambert + PCF 接收阴影 + 抗锯齿；阴影缓冲仍是 512² ≈ 0.26M。JS 已是 0.45–0.81 ms。独显上这些场景本来就卡在约 16.7 ms vsync。
+- 再往下压 rAF 只能再减彩色像素（关抗锯齿、更低分辨率）或换成不受光的材质。本轮保持阴影和受光。
+
 ## 2026-12-05：缩小阴影贴图（填充率）
 
 - 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、DPR 1.5（绘制缓冲 1920×1080）。阴影保持开启，彩色缓冲未降到 1.0 以下。

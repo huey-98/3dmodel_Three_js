@@ -273,12 +273,14 @@ varying vec3 vAtlasEmissive;`,
   diffuseColor.a *= vMatProps.z;
 }`,
     );
-    fragment = fragment.replace(
-      '#include <roughnessmap_fragment>',
-      `float roughnessFactor = vMatProps.x;
+    if (fragment.includes('#include <roughnessmap_fragment>')) {
+      fragment = fragment.replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor = vMatProps.x;
 float metalnessFactor = vMatProps.y;`,
-    );
-    fragment = fragment.replace('#include <metalnessmap_fragment>', '');
+      );
+      fragment = fragment.replace('#include <metalnessmap_fragment>', '');
+    }
     fragment = fragment.replace(
       '#include <emissivemap_fragment>',
       'totalEmissiveRadiance = vAtlasEmissive;',
@@ -329,14 +331,18 @@ function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = 
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   };
+  // 大块静态不透明走 Lambert：仍受光、仍收阴影，比 Standard 便宜。镂空/半透明/蒙皮保持 Standard。
+  const cheapLit = !isBasic && !skinned && mode === 'opaque';
   const material = isBasic
     ? new THREE.MeshBasicMaterial(params)
-    : new THREE.MeshStandardMaterial({
-      ...params,
-      roughness: 1,
-      metalness: 0,
-      emissive: 0x000000,
-    });
+    : cheapLit
+      ? new THREE.MeshLambertMaterial(params)
+      : new THREE.MeshStandardMaterial({
+        ...params,
+        roughness: 1,
+        metalness: 0,
+        emissive: 0x000000,
+      });
   if (skinned && boneUniform) material.userData.boneUniform = boneUniform;
   patchAtlas(material, atlasTex, { skinned });
   return material;

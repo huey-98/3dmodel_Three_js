@@ -11,6 +11,12 @@ import {
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
 import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
+import {
+  PIXEL_RATIO_DEFAULT,
+  PIXEL_RATIO_HIGH,
+  attachPixelRatioCap,
+  setPixelRatioCap,
+} from '../src/shared/playSettings.js';
 
 function meshCount(root) {
   let n = 0;
@@ -148,6 +154,31 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
   assert.equal(nested.children.length, 2);
 });
 
+test('默认彩色缓冲像素比是 1，高清档上限是 2', () => {
+  assert.equal(PIXEL_RATIO_DEFAULT, 1);
+  assert.equal(PIXEL_RATIO_HIGH, 2);
+});
+
+test('attachPixelRatioCap 包住实例方法，默认把像素比收到 1', () => {
+  let stored = 1.5;
+  const renderer = {
+    getPixelRatio() { return stored; },
+    setPixelRatio(value) { stored = value; },
+  };
+  attachPixelRatioCap(renderer);
+  assert.equal(stored, 1);
+  renderer.setPixelRatio(2);
+  assert.equal(stored, 1);
+  setPixelRatioCap(PIXEL_RATIO_HIGH);
+  assert.equal(stored, PIXEL_RATIO_HIGH);
+  renderer.setPixelRatio(0.5);
+  assert.equal(stored, 0.5);
+  setPixelRatioCap(PIXEL_RATIO_DEFAULT);
+  assert.equal(stored, 1);
+  renderer.setPixelRatio(1.5);
+  assert.equal(stored, 1);
+});
+
 test('enableShadowProxyOn 缩小阴影贴图并收紧正交相机', () => {
   const light = new THREE.DirectionalLight();
   light.castShadow = true;
@@ -246,6 +277,7 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.ok(merged.geometry.getAttribute('matProps'));
   assert.equal(merged.material.map.isDataTexture, true);
   assert.equal(merged.material.map.isDataArrayTexture, undefined);
+  assert.equal(merged.material.isMeshLambertMaterial, true);
 });
 
 test('标准材质与 MeshBasic 远景分成两条管线', () => {
