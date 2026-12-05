@@ -184,7 +184,7 @@ function hangingLamps(ctx) {
     group.add(bulb);
     const light = new THREE.PointLight(0xffc078, 18, 11, 1.55);
     light.position.set(x, y0 + 2.75, z);
-    group.add(light);
+    group.add(light); // 组装后打进图集自发光并移除
   }
 }
 

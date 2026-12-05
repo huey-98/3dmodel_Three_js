@@ -1,6 +1,6 @@
 # 炙热沙城二（Dust2）场景 · CS2 走位版
 
-对应代码：`src/scenes/dust2/`。入口页 `index.html`，逻辑 `main.js`，世界在 `world.js` 与 `world/` 子目录。`createDust2World()` 末尾调用 `bakeStaticWorld()`：静态世界打进 2D 图集并按空间切块。后花园和 A 门外的两棵棕榈树干走静态合批；两棵树冠合成一张不进图集的网格，顶点着色器按树冠原点做与原先相同的小角度摆动（`rotation.z = sin(t·0.9+seed)·0.06`，`rotation.x = cos(t·0.7+seed)·0.05`），不再每帧改 Group 或蒙皮骨骼。B1/B2 顶棚下的吊灯仍带点光；户外灯柱只留自发光灯头，正午阳光已经照亮地面。
+对应代码：`src/scenes/dust2/`。入口页 `index.html`，逻辑 `main.js`，世界在 `world.js` 与 `world/` 子目录。`createDust2World()` 末尾调用 `bakeStaticWorld()`：静态世界打进 2D 图集并按空间切块，不透明墙地是无光照 MeshBasic。随后 `bakePointLightsIntoAtlas()` 把 B1/B2 吊灯、警家棚、中路通道和 A 巷壁灯的 `PointLight` 打进图集自发光并移出场景，墙面才能看见室内补光；灯头网格仍用 `lampGlow` 自发光。户外灯柱只留自发光灯头，正午阳光已经照亮地面。角色只受半球光和太阳光。后花园和 A 门外的两棵棕榈树干走静态合批；两棵树冠合成一张不进图集的 `dust2PalmCrowns` 网格（`noMerge`），顶点着色器按树冠原点做与原先相同的小角度摆动（`rotation.z = sin(t·0.9+seed)·0.06`，`rotation.x = cos(t·0.7+seed)·0.05`），不再每帧改 Group 或蒙皮骨骼。
 场景是 CS2 `de_dust2` 的可跑图还原：没有敌人与枪械，控制程序化建模的 CS T 方在多层地形上走动、跳箱、钻隧道。角色由共享模块 `src/shared/csT.js` 提供，其他地图也可复用。
 
 布局按 CS2 官方雷达（匪家南、警家北、B 西北、A 东北）重排。坐标架为 X 向东、Z 向南、Y 向上，雷达的「上（北）」对应 z 小。

@@ -15,11 +15,16 @@ export const ANTIALIAS_DEFAULT = false;
 /** 默认关掉阴影贴图 pass。场景入口仍写 shadowMap.enabled = true，挂渲染器时关掉。 */
 export const SHADOW_MAP_DEFAULT = false;
 
+/** 场景入口仍写 antialias: true，真正建上下文时强制成 ANTIALIAS_DEFAULT。 */
+export function webglContextAttributes(attrs) {
+  return { ...(attrs || {}), antialias: ANTIALIAS_DEFAULT };
+}
+
 if (typeof HTMLCanvasElement !== 'undefined') {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContextNoMSAA(type, attrs) {
     if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
-      attrs = { ...(attrs || {}), antialias: ANTIALIAS_DEFAULT };
+      attrs = webglContextAttributes(attrs);
     }
     return originalGetContext.call(this, type, attrs);
   };

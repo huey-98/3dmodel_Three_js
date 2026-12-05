@@ -81,7 +81,7 @@ export function buildProps(ctx) {
   for (const lp of LAMPS) {
     const lamp = new THREE.Mesh(LAMP_GEO, kit.lampGlow);
     lamp.position.set(lp.x, lp.y, lp.z); group.add(lamp);
-    // 吊灯仍打点光（B1/B2 顶棚下）。灯柱在正午阳光里只留自发光灯头，少一次片元灯光循环。
+    // 吊灯仍挂 PointLight，世界组装后打进图集自发光再移除。灯柱只留自发光灯头。
     if (lp.g === undefined) {
       const light = new THREE.PointLight(0xffb060, 20, 13, 1.8);
       light.position.set(lp.x, lp.y - 0.4, lp.z); group.add(light);
@@ -183,7 +183,7 @@ function addPalm(ctx, x, z, y, crownGeos) {
   stampCrownPart(nut, x, yCrown, z, seed, kit.trunk.color, crownGeos);
 }
 
-function patchPalmWind(material, uTime) {
+export function patchPalmWind(material, uTime) {
   material.customProgramCacheKey = () => 'dust2-palm-wind';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPalmTime = uTime;

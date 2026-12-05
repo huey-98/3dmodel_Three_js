@@ -24,7 +24,7 @@ WASD、方向键、Shift、空格、V、鼠标和滚轮与[架构文档](./archi
 | `combatProfile.js` | 本图的出生点（含 `y`）、阳台固定点位和每波编排 `planWave(n)` |
 | `combatAdapter.js` | 把本图的 `groundAt` / `slideMove` / `GRAVITY` 与地图射线包成战斗用的 `arena`，并把「敌人不进封闭房间」的检查放进 `tryMove` |
 | `physics.js` | 玩家和敌人共用的 AABB 碰撞、地面高度和视线检测 |
-| `world.js` / `world/` | 街区几何、碰撞矩形、篷布动画。`world.js` 只做编排：创建共享上下文 `ctx`，依次调用 `world/` 里的地面棚、西蓝楼、北白楼、东小卖部、通道、南楼凹槽、货车、远景、东空地、A 包点分节，分节之间用返回值挂回 ctx 传递布局变量（东空地把高台矩形和北端建筑预留矩形交给 A 包点）。组装末尾 `bakeStaticWorld()` 把静态世界打进 2D 图集并按空间切块，篷布和布帘合成一张图集网格后仍只改顶点高度，不再每帧重算法线。随后 `chunkBakedWorld()` 按局部 X=18 把静态图集网格和阴影代理切成东西两块（篷布/布帘不切），主相机可以裁掉另一半街区 |
+| `world.js` / `world/` | 街区几何、碰撞矩形、篷布动画。`world.js` 只做编排：创建共享上下文 `ctx`，依次调用 `world/` 里的地面棚、西蓝楼、北白楼、东小卖部、通道、南楼凹槽、货车、远景、东空地、A 包点分节，分节之间用返回值挂回 ctx 传递布局变量（东空地把高台矩形和北端建筑预留矩形交给 A 包点）。组装末尾 `bakeStaticWorld()` 把静态世界打进 2D 图集并按空间切块（不透明是无光照 MeshBasic，`lampWarm` 等自发光写在顶点 `atlasEmissive` 上，着色器加进漫反射），篷布和布帘合成一张图集网格后仍只改顶点高度，不再每帧重算法线。随后 `chunkBakedWorld()` 按未缩放局部 X=18 把静态图集网格和阴影代理切成东西两块（篷布/布帘不切；水平缩放 1.5 在 group 上），主相机可以裁掉另一半街区 |
 | `constants.js` | 地图水平尺度 `MAP_SCALE = 1.5`，由 `world.js` 重新导出 |
 | `materials.js` / `materials/` | 程序化贴图和材质包 `createBazaarKit()`。`materials.js` 只 re-export；`materials/textures.js` 放 `mulberry32`、贴图绘制与材质助手，`materials/index.js` 放 `createBazaarKit()` |
 
@@ -53,7 +53,7 @@ WASD、方向键、Shift、空格、V、鼠标和滚轮与[架构文档](./archi
 
 ## 材质
 
-`materials.js` 用固定种子的 `mulberry32` 画可重复的贴图：灰泥（白、蓝、沙黄、灰绿）、土坯夯土、沙黄大地砖、浅灰方砖、砌块石、木板、绿篷、橙布、木箱、带圈红字 B、带圈红字 A、包点红方框、白格子拱窗、箭头招牌、绿色涂鸦、红 A 箭头、蓝牌。`mulberry32` 实现在 `materials/textures.js`、经 `materials.js` 导出，`world/shop.js` 也用它摆放袋装货和纸屑。墙上的重复尺度由 `world/helpers.js` 的 `makeBox` 处理：它按盒子各面的实际宽高重写 UV。白、蓝带剥落；沙黄和灰绿没有。粉灰泥、树皮和叶子仍在材质包里，但是无贴图的占位材质，场景网格不再使用。`cream` / `creamFloor` 是浅黄纯色，用在西楼二楼室内。`lampWarm` 是室内灯具的自发光片，替代原先的 `PointLight`（合批后点光会对整张图集网格逐像素求值）。`shopFloor`（浅灰方砖）铺在小卖部室内，`shopWall`（灰绿墙板）贴小卖部四面内墙，`ceilDark` 是深色吊顶和搁栅，`sack` 是袋装货的白色织物，`stone` 是凹槽石墙、警家台阶和沿街房子北侧空地台身的砌块，现在还压在 A 包点北墙的墙角石墩、水平石带与基座台沿上；`adobe` 是 A 包点那整面土坯夯土墙（分层夯筑缝、斑驳、雨痕加颗粒），只有北端那栋体块和 L 型转角用它，其余沙黄立面仍是 `sand`。`aMark` / `sign` 是凹槽蓝楼立面的红 A 箭头和蓝牌。`markA`（红圈字母加喷溅颗粒）铺在 A 包点地面（先前也印在那只大木箱正面，箱子已删），`siteFrame` 是包点地面那个红色虚线方框（虚线加四角实心角标，中间透明），两者与 `markB` 一样靠 `alphaTest` 抠边并带 `polygonOffset`，`archWin` 是 A 包点大拱券龛底的白色格子窗。`bark` / `leaf` / `leafDry` 仍在材质包里，场景网格不再使用（棕榈树已移除）。`door` 不是废弃材质，它用在凹槽西北白楼立面的那扇深色大木门。
+`materials.js` 用固定种子的 `mulberry32` 画可重复的贴图：灰泥（白、蓝、沙黄、灰绿）、土坯夯土、沙黄大地砖、浅灰方砖、砌块石、木板、绿篷、橙布、木箱、带圈红字 B、带圈红字 A、包点红方框、白格子拱窗、箭头招牌、绿色涂鸦、红 A 箭头、蓝牌。`mulberry32` 实现在 `materials/textures.js`、经 `materials.js` 导出，`world/shop.js` 也用它摆放袋装货和纸屑。墙上的重复尺度由 `world/helpers.js` 的 `makeBox` 处理：它按盒子各面的实际宽高重写 UV。白、蓝带剥落；沙黄和灰绿没有。粉灰泥、树皮和叶子仍在材质包里，但是无贴图的占位材质，场景网格不再使用。`cream` / `creamFloor` 是浅黄纯色，用在西楼二楼室内。`lampWarm` 是室内灯具的自发光片，替代原先的 `PointLight`（合批后点光会对整张图集网格逐像素求值；顶点自发光由 MeshBasic 图集着色器加到漫反射上，灯片在无光照墙面上仍亮）。`shopFloor`（浅灰方砖）铺在小卖部室内，`shopWall`（灰绿墙板）贴小卖部四面内墙，`ceilDark` 是深色吊顶和搁栅，`sack` 是袋装货的白色织物，`stone` 是凹槽石墙、警家台阶和沿街房子北侧空地台身的砌块，现在还压在 A 包点北墙的墙角石墩、水平石带与基座台沿上；`adobe` 是 A 包点那整面土坯夯土墙（分层夯筑缝、斑驳、雨痕加颗粒），只有北端那栋体块和 L 型转角用它，其余沙黄立面仍是 `sand`。`aMark` / `sign` 是凹槽蓝楼立面的红 A 箭头和蓝牌。`markA`（红圈字母加喷溅颗粒）铺在 A 包点地面（先前也印在那只大木箱正面，箱子已删），`siteFrame` 是包点地面那个红色虚线方框（虚线加四角实心角标，中间透明），两者与 `markB` 一样靠 `alphaTest` 抠边并带 `polygonOffset`，`archWin` 是 A 包点大拱券龛底的白色格子窗。`bark` / `leaf` / `leafDry` 仍在材质包里，场景网格不再使用（棕榈树已移除）。`door` 不是废弃材质，它用在凹槽西北白楼立面的那扇深色大木门。
 
 玻璃是深色不透明材质，不是物理透射。破洞篷布、带圈红字 B、红 A 箭头和绿色涂鸦用 `alphaTest` 抠边（叶子贴图也带 `alphaTest`，只是已经没有网格在用）。
 
@@ -72,7 +72,7 @@ WASD、方向键、Shift、空格、V、鼠标和滚轮与[架构文档](./archi
 
 `world.update(elapsed)` 驱动绿篷和橙布：按各自基准顶点做竖直正弦位移，布料用 UV 的 V 作为权重，上沿几乎不动、下沿摆得更多。绿篷用 14×10 分段、橙布用 12×6 分段，位移只有一两厘米，不再每帧重算法线。干员走路由 `operator.update(dt, moving)` 处理，没有划船参数。
 
-主光阴影在角色静止且没有战斗时冻结：前几帧烘一次 2048 阴影图，之后 `needsUpdate = false`。走动、跳跃或 `combat.playing()` 时每帧更新，落地后再烘 3 帧。静态世界的影子不变，角色呼吸造成的一两厘米差异看不出来。
+主光仍按角色静止且没有战斗时把 `sun.shadow.needsUpdate` 关掉（走动、跳跃或 `combat.playing()` 时再打开，落地后再标 3 帧）。阴影贴图 pass 默认关，这段逻辑不会画出阴影；入口仍写 2048 贴图，`enableShadowProxyOn` 会收到 512，代理网格还在。
 
 ## 玩家
 
