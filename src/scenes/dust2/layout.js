@@ -1,6 +1,6 @@
 // 炙热沙城二（Dust2）· 按 CS2 官方雷达走位。X 东、Z 南、Y 上；雷达北=z 小。
 // 雷达上的黑色区域是封闭楼体。三条主路：后花园→B2→B；暗道→中路→中门→沙地；A 门→A 大→A 包点。
-// 匪家往西下后花园；往东是缓下坡，坡顶在平台新东缘 x=0，向东 20 m 降到空地（Outside Long）。
+// 匪家往西下后花园；往东是缓下坡，坡顶西缘与暗道西界 x=-5 对齐，向东 20 m 降到空地（Outside Long）。
 // 空地是枢纽广场（标高同 A 大 +0.8）：北沿 z=ADOOR_S_Z 就是 A 门楼南脸，西面铺面楼 + Top Mid 开口，
 // 南面是匪家东斜坡落地，东墙贴 A 大/A 坑西沿。A 门是南北双门、中间通道的门楼：南门朝广场、
 // 北门朝门厅小院（半开扇朝外），两门都半开；出北门后向东转入 A 大。
@@ -54,10 +54,9 @@ export const ADOOR_S_Z = 50 + NS_INSERT;     // 南门（原 50），通道 10 m
 const SZ = (z) => z + NS_INSERT;
 
 export const FLOORS = [
-  // 匪家平台收窄到 x[-10,0]：东侧让给西移后的东斜坡。平台是直边矩形，
-  // 南侧 x[0,13] 不再抬高，压到地面 0，接空地与斜坡南侧
-  { x0: -10, x1: 0, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
-  { x0: 0, x1: 13, z0: SZ(78), z1: SZ(84), top: ROAD_Y, kind: 'road', deep: true },
+  // 匪家平台收窄到 x[-10,-5]：东缘与暗道西侧楼东脸、东斜坡坡顶西缘齐平 x=-5。
+  // 南侧 x>15 或坡端以外再接 ROAD_Y；x∈[-5,15]、z∈[SZ(68),SZ(84)] 由东斜坡独占，不铺平楼板
+  { x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: SZ(56), z1: SZ(80), top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: SZ(56), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
   // 暗道本体：西侧楼东脸 x=-5 与铺面楼西脸 x=0 之间的小道
@@ -72,7 +71,7 @@ export const FLOORS = [
   { x0: 22, x1: LONG_X0, z0: ADOOR_S_Z, z1: SZ(68), top: LONG_Y, kind: 'road', deep: true },
   { x0: 14, x1: 22, z0: ADOOR_S_Z, z1: SZ(56), top: LONG_Y, kind: 'road', deep: true },
   { x0: 14, x1: 22, z0: SZ(59), z1: SZ(65), top: LONG_Y, kind: 'road', deep: true },
-  { x0: 20, x1: LONG_X0, z0: SZ(68), z1: SZ(78), top: LONG_Y, kind: 'road', deep: true },
+  { x0: 15, x1: LONG_X0, z0: SZ(68), z1: SZ(84), top: LONG_Y, kind: 'road', deep: true },
   { x0: -5, x1: 5, z0: SZ(50), z1: SZ(53), top: MID_S_Y, kind: 'road', deep: true },
   { x0: -5, x1: 0, z0: SZ(53), z1: SZ(56), top: MID_S_Y, kind: 'road', deep: true },
   { x0: 0, x1: 5, z0: SZ(53), z1: SZ(56), top: MID_S_Y, kind: 'road', deep: true },
@@ -124,8 +123,8 @@ export const STAIRS = [
 
 export const RAMPS = [
   { x0: -18, x1: -10, z0: SZ(68), z1: SZ(80), from: T_Y, to: GARDEN_Y, dir: '-x' },
-  // 东斜坡：坡顶接匪家东缘 x=0，向东 20 m 降到空地（同 A 大标高）
-  { x0: 0, x1: 20, z0: SZ(68), z1: SZ(78), from: T_Y, to: LONG_Y, dir: 'x' },
+  // 东斜坡：自暗道西侧楼东脸 x=-5 起向东 20 m 降到空地（同 A 大标高），南北铺满匪家平台东缘
+  { x0: -5, x1: 15, z0: SZ(68), z1: SZ(84), from: T_Y, to: LONG_Y, dir: 'x' },
   { x0: -33, x1: -27, z0: SZ(52), z1: SZ(56), from: B2_Y, to: GARDEN_Y, dir: 'z' },
   { x0: -33, x1: -27, z0: 20, z1: 24, from: B2_Y, to: B_Y, dir: '-z' },
   { x0: -9, x1: -1, z0: 12, z1: 20, from: B_Y, to: CT_Y, dir: 'x' },
@@ -232,8 +231,8 @@ export const SPAWNS = {
 };
 
 export const ZONES = [
-  { name: '匪家', x0: -10, x1: 0, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
-  { name: '东斜坡', x0: 0, x1: 20, z0: SZ(68), z1: SZ(78), y0: 0.2, y1: 4.2 },
+  { name: '匪家', x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
+  { name: '东斜坡', x0: -5, x1: 15, z0: SZ(68), z1: SZ(84), y0: 0.2, y1: 4.2 },
   { name: '后花园', x0: -42, x1: -16, z0: SZ(56), z1: SZ(80), y0: -0.8, y1: 1.2 },
   { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: SZ(56), y0: 0, y1: 2.4 },
   { name: '旋转楼梯', x0: -27, x1: -23, z0: 30, z1: 40, y0: -2.4, y1: 2.4 },
