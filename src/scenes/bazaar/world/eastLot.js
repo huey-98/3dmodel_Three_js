@@ -130,12 +130,12 @@ export function buildEastLot(ctx) {
     [alcX1 + 14, lotZ1 + 7.5, 6.5, 5, 5],
   ];
   for (const [x, z, h, w, d] of eastFar) {
-    const bld = box(w, h, d, kit.white, x, h / 2, z);
+    const bld = box(w, h, d, kit.farWhite, x, h / 2, z);
     bld.userData.noShadow = true;
     bld.userData.noReceive = true;
     for (let wy = 1.6; wy < h - 1; wy += 2.2) {
       for (let wx = x - w / 2 + 1; wx < x + w / 2 - 0.6; wx += 1.6) {
-        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), kit.glass);
+        const win = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.0), kit.farGlass);
         win.position.set(wx, wy, z - d / 2 - 0.02);
         win.rotation.y = Math.PI;
         win.userData.noShadow = true;
@@ -185,7 +185,7 @@ export function buildEastLot(ctx) {
   for (let x = wf.x0 + 0.4; x < wf.x1; x += 0.85) {
     box(0.12, 0.18, 0.34, kit.beam, x, wf.h - 0.28, wf.z1 + 0.1);
   }
-  const wfTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), kit.tank);
+  const wfTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 8), kit.tank);
   wfTank.position.set(39.0, wf.h + 0.45, wf.z0 + 0.4);
   add(wfTank);
   // 台阶的南北尺度提前算出来：沿街房子和它后面补出的楼体都要以顶端那条线（stairEndZ）收边。
@@ -242,7 +242,7 @@ export function buildEastLot(ctx) {
     }
     parapet(b.x0, b.x1, rowZ0, rowZ1, b.h, b === rowA ? kit.sand : kit.white);
   }
-  const rowTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), kit.tank);
+  const rowTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 8), kit.tank);
   rowTank.position.set(19.0, rowA.h + 0.45, rowZ0 + 1.1);
   add(rowTank);
 
@@ -298,7 +298,7 @@ export function buildEastLot(ctx) {
   for (let z = eb.z0 + 0.4; z < eb.z1; z += 0.85) {
     box(0.34, 0.18, 0.12, kit.beam, eb.x0 - 0.15, eb.h - 0.28, z);
   }
-  const ebTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), kit.tank);
+  const ebTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 8), kit.tank);
   ebTank.position.set(eb.x1 - 0.8, eb.h + 0.45, ebCz - 0.9);
   add(ebTank);
 
@@ -320,7 +320,7 @@ export function buildEastLot(ctx) {
     for (let x = b.x0 + 0.4; x < b.x1; x += 0.85) {
       box(0.12, 0.18, 0.34, kit.beam, x, b.h - 0.28, rearZ0 - 0.1);
     }
-    const rearTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), kit.tank);
+    const rearTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 8), kit.tank);
     rearTank.position.set(cx - 0.9, b.h + 0.45, (rearZ0 + rearZ1) / 2);
     add(rearTank);
   }
@@ -380,7 +380,7 @@ export function buildEastLot(ctx) {
   railCap(padX0, padX0 + 0.15, padZ0, -16);
 
   // 通道外空地上的一堆积沙。
-  const lotPile = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), kit.sandPile);
+  const lotPile = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), kit.sandPile);
   lotPile.scale.set(1.15, 0.08, 0.85);
   lotPile.position.set(23, 0.04, -4.4);
   lotPile.userData.noShadow = true;
@@ -392,25 +392,25 @@ export function buildEastLot(ctx) {
   const canZ = SOUTH_WALL_Z - canR - 0.12;
   const bin = new THREE.Group();
   bin.position.set(canX, 0, canZ);
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(canR * 0.92, canR, canH, 18), kit.bin);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(canR * 0.92, canR, canH, 10), kit.bin);
   drum.position.y = canH / 2;
   bin.add(drum);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(canR + 0.03, canR + 0.04, 0.07, 18), kit.metalDark);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(canR + 0.03, canR + 0.04, 0.07, 10), kit.metalDark);
   foot.position.y = 0.035;
   bin.add(foot);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(canR * 0.96, canR * 0.94, 0.08, 18), kit.metalDark);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(canR * 0.96, canR * 0.94, 0.08, 10), kit.metalDark);
   rim.position.y = canH - 0.02;
   bin.add(rim);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(canR * 1.04, canR * 1.02, 0.07, 18), kit.binLid);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(canR * 1.04, canR * 1.02, 0.07, 10), kit.binLid);
   lid.position.y = canH + 0.04;
   bin.add(lid);
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(canR * 0.78, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.48),
+    new THREE.SphereGeometry(canR * 0.78, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
     kit.binLid,
   );
   dome.position.y = canH + 0.06;
   bin.add(dome);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 8, 14, Math.PI), kit.metal);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 10, Math.PI), kit.metal);
   handle.position.y = canH + 0.28;
   handle.rotation.z = Math.PI / 2;
   bin.add(handle);

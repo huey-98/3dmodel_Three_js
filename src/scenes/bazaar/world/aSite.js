@@ -92,9 +92,7 @@ export function buildASite(ctx) {
   volume(passageX0, passageX1, deck.top, deck.top + 0.02, band, nub.z1 - upperWall, kit.wood);
   for (const [x, z] of [[42, (blk.z0 + band) / 2], [49, (blk.z0 + band) / 2],
     [(nub.x0 + nub.x1) / 2, (nub.z0 + nub.z1) / 2]]) {
-    const light = new THREE.PointLight(0xffe3ba, 6, 8);
-    light.position.set(x, upperCeiling - 0.35, z);
-    group.add(light);
+    box(0.48, 0.05, 0.48, kit.lampWarm, x, upperCeiling - 0.08, z);
   }
   // 第三人称镜头在二楼及连接通道内收紧，避免穿出室外。
   for (const [x0, x1, z0, z1] of [
@@ -138,7 +136,7 @@ export function buildASite(ctx) {
   }
   parapet(blk.x0, blk.x1, blk.z0, blk.z1, wallTop, kit.adobe);
   parapet(nub.x0, nub.x1, nub.z0, nub.z1, nubTop, kit.adobe);
-  const blkTank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), kit.tank);
+  const blkTank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 8), kit.tank);
   blkTank.position.set(blk.x0 + 2.4, wallTop + 0.6, blk.z0 + 1.6);
   add(blkTank);
   // 主墙保留左侧拱券浅龛，转角西面另有通往二楼的门。
@@ -249,7 +247,7 @@ export function buildASite(ctx) {
   // 西面朝高台西侧走道，开两扇小窗，不留 blank 墙。
   placeWindow(wing.x0 - 0.03, 2.2, -22.4, 0.85, 1.15, -Math.PI / 2);
   placeWindow(wing.x0 - 0.03, 2.2, -13.2, 0.85, 1.15, -Math.PI / 2);
-  const wingTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 12), kit.tank);
+  const wingTank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 8), kit.tank);
   wingTank.position.set((wing.x0 + wing.x1) / 2, wing.top + 0.45, wing.z0 + 2.2);
   add(wingTank);
 

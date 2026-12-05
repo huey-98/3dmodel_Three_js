@@ -39,11 +39,11 @@ export function buildNorth(ctx) {
 
   volume(-7.6, -5.5, 9.4, 11.3, -14.45, -13.4, kit.white);
   placeWindow(-6.55, 9.55, -13.37, 0.55, 0.8, 0, false);
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 14), kit.tank);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 8), kit.tank);
   tank.position.set(0.5, 8.45, -13.95);
   add(tank);
   const dish = new THREE.Mesh(
-    new THREE.SphereGeometry(0.4, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.SphereGeometry(0.4, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5),
     kit.metal,
   );
   dish.position.set(5.7, 9.35, -13.75);

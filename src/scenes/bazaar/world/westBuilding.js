@@ -78,10 +78,7 @@ export function buildWest(ctx) {
     box(0.7, 0.42, 0.55, kit.wood, roomCx + 0.9, f2 + 0.24, iz0b + 1.4);
     solid(roomCx - 0.78, roomCx + 0.78, roomCz - 1.4 - 0.41, roomCz - 1.4 + 0.41);
     solid(ix0b + 0.55 - 0.9, ix0b + 0.55 + 0.9, roomCz + 2.2 - 0.21, roomCz + 2.2 + 0.21);
-    const roomLamp = new THREE.PointLight(0xfff4d2, 4.2, 14, 2);
-    roomLamp.position.set(roomCx, f3 - 0.35, roomCz);
-    add(roomLamp);
-    box(0.55, 0.05, 0.55, kit.cream, roomCx, f3 - 0.12, roomCz);
+    box(0.55, 0.05, 0.55, kit.lampWarm, roomCx, f3 - 0.12, roomCz);
   }
 
   skirt(pink.x0, pink.x1, pink.z0, pink.z1, kit.skirtBlue);

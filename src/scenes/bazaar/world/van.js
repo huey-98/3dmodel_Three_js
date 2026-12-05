@@ -37,7 +37,7 @@ export function buildVan(ctx) {
     sideGlass.userData.noShadow = true;
     van.add(sideGlass);
   }
-  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 14);
+  const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.22, 8);
   for (const sx of [-1, 1]) {
     for (const sz of [-1.25, 1.25]) {
       const wheel = new THREE.Mesh(wheelGeo, kit.rubber);

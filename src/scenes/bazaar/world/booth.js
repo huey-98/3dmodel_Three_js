@@ -13,12 +13,12 @@ export function buildBooth(ctx) {
   } = ctx;
   // ---------- 地面 ----------
   kit.cobble.map.repeat.set(22 * MAP_SCALE, 22 * MAP_SCALE);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), kit.cobble);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(150, 150, 10, 10), kit.cobble);
   ground.rotation.x = -Math.PI / 2;
   ground.userData.noShadow = true;
   add(ground);
   for (const [x, z, rx, rz] of [[5.4, 5.1, 0.9, 0.55], [-5.6, 1.4, 0.7, 0.9]]) {
-    const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), kit.sandPile);
+    const pile = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), kit.sandPile);
     pile.scale.set(rx, 0.07, rz);
     pile.position.set(x, 0.04, z);
     pile.userData.noShadow = true;
@@ -51,7 +51,7 @@ export function buildBooth(ctx) {
   const tarpW = (B.x1 - B.x0) + 1.35;
   const tarpD = (B.z1 - B.z0) + 1.35;
   const tarpY = B.h + 0.16;
-  const tarp = new THREE.Mesh(sagGeo(tarpW, tarpD, 28, 20, 1.45), kit.tarp);
+  const tarp = new THREE.Mesh(sagGeo(tarpW, tarpD, 14, 10, 1.45), kit.tarp);
   tarp.position.set(cx, tarpY, cz);
   add(tarp);
   animated.push({
@@ -59,7 +59,7 @@ export function buildBooth(ctx) {
     geo: tarp.geometry,
     base: Float32Array.from(tarp.geometry.attributes.position.array),
   });
-  const patch = new THREE.Mesh(sagGeo(5.2, 3.6, 12, 8, 1.2), kit.tarpPatch);
+  const patch = new THREE.Mesh(sagGeo(5.2, 3.6, 8, 6, 1.2), kit.tarpPatch);
   patch.position.set(cx - 1.6, tarpY + 0.06, cz - 0.8);
   add(patch);
 

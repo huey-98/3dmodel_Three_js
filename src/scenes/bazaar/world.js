@@ -13,6 +13,7 @@ import { buildBackdrop } from './world/backdrop.js';
 import { buildEastLot } from './world/eastLot.js';
 import { buildASite } from './world/aSite.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
+import { chunkBakedWorld } from './world/chunkBaked.js';
 
 export { MAP_SCALE };
 
@@ -53,16 +54,13 @@ export function createBazaar() {
   }
 
   group.traverse((obj) => {
-    if (obj.isPointLight) {
-      obj.distance *= MAP_SCALE;
-      obj.intensity *= MAP_SCALE;
-    }
     if (!obj.isMesh) return;
     obj.castShadow = !obj.userData.noShadow;
     obj.receiveShadow = !obj.userData.noReceive;
   });
 
   bakeStaticWorld(group, animated);
+  chunkBakedWorld(group, animated);
 
   function update(t) {
     for (const item of animated) {
