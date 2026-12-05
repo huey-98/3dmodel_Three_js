@@ -88,7 +88,12 @@ export function createWorldHelpers(ctx) {
     shape.lineTo(len, r.to);
     shape.lineTo(0, r.from);
     shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: width,
+      bevelEnabled: false,
+      curveSegments: 1,
+      steps: 1,
+    });
     const rampUV = UV_PER_M;
     const pos = geo.attributes.position;
     const uv = geo.attributes.uv;

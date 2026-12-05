@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MARKS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
-function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 16) {
+function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
@@ -149,10 +149,10 @@ function buildCanisters(ctx) {
   for (const dx of [-sep, sep]) {
     const x = pairX + dx;
     const z = pairZ;
-    cyl(group, r, r, h, kit.tankWhite, x, base + h / 2, z, 24);
-    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.72, z, 24);
-    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.28, z, 24);
-    cyl(group, r * 0.96, r * 0.96, 0.05, kit.trim, x, base + h - 0.02, z, 24);
+    cyl(group, r, r, h, kit.tankWhite, x, base + h / 2, z, 14);
+    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.72, z, 14);
+    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.28, z, 14);
+    cyl(group, r * 0.96, r * 0.96, 0.05, kit.trim, x, base + h - 0.02, z, 14);
     // 只挡两座罐的占地，顶到罐顶。台面四周不挡。
     const top = base + h;
     solid(x - r, x + r, z - r, z + r, FLOOR_Y, top);

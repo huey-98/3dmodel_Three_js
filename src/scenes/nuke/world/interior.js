@@ -60,11 +60,11 @@ function buildTrophy(ctx) {
   const glass = box(width - 0.18, height - 0.45, 0.03, kit.glass, x, FLOOR_Y + height / 2 + 0.05, z + depth / 2 + 0.02);
   if (glass) glass.castShadow = false;
   const gold = new THREE.MeshStandardMaterial({ color: 0xd7b45e, metalness: 0.65, roughness: 0.32 });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.22, 10), gold);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.22, 8), gold);
   cup.position.set(x, FLOOR_Y + 0.95, z);
   cup.castShadow = true;
   group.add(cup);
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 8), gold);
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), gold);
   bowl.position.set(x, FLOOR_Y + 1.12, z);
   bowl.castShadow = true;
   group.add(bowl);

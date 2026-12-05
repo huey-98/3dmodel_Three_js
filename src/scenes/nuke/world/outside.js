@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MARKS, FLOORS, CEILS, STAIRS, FLOOR_Y, MEZZ_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
-function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 20) {
+function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
@@ -41,9 +41,9 @@ function buildSilo(ctx) {
   const y1 = MEZZ_Y - SLAB;
   // 筒身停在楼板底以下 2 厘米，避免和筒仓顶楼板共面闪烁。碰撞仍顶到楼板底。
   const h = Math.max(0.2, y1 - y0 - 0.02);
-  cyl(group, r, r, h, kit.concrete, s.x, y0 + h / 2, s.z, 24);
-  cyl(group, r + 0.05, r + 0.05, 0.22, kit.safetyYellow, s.x, y0 + 1.15, s.z, 24);
-  cyl(group, r + 0.08, r + 0.14, 0.28, kit.concrete, s.x, y0 + 0.14, s.z, 24);
+  cyl(group, r, r, h, kit.concrete, s.x, y0 + h / 2, s.z, 14);
+  cyl(group, r + 0.05, r + 0.05, 0.22, kit.safetyYellow, s.x, y0 + 1.15, s.z, 14);
+  cyl(group, r + 0.08, r + 0.14, 0.28, kit.concrete, s.x, y0 + 0.14, s.z, 14);
   siloRing(solid, s.x, s.z, r, y0, y1);
 }
 
