@@ -10,6 +10,18 @@ const FOV_DEFAULT = 90;
 /** 默认彩色缓冲像素比。高清档仍可升到 min(devicePixelRatio, 2)。 */
 export const PIXEL_RATIO_DEFAULT = 1;
 export const PIXEL_RATIO_HIGH = 2;
+/** 默认关掉 MSAA。场景入口仍写 antialias: true，在 getContext 里覆盖。 */
+export const ANTIALIAS_DEFAULT = false;
+
+if (typeof HTMLCanvasElement !== 'undefined') {
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function getContextNoMSAA(type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      attrs = { ...(attrs || {}), antialias: ANTIALIAS_DEFAULT };
+    }
+    return originalGetContext.call(this, type, attrs);
+  };
+}
 
 let pixelCap = PIXEL_RATIO_DEFAULT;
 const wrappedRenderers = new WeakSet();

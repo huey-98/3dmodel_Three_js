@@ -135,6 +135,7 @@ export function createPerfStats({ renderer, name = '' }) {
         pixelRatio: renderer.getPixelRatio(),
         drawingBufferWidth: renderer.domElement.width,
         drawingBufferHeight: renderer.domElement.height,
+        antialias: Boolean(renderer.getContext().getContextAttributes()?.antialias),
       };
     },
   };

@@ -12,6 +12,7 @@ import {
 } from '../src/shared/mergeStaticMeshes.js';
 import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
 import {
+  ANTIALIAS_DEFAULT,
   PIXEL_RATIO_DEFAULT,
   PIXEL_RATIO_HIGH,
   attachPixelRatioCap,
@@ -154,9 +155,10 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
   assert.equal(nested.children.length, 2);
 });
 
-test('默认彩色缓冲像素比是 1，高清档上限是 2', () => {
+test('默认彩色缓冲像素比是 1，高清档上限是 2，默认关掉抗锯齿', () => {
   assert.equal(PIXEL_RATIO_DEFAULT, 1);
   assert.equal(PIXEL_RATIO_HIGH, 2);
+  assert.equal(ANTIALIAS_DEFAULT, false);
 });
 
 test('attachPixelRatioCap 包住实例方法，默认把像素比收到 1', () => {
@@ -278,6 +280,30 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.equal(merged.material.map.isDataTexture, true);
   assert.equal(merged.material.map.isDataArrayTexture, undefined);
   assert.equal(merged.material.isMeshLambertMaterial, true);
+  assert.equal(merged.receiveShadow, false);
+});
+
+test('大块静态不透明图集不收阴影，镂空小物件仍收', () => {
+  const root = new THREE.Group();
+  const opaque = new THREE.Mesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({ color: 0xc8ab77 }),
+  );
+  opaque.receiveShadow = true;
+  const cut = new THREE.Mesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({ color: 0x889966, alphaTest: 0.45, transparent: false }),
+  );
+  cut.receiveShadow = true;
+  cut.position.x = 2;
+  root.add(opaque, cut);
+  atlasMergeStatic(root);
+  const meshes = [];
+  root.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+  const op = meshes.find((mesh) => mesh.name.startsWith('atlas:std|opaque'));
+  const ct = meshes.find((mesh) => mesh.name.startsWith('atlas:std|cutout'));
+  assert.equal(op.receiveShadow, false);
+  assert.equal(ct.receiveShadow, true);
 });
 
 test('标准材质与 MeshBasic 远景分成两条管线', () => {

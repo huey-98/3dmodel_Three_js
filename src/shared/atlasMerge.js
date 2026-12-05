@@ -331,7 +331,7 @@ function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = 
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   };
-  // 大块静态不透明走 Lambert：仍受光、仍收阴影，比 Standard 便宜。镂空/半透明/蒙皮保持 Standard。
+  // 大块静态不透明走 Lambert：仍受光，但不收 PCF 阴影。镂空/半透明/蒙皮保持 Standard。
   const cheapLit = !isBasic && !skinned && mode === 'opaque';
   const material = isBasic
     ? new THREE.MeshBasicMaterial(params)
@@ -607,7 +607,9 @@ export function atlasMergeMeshes(root, meshes, {
     for (const geo of clones) geo.dispose();
     if (!merged) continue;
     const material = materialFor(bucket.key);
-    const recv = receiveShadow && !bucket.key.startsWith('basic');
+    const recv = receiveShadow
+      && !bucket.key.startsWith('basic')
+      && (skinned || bucket.key !== 'std|opaque');
     const mesh = makeMergedMesh(merged, material, { receiveShadow: recv, skinned, boneUniform });
     mesh.name = bucket.chunk === 'all' ? `atlas:${bucket.key}` : `atlas:${bucket.key}:${bucket.chunk}`;
     root.add(mesh);

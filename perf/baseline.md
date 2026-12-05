@@ -1,5 +1,23 @@
 # 场景性能基线
 
+## 2026-12-05：关掉抗锯齿，大块静态不收阴影
+
+- 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。彩色缓冲保持 DPR 1.0（绘制缓冲 **1280×720**），没有再降分辨率。
+- 静态第三人称各取 40 帧热身 + 150 个连续 `requestAnimationFrame`。倍数和 rAF 对比相对原始基线（Dust2 A 579、T 409、核子危机 268、荒漠迷城 110 ms）。
+- 改动：`playSettings.js` 在 `getContext` 里关掉 MSAA（场景入口仍写 `antialias: true`）；大块静态不透明图集 `std|opaque` 设 `receiveShadow = false`，不再采样 PCF。镂空、半透明和蒙皮小物件仍可收阴影。场景仍受光，阴影贴图仍开。没有改场景文件夹。
+
+| 视点 | 调用 | JS 均值（ms） | 原 rAF | DPR 1.0 · Lambert | 关 MSAA · 大块不收阴影 | 相对原始 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dust2 · A 平台 `spawn=a` | 36 | 0.60 | 579 | 174 | **43** | **13.6×** |
+| Dust2 · 默认出生点 `spawn=t` | 47 | 0.67 | 409 | 128 | **42** | **9.8×** |
+| 核子危机默认出生 | 30 | 0.46 | 268 | 96 | **33** | **8.2×** |
+| 荒漠迷城 · 自由跑图初始视点 | 23 | 0.74 | 110 | 46 | **36** | **3.1×** |
+
+**结果**
+
+- 四个视点 `antialias` 均为 false、`pixelRatio` 1.0、绘制缓冲 1280×720、阴影贴图仍开。这不是小幅度：Dust2 A 从上一轮 174 ms 收到 43 ms（相对原始 13.6×）。荒漠迷城收益较小（46→36）。
+- **100× 仍做不到。** Dust2 A 要到约 5.8 ms 才是 100×；现在 43 ms。剩下的像素成本：彩色缓冲 **1280×720 ≈ 0.92M** 像素，Lambert 受光（无 MSAA、大块不采样 PCF）+ 少数镂空/半透明仍收阴影。没有再降分辨率。JS 已是 0.46–0.74 ms。独显上这些场景本来就卡在约 16.7 ms vsync。
+
 ## 2026-12-05：默认 DPR 1.0 + Lambert 静态网格
 
 - 同一分支 `cursor/runtime-mesh-merge-6c8d`，同一套脚本 `scripts/measure-perf.mjs`。Vite 生产预览 `http://127.0.0.1:4173`。无头 Chrome，ANGLE / Mesa llvmpipe，OpenGL 4.5。视口 1280×720、页面 `deviceScaleFactor` 1.5。阴影保持开启。

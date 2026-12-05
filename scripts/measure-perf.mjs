@@ -117,6 +117,7 @@ async function samplePage(browser, path) {
       },
       pixelRatio: renderer.getPixelRatio(),
       drawingBuffer: [renderer.domElement.width, renderer.domElement.height],
+      antialias: Boolean(gl.getContextAttributes()?.antialias),
       shadows: renderer.shadowMap.enabled,
       shadowType: renderer.shadowMap.type,
     };
@@ -130,6 +131,7 @@ async function samplePage(browser, path) {
     webgl: result.webgl,
     pixelRatio: result.pixelRatio,
     drawingBuffer: result.drawingBuffer,
+    antialias: result.antialias,
     shadows: result.shadows,
     leftover: result.leftover,
     meshes: result.meshes,
