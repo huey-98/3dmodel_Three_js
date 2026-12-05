@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ShaderLib } from 'three';
-import { atlasMergeStatic } from '../src/shared/atlasMerge.js';
+import { atlasMergeStatic, buildAtlasTexture } from '../src/shared/atlasMerge.js';
 import { bakePointLightsIntoAtlas } from '../src/shared/bakePointLights.js';
 import {
   ANTIALIAS_DEFAULT,
   PIXEL_RATIO_DEFAULT,
-  PIXEL_RATIO_HIGH,
-  SHADOW_MAP_DEFAULT,
+  PIXEL_RATIO_PERFORMANCE,
   webglContextAttributes,
 } from '../src/shared/playSettings.js';
 import { chunkBakedWorld } from '../src/scenes/bazaar/world/chunkBaked.js';
@@ -41,15 +40,19 @@ function compile(material, libKey) {
   return shader;
 }
 
-test('默认仍是 DPR 0.32、关掉 MSAA 和阴影贴图；1280×720 绘制缓冲 floor 为 409×230', () => {
-  assert.equal(PIXEL_RATIO_DEFAULT, 0.32);
-  assert.equal(PIXEL_RATIO_HIGH, 2);
-  assert.equal(ANTIALIAS_DEFAULT, false);
-  assert.equal(SHADOW_MAP_DEFAULT, false);
-  assert.equal(Math.floor(1280 * PIXEL_RATIO_DEFAULT), 409);
-  assert.equal(Math.floor(720 * PIXEL_RATIO_DEFAULT), 230);
+test('默认按设备像素比渲染（上限 2）并开 MSAA；性能档上限 1 且关 MSAA', () => {
+  assert.equal(PIXEL_RATIO_DEFAULT, 2);
+  assert.equal(PIXEL_RATIO_PERFORMANCE, 1);
+  assert.equal(ANTIALIAS_DEFAULT, true);
+  // 1280×720 视口、devicePixelRatio 1.5 时绘制缓冲是 1920×1080
+  assert.equal(Math.floor(1280 * Math.min(1.5, PIXEL_RATIO_DEFAULT)), 1920);
+  assert.equal(Math.floor(720 * Math.min(1.5, PIXEL_RATIO_DEFAULT)), 1080);
   assert.deepEqual(
     webglContextAttributes({ antialias: true, alpha: true }),
+    { antialias: true, alpha: true },
+  );
+  assert.deepEqual(
+    webglContextAttributes({ antialias: true, alpha: true }, true),
     { antialias: false, alpha: true },
   );
 });
@@ -75,6 +78,27 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   assert.match(shader.fragmentShader, /diffuseColor\.rgb \+= vAtlasEmissive/);
   assert.equal(shader.fragmentShader.includes('#include <emissivemap_fragment>'), false);
   assert.equal(shader.fragmentShader.includes('totalEmissiveRadiance = vAtlasEmissive'), false);
+});
+
+test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳 mip', () => {
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, map: null }),
+  ));
+  atlasMergeStatic(root);
+  const shader = compile(firstAtlas(root).material, 'basic');
+  // fract() 会在格边跳变；用隐式导数会让 mip 炸到最粗一级，接缝糊成一条并随视角闪烁。
+  assert.match(shader.fragmentShader, /textureGrad\(map, uv, dFdx\(vMapUv\)/);
+  assert.equal(shader.fragmentShader.includes('texture2D(map, uv)'), false);
+  assert.match(shader.fragmentShader, /fract\(vMapUv\)/);
+});
+
+test('图集贴图开各向异性，掠射角的墙和地面不会被糊成条纹', () => {
+  const tex = buildAtlasTexture([null]);
+  assert.equal(tex.anisotropy, 16);
+  assert.equal(tex.minFilter, THREE.LinearMipmapLinearFilter);
+  assert.equal(tex.generateMipmaps, true);
 });
 
 test('镂空 Standard 图集仍把 atlasEmissive 写进 totalEmissiveRadiance', () => {

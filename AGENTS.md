@@ -51,7 +51,7 @@ src/scenes/<name>/ 单个场景的页面和逻辑（内部可再分子文件夹�
 ### 画面怎么做
 
 - 几何体、角色和贴图在运行时用代码生成。用 `CanvasTexture`，并设置 `THREE.SRGBColorSpace`。不加载 glTF，不新增 `public/` 模型目录。
-- 渲染器与现有 `main.js` 对齐：`PCFShadowMap`、`ACESFilmicToneMapping`。默认关掉抗锯齿（`playSettings.js` 在 `getContext` 覆盖场景里写的 `antialias: true`）。默认关掉阴影贴图 pass（`attachPixelRatioCap` 覆盖场景里写的 `shadowMap.enabled = true`）；设置面板只写说明、没有开关。默认彩色缓冲 DPR 0.32（`createPerfStats` 包住实例 `setPixelRatio`）；高清档仍可到 `min(devicePixelRatio, 2)`。不低于 0.32。静态世界在组装后走 `bakeStaticWorld()`，不要为了加几块静态盒子关掉合批。
+- 渲染器与现有 `main.js` 对齐：`PCFShadowMap`、`ACESFilmicToneMapping`。默认完整画质：MSAA 开，彩色缓冲上限 2（实际 `min(devicePixelRatio, 2)`，`createPerfStats` 包住实例 `setPixelRatio` 实现）。阴影贴图 pass 默认关（`attachPixelRatioCap` 覆盖场景里写的 `shadowMap.enabled = true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，开着只有成本没有可见收益。设置面板的「性能模式」是弱设备的退路，默认关；打开后像素比上限降到 1，并在刷新后关掉 MSAA。不要把这两项再调成默认降画质。静态世界在组装后走 `bakeStaticWorld()`，不要为了加几块静态盒子关掉合批。
 - 帧间隔夹到最多 `0.05` 秒。`resize` 时更新相机宽高比和 `renderer.setSize`。
 - 单位按米，Y 轴向上。角色局部 +Z 是正面；按移动方向设置朝向时用 `rotation.y = atan2(move.x, move.z)`。
 

@@ -127,7 +127,8 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  tex.anisotropy = 1;
+  // 掠射角下的墙/地面全靠各向异性过滤，否则沿视线方向会被糊成条纹。Three 上传时会按设备上限夹住。
+  tex.anisotropy = 16;
   tex.flipY = false;
   tex.needsUpdate = true;
   tex.userData.atlasLayout = { cols, rows, tileSize, count };
@@ -269,10 +270,16 @@ varying vec3 vAtlasEmissive;`,
       `{
   vec2 atlasUv = mix(clamp(vMapUv, 0.0, 1.0), fract(vMapUv), vTexWrap);
   vec2 local = atlasUv * (1.0 - 2.0 * atlasInset) + atlasInset;
-  float col = mod(vTexLayer, atlasTiles.x);
-  float row = floor(vTexLayer / atlasTiles.x + 1e-4);
+  // 格号是 varying，插值会带 1e-7 级误差。不取整的话 mod/floor 会在格边抖到隔壁格，
+  // 整面出现细碎错色。先四舍五入回整数再用。
+  float layer = floor(vTexLayer + 0.5);
+  float col = mod(layer, atlasTiles.x);
+  float row = floor(layer / atlasTiles.x + 1e-4);
   vec2 uv = (vec2(col, row) + local) / atlasTiles;
-  vec4 sampledDiffuseColor = texture2D(map, uv);
+  // fract() 在每格边界会跳变，隐式导数在那里被放大到最粗 mip：接缝糊成一条，转动视角时整面闪烁。
+  // 改用未取模的 UV 求梯度交给 textureGrad，mip 选择才连续。
+  vec2 duvScale = (1.0 - 2.0 * atlasInset) / atlasTiles;
+  vec4 sampledDiffuseColor = textureGrad(map, uv, dFdx(vMapUv) * duvScale, dFdy(vMapUv) * duvScale);
   diffuseColor *= sampledDiffuseColor;
   diffuseColor.a *= vMatProps.z;
 ${unlitEmissive}}`,

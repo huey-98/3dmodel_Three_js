@@ -4,7 +4,8 @@
 // several draws inside one rAF, then a 1×1 readPixels GPU fence, divided by count.
 // gl.finish() on ANGLE/Chromium does not wait for GPU, so it is not used as the fence.
 // Viewport 1280×720, deviceScaleFactor 1.5（页面 devicePixelRatio 1.5）。
-// 默认渲染器上限是 DPR 0.32，所以绘制缓冲约 410×230；高清档才会到 1920×1080。
+// 默认渲染器上限是 2，所以绘制缓冲跟着 devicePixelRatio（本脚本视口下 1920×1080）。
+// 想复现历史上的低分辨率基线，需要在页面设置里打开「性能模式」。
 
 import puppeteer from 'puppeteer-core';
 

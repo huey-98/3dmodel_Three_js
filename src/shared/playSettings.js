@@ -7,22 +7,35 @@ const LOOK_MAX = 3;
 const FOV_MIN = 70;
 const FOV_MAX = 110;
 const FOV_DEFAULT = 90;
-/** 默认彩色缓冲像素比。高清档仍可升到 min(devicePixelRatio, 2)。不低于 0.32。 */
-export const PIXEL_RATIO_DEFAULT = 0.32;
-export const PIXEL_RATIO_HIGH = 2;
-/** 默认关掉 MSAA。场景入口仍写 antialias: true，在 getContext 里覆盖。 */
-export const ANTIALIAS_DEFAULT = false;
-/** 默认关掉阴影贴图 pass。场景入口仍写 shadowMap.enabled = true，挂渲染器时关掉。 */
+/** 默认画质：按设备像素比渲染，上限 2，和场景入口的 min(devicePixelRatio, 2) 一致。 */
+export const PIXEL_RATIO_DEFAULT = 2;
+/** 性能档：像素比上限 1，不再超采样。弱设备或核显才手动打开。 */
+export const PIXEL_RATIO_PERFORMANCE = 1;
+/** 默认开 MSAA。场景入口仍写 antialias: true，性能档在 getContext 里覆盖成 false。 */
+export const ANTIALIAS_DEFAULT = true;
+/**
+ * 阴影贴图 pass 默认关：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，
+ * 开着只是多跑一遍阴影 pass，几乎看不到区别。场景入口仍写 shadowMap.enabled = true。
+ */
 export const SHADOW_MAP_DEFAULT = false;
 
-/** 场景入口仍写 antialias: true，真正建上下文时强制成 ANTIALIAS_DEFAULT。 */
-export function webglContextAttributes(attrs) {
-  return { ...(attrs || {}), antialias: ANTIALIAS_DEFAULT };
+/** 性能模式存在同一份设置里，而 getContext 在设置面板创建前就要读，所以单独取一次。 */
+function storedPerformanceMode() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}').performance === true;
+  } catch {
+    return false;
+  }
+}
+
+/** 场景入口仍写 antialias: true，真正建上下文时按画质档决定要不要 MSAA。 */
+export function webglContextAttributes(attrs, performance = storedPerformanceMode()) {
+  return { ...(attrs || {}), antialias: performance ? false : ANTIALIAS_DEFAULT };
 }
 
 if (typeof HTMLCanvasElement !== 'undefined') {
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function getContextNoMSAA(type, attrs) {
+  HTMLCanvasElement.prototype.getContext = function getContextByQuality(type, attrs) {
     if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
       attrs = webglContextAttributes(attrs);
     }
@@ -30,13 +43,13 @@ if (typeof HTMLCanvasElement !== 'undefined') {
   };
 }
 
-let pixelCap = PIXEL_RATIO_DEFAULT;
+let pixelCap = storedPerformanceMode() ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT;
 const wrappedRenderers = new WeakSet();
 const tracked = [];
 
 /**
- * 包住实例上的 setPixelRatio（Three 不走原型方法），把默认上限收到 0.32。
- * 同时关掉阴影贴图 pass。场景在 createPerfStats 里传入 renderer。
+ * 包住实例上的 setPixelRatio（Three 不走原型方法），按当前画质档夹住上限。
+ * 同时按画质档设置阴影贴图 pass。场景在 createPerfStats 里传入 renderer。
  */
 export function attachPixelRatioCap(renderer) {
   if (!renderer || wrappedRenderers.has(renderer)) return;
@@ -54,7 +67,7 @@ export function attachPixelRatioCap(renderer) {
 
 export function setPixelRatioCap(cap) {
   pixelCap = cap;
-  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : PIXEL_RATIO_HIGH;
+  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : PIXEL_RATIO_DEFAULT;
   for (const { orig } of tracked) orig(Math.min(dpr, pixelCap));
 }
 
@@ -73,11 +86,11 @@ function load() {
       fov: clamp(raw.fov, FOV_MIN, FOV_MAX, FOV_DEFAULT),
       // 音效默认关闭，只有明确存过 true 才打开
       sound: raw.sound === true,
-      // 高清画质默认关闭，测量和无存档都走 DPR 0.32
-      highDpr: raw.highDpr === true,
+      // 性能模式默认关闭，默认走完整画质
+      performance: raw.performance === true,
     };
   } catch {
-    return { moveScale: 1, lookScale: 1, fov: FOV_DEFAULT, sound: false, highDpr: false };
+    return { moveScale: 1, lookScale: 1, fov: FOV_DEFAULT, sound: false, performance: false };
   }
 }
 
@@ -150,13 +163,14 @@ export function createPlaySettings({ withSound = true } = {}) {
     state.fov = n;
     save(state);
   });
-  addToggle(panel, '高清画质', state.highDpr, (on) => {
-    state.highDpr = on;
-    setPixelRatioCap(on ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
+  addToggle(panel, '性能模式', state.performance, (on) => {
+    state.performance = on;
+    setPixelRatioCap(on ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
     save(state);
   });
-  addNote(panel, '阴影贴图：关（性能档，不可开）');
-  setPixelRatioCap(state.highDpr ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
+  addNote(panel, '性能模式把分辨率降到 1 倍，刷新后同时关掉抗锯齿。');
+  addNote(panel, '阴影贴图：关（静态世界已烘焙，开它没有可见收益）');
+  setPixelRatioCap(state.performance ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
   if (withSound) {
     addToggle(panel, '音效', state.sound, (on) => {
       state.sound = on;
@@ -183,7 +197,7 @@ export function createPlaySettings({ withSound = true } = {}) {
     lookScale() { return state.lookScale; },
     fov() { return state.fov; },
     sound() { return state.sound; },
-    highDpr() { return state.highDpr; },
+    performance() { return state.performance; },
   };
 }
 

@@ -11,7 +11,7 @@
 `bakeStaticWorld(root, animated)` 在三个场景的世界组装末尾调用。顺序：
 
 1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。同一管线的切块共用一份材质。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**贴图用 `textureGrad` 采样，梯度取自未取模的 `vMapUv`**：`fract` 在每格边界会跳变，隐式导数在那里被放大到最粗 mip，接缝会糊成一条、转动视角时整面闪烁。图集贴图开 `anisotropy = 8`，否则掠射角的墙和地面沿视线方向被糊成条纹。同一管线的切块共用一份材质。
 3. `bakePalmBones` 把带 `obj` 的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。炙热沙城的树冠走 `noMerge` 加顶点着色器，不进这一步。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
 
@@ -87,16 +87,16 @@
 | 移动速度倍率 | 50%–250% | 100% | 5% |
 | 第一人称鼠标灵敏度倍率 | 25%–300% | 100% | 5% |
 | 第一人称视野 | 70°–110° | 90° | 1° |
-| 高清画质 | 关 / 开 | 关（DPR 0.32） | — |
+| 性能模式 | 关 / 开 | 关（完整画质，`min(devicePixelRatio, 2)`） | — |
 | 阴影贴图 | 说明文字 | 关（不可开） | — |
 
-模块加载时拦截 `HTMLCanvasElement.getContext`，WebGL 上下文强制 `antialias: false`（场景入口仍写 `antialias: true`）。`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），并把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）。默认上限 0.32，所以场景里写的 `min(devicePixelRatio, 2)` 实际落到 DPR 0.32（1280×720 视口下绘制缓冲 `floor(宽×0.32)` × `floor(高×0.32)` = 409×230）。打开「高清画质」后上限为 2。无存档和测量脚本都走默认档。彩色缓冲不低于 DPR 0.32。`webglContextAttributes()` 把传入的上下文属性改成 `antialias: ANTIALIAS_DEFAULT`（当前为 false），`getContext` 包装器用它覆盖场景入口写的 `antialias: true`。
+默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
 
-返回 `{ moveScale, lookScale, fov, sound, highDpr }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `highDpr: true` 才打开对应项。存储写入失败不影响当前页操作。
+返回 `{ moveScale, lookScale, fov, sound, performance }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `performance: true` 才打开对应项（旧版本存过的 `highDpr` 不再读取，默认就是完整画质）。存储写入失败不影响当前页操作。
 
 ## 性能面板 `perfStats.js`
 
-`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认 DPR 0.32 上限并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
+`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认像素比上限（2）并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
 
 开启时把 `renderer.info.autoReset` 设为 `false`。`beginFrame()` 重置渲染统计并记下 JS 起点，`endFrame(now)` 记录 JS 耗时与帧间隔；同帧多次 `render` 的绘制统计会累加。
 
