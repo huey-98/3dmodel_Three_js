@@ -1,5 +1,6 @@
 // 道具层：CS2 点位掩体。箱堆/车/沙袋/脚手架/灯火/包点喷图。
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, GARDEN_Y, LONG_Y, NS_INSERT } from '../layout.js';
 
 const PALMS = [
@@ -22,6 +23,14 @@ const LAMPS = [
   { x: 43, y: 4.4, z: 40, g: LONG_Y },
   { x: -30, y: 3.4, z: 62 + NS_INSERT, g: GARDEN_Y },
 ];
+
+const BARREL_GEO = new THREE.CylinderGeometry(0.42, 0.42, 1.05, 12);
+const LAMP_GEO = new THREE.BoxGeometry(0.5, 0.34, 0.5);
+const CAR_BODY_GEO = new THREE.BoxGeometry(1.9, 0.7, 4.4);
+const CAR_CABIN_GEO = new THREE.BoxGeometry(1.7, 0.62, 2.2);
+const CAR_WHEEL_GEO = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
+const FROND_GEO = new THREE.PlaneGeometry(2.6, 0.55);
+const NUT_GEO = new THREE.SphereGeometry(0.22, 8, 6);
 
 export function buildProps(ctx) {
   const { kit, box, solid, crate, platform, whiteBlueCrate, group } = ctx;
@@ -59,22 +68,26 @@ export function buildProps(ctx) {
   crate(1.5, 37.2, 66 + NS_INSERT, PIT_Y);
   // 匪家：蓝集装箱、旗子、棕榈与箱堆已按要求清走
 
-  for (const [x, z, y] of PALMS) addPalm(ctx, x, z, y);
+  const crownGeos = [];
+  for (const [x, z, y] of PALMS) addPalm(ctx, x, z, y, crownGeos);
+  finishPalmCrowns(ctx, crownGeos);
+
   for (const [x, z, y] of BARRELS) {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 12), kit.blue);
+    const barrel = new THREE.Mesh(BARREL_GEO, kit.blue);
     barrel.position.set(x, y + 0.52, z);
     barrel.castShadow = true; barrel.receiveShadow = true; group.add(barrel);
     solid(x - 0.42, x + 0.42, z - 0.42, z + 0.42);
   }
   for (const lp of LAMPS) {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.5), kit.lampGlow);
+    const lamp = new THREE.Mesh(LAMP_GEO, kit.lampGlow);
     lamp.position.set(lp.x, lp.y, lp.z); group.add(lamp);
-    const light = new THREE.PointLight(0xffb060, 20, 13, 1.8);
-    light.position.set(lp.x, lp.y - 0.4, lp.z); group.add(light);
-    if (lp.g !== undefined) {
-      box(0.14, lp.y - lp.g, 0.14, kit.mass, lp.x, (lp.y + lp.g) / 2, lp.z);
-    } else {
+    // 吊灯仍打点光（B1/B2 顶棚下）。灯柱在正午阳光里只留自发光灯头，少一次片元灯光循环。
+    if (lp.g === undefined) {
+      const light = new THREE.PointLight(0xffb060, 20, 13, 1.8);
+      light.position.set(lp.x, lp.y - 0.4, lp.z); group.add(light);
       box(0.16, 0.5, 0.16, kit.mass, lp.x, lp.y + 0.42, lp.z);
+    } else {
+      box(0.14, lp.y - lp.g, 0.14, kit.mass, lp.x, (lp.y + lp.g) / 2, lp.z);
     }
   }
   // 中路电线杆：街宽收到 10 m 后东缘在 x=5（猫道西沿），杆子挪到街内免得顶穿猫道
@@ -97,15 +110,13 @@ function woodFence(ctx, x, z, y, len) {
 function addCar(ctx, x, z, y, yaw) {
   const { kit, group, solid } = ctx;
   const car = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 4.4), kit.carBody);
+  const body = new THREE.Mesh(CAR_BODY_GEO, kit.carBody);
   body.position.y = 0.62;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 2.2), kit.carBody);
+  const cabin = new THREE.Mesh(CAR_CABIN_GEO, kit.carBody);
   cabin.position.set(0, 1.2, -0.3);
   car.add(body, cabin);
-  const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
-  const wheelMat = kit.carWheel;
   for (const [wx, wz] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) {
-    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    const wheel = new THREE.Mesh(CAR_WHEEL_GEO, kit.carWheel);
     wheel.rotation.z = Math.PI / 2; wheel.position.set(wx, 0.4, wz); car.add(wheel);
   }
   car.position.set(x, y, z); car.rotation.y = yaw; group.add(car);
@@ -116,8 +127,32 @@ function addCar(ctx, x, z, y, yaw) {
   solid(x - hx, x + hx, z - hz, z + hz);
 }
 
-function addPalm(ctx, x, z, y) {
-  const { kit, group, animated, solid } = ctx;
+function stampCrownPart(mesh, x, yCrown, z, seed, color, out) {
+  mesh.updateWorldMatrix(true, false);
+  const src = mesh.geometry;
+  const geo = src.index ? src.toNonIndexed() : src.clone();
+  geo.applyMatrix4(mesh.matrixWorld);
+  const n = geo.getAttribute('position').count;
+  const seeds = new Float32Array(n);
+  const pivots = new Float32Array(n * 3);
+  const colors = new Float32Array(n * 3);
+  seeds.fill(seed);
+  for (let i = 0; i < n; i += 1) {
+    pivots[i * 3] = x;
+    pivots[i * 3 + 1] = yCrown;
+    pivots[i * 3 + 2] = z;
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
+  geo.setAttribute('aPalmSeed', new THREE.BufferAttribute(seeds, 1));
+  geo.setAttribute('aPalmPivot', new THREE.BufferAttribute(pivots, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  out.push(geo);
+}
+
+function addPalm(ctx, x, z, y, crownGeos) {
+  const { kit, group, solid } = ctx;
   const palm = new THREE.Group();
   palm.position.set(x, y, z);
   const trunkH = 4.6 + Math.random() * 1.6;
@@ -128,28 +163,101 @@ function addPalm(ctx, x, z, y) {
     seg.rotation.z = Math.sin(i * 0.9) * 0.05; seg.castShadow = true; palm.add(seg);
     ty += trunkH / 5;
   }
-  const crown = new THREE.Group();
-  crown.position.y = ty + 0.1;
+  group.add(palm);
+  solid(x - 0.4, x + 0.4, z - 0.4, z + 0.4);
+
+  const yCrown = y + ty + 0.1;
+  const seed = Math.random() * Math.PI * 2;
   for (let i = 0; i < 7; i++) {
-    const frond = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), kit.leaf);
+    const frond = new THREE.Mesh(FROND_GEO);
     const pivot = new THREE.Group();
+    pivot.position.set(x, yCrown, z);
     pivot.rotation.y = (i / 7) * Math.PI * 2;
     frond.position.set(0, 0.12, 1.3);
     frond.rotation.x = -Math.PI / 2 + 0.5 + Math.random() * 0.25;
-    pivot.add(frond); crown.add(pivot);
+    pivot.add(frond);
+    stampCrownPart(frond, x, yCrown, z, seed, kit.leaf.color, crownGeos);
   }
-  const nut = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), kit.trunk);
-  nut.position.y = -0.1; crown.add(nut); palm.add(crown);
-  group.add(palm);
-  animated.push({ kind: 'palm', obj: crown, seed: Math.random() * Math.PI * 2 });
-  solid(x - 0.4, x + 0.4, z - 0.4, z + 0.4);
+  const nut = new THREE.Mesh(NUT_GEO);
+  nut.position.set(x, yCrown - 0.1, z);
+  stampCrownPart(nut, x, yCrown, z, seed, kit.trunk.color, crownGeos);
+}
+
+function patchPalmWind(material, uTime) {
+  material.customProgramCacheKey = () => 'dust2-palm-wind';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uPalmTime = uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute float aPalmSeed;
+attribute vec3 aPalmPivot;
+uniform float uPalmTime;`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+{
+  float ax = cos(uPalmTime * 0.7 + aPalmSeed) * 0.05;
+  float az = sin(uPalmTime * 0.9 + aPalmSeed) * 0.06;
+  float cx = cos(ax); float sx = sin(ax);
+  float cz = cos(az); float sz = sin(az);
+  vec3 n = objectNormal;
+  n = vec3(n.x, n.y * cx - n.z * sx, n.y * sx + n.z * cx);
+  objectNormal = vec3(n.x * cz - n.y * sz, n.x * sz + n.y * cz, n.z);
+}`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  float ax = cos(uPalmTime * 0.7 + aPalmSeed) * 0.05;
+  float az = sin(uPalmTime * 0.9 + aPalmSeed) * 0.06;
+  float cx = cos(ax); float sx = sin(ax);
+  float cz = cos(az); float sz = sin(az);
+  vec3 p = transformed - aPalmPivot;
+  p = vec3(p.x, p.y * cx - p.z * sx, p.y * sx + p.z * cx);
+  transformed = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z) + aPalmPivot;
+}`,
+      );
+  };
+}
+
+function finishPalmCrowns(ctx, crownGeos) {
+  if (!crownGeos.length) return;
+  const { group, animated } = ctx;
+  const merged = mergeGeometries(crownGeos, false);
+  for (const geo of crownGeos) geo.dispose();
+  if (!merged) return;
+  merged.computeBoundingSphere();
+  merged.computeBoundingBox();
+  if (merged.boundingSphere) merged.boundingSphere.radius += 0.25;
+
+  const uTime = { value: 0 };
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.95,
+    metalness: 0,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  patchPalmWind(material, uTime);
+
+  const mesh = new THREE.Mesh(merged, material);
+  mesh.name = 'dust2PalmCrowns';
+  mesh.userData.noMerge = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.identity();
+  group.add(mesh);
+  animated.push({ kind: 'palm', uTime });
 }
 
 export function updateProps(animated, t) {
   for (const item of animated) {
-    if (item.kind === 'palm') {
-      item.obj.rotation.z = Math.sin(t * 0.9 + item.seed) * 0.06;
-      item.obj.rotation.x = Math.cos(t * 0.7 + item.seed) * 0.05;
-    }
+    if (item.kind === 'palm' && item.uTime) item.uTime.value = t;
   }
 }

@@ -1,6 +1,6 @@
 # 炙热沙城二（Dust2）场景 · CS2 走位版
 
-对应代码：`src/scenes/dust2/`。入口页 `index.html`，逻辑 `main.js`，世界在 `world.js` 与 `world/` 子目录。`createDust2World()` 末尾调用 `bakeStaticWorld()`：静态世界打进纹理数组图集，后花园和 A 门外的两棵棕榈树冠合成一张蒙皮网格，树冠仍每帧摆动。
+对应代码：`src/scenes/dust2/`。入口页 `index.html`，逻辑 `main.js`，世界在 `world.js` 与 `world/` 子目录。`createDust2World()` 末尾调用 `bakeStaticWorld()`：静态世界打进纹理数组图集。后花园和 A 门外的两棵棕榈树干走静态合批；两棵树冠合成一张不进图集的网格，顶点着色器按树冠原点做与原先相同的小角度摆动（`rotation.z = sin(t·0.9+seed)·0.06`，`rotation.x = cos(t·0.7+seed)·0.05`），不再每帧改 Group 或蒙皮骨骼。B1/B2 顶棚下的吊灯仍带点光；户外灯柱只留自发光灯头，正午阳光已经照亮地面。
 场景是 CS2 `de_dust2` 的可跑图还原：没有敌人与枪械，控制程序化建模的 CS T 方在多层地形上走动、跳箱、钻隧道。角色由共享模块 `src/shared/csT.js` 提供，其他地图也可复用。
 
 布局按 CS2 官方雷达（匪家南、警家北、B 西北、A 东北）重排。坐标架为 X 向东、Z 向南、Y 向上，雷达的「上（北）」对应 z 小。
