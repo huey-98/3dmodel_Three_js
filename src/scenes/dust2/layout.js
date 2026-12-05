@@ -25,8 +25,10 @@ export const B2_Y = 1.6;
 export const B1_Y = -1.6;
 export const B_Y = 2.0;
 export const CT_Y = -1.0;
+// 空地 / A 门 / A 大 / 中路南口 / 暗道统一标高：原来散落的沟和斜坡已拉平到这一层。
+export const LONG_Y = 0.8;
 export const MID_N_Y = -1.0;
-export const MID_S_Y = 1.2;
+export const MID_S_Y = LONG_Y;  // 中路南口与 Top Mid：原 +1.2，已与空地齐平
 export const MID_Y = MID_N_Y;
 export const A_SMALL_Y = 1.6;
 export const A_PLAT_Y = 5.0;
@@ -38,9 +40,8 @@ export const LONG_X1 = 46;      // A 大东墙（原 54）
 export const SHORT_X0 = 5;      // 猫道西沿，贴中路东缘
 export const SHORT_X1 = 14;     // 猫道东沿（原 22，东楼西压 8 m 后走道宽 9 m）
 export const SHORT_EAST_Z0 = 33; // 东楼北脸：转角塔南脸已与拱廊齐平 z=27.8，楼梯南口 z=30.6 以南，北端落地通楼梯
-export const LONG_Y = 0.8;
 export const PIT_Y = -2.5;
-export const ROAD_Y = 0.0;
+export const ROAD_Y = LONG_Y;   // 暗道与斜坡北巷：原 0，已与空地齐平
 export const WALL_H = 6;
 export const VOID_Y = -5.6;
 export const SLAB = 0.8;
@@ -59,17 +60,23 @@ export const FLOORS = [
   { x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
   { x0: -42, x1: -18, z0: SZ(56), z1: SZ(80), top: GARDEN_Y, kind: 'sand', deep: true },
   { x0: -18, x1: -16, z0: SZ(56), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
-  // 暗道本体：西侧楼东脸 x=-5 与铺面楼西脸 x=0 之间的小道
-  { x0: -5, x1: 0, z0: SZ(64), z1: SZ(68), top: ROAD_Y, kind: 'cave', deep: true },
-  // Top Mid：南北砍半（3 m），+1.2，往东缓坡落到空地
+  // 暗道：西侧楼东脸 x=-5 与铺面楼西脸 x=0 之间的小道，整条拉平到 +0.8。
+  // 原来 z[SZ(64),SZ(68)] 是 0 的平段、z[SZ(56),SZ(64)] 是 0→+1.2 的缓坡，
+  // 现在合成一块楼板，不再有落差和斜坡。
+  { x0: -5, x1: 0, z0: SZ(56), z1: SZ(68), top: ROAD_Y, kind: 'cave', deep: true },
+  // Top Mid：南北砍半（3 m），与空地同高 +0.8
   { x0: 0, x1: 8, z0: SZ(56), z1: SZ(59), top: MID_S_Y, kind: 'road', deep: true },
-  // 斜坡北巷：铺面楼南脸 SZ(65) 与匪家东斜坡北缘 SZ(68) 之间的 3 m 小路（地面 0）；
+  // 斜坡北巷：铺面楼南脸 SZ(65) 与匪家东斜坡北缘 SZ(68) 之间的 3 m 小路，抬到 +0.8；
   // z 再往南 2 m 盖住坡北接缝，避免坠坑。西口接暗道，东口接空地。
-  { x0: 0, x1: 22, z0: SZ(65), z1: SZ(70), top: ROAD_Y, kind: 'road', deep: true },
+  // x[15,22] 的 z[SZ(68),SZ(70)] 让给下面的空地楼板，避免两块 +0.8 平面共面重叠。
+  { x0: 0, x1: 15, z0: SZ(65), z1: SZ(70), top: ROAD_Y, kind: 'road', deep: true },
+  { x0: 15, x1: 22, z0: SZ(65), z1: SZ(68), top: ROAD_Y, kind: 'road', deep: true },
   // 空地（Outside Long）：标高同 A 大。北沿贴 A 门楼南脸，西缘 x=14 贴铺面楼/猫道东沿，
   // 南缘接东斜坡落地，东墙贴 A 大西沿。Top Mid 东口缓坡覆盖对应条带，其余铺楼板。
   { x0: 22, x1: LONG_X0, z0: ADOOR_S_Z, z1: SZ(68), top: LONG_Y, kind: 'road', deep: true },
   { x0: 14, x1: 22, z0: ADOOR_S_Z, z1: SZ(56), top: LONG_Y, kind: 'road', deep: true },
+  // Top Mid → 空地原来的 1.2→0.8 缓坡已拆，整块接到空地同高
+  { x0: 14, x1: 22, z0: SZ(56), z1: SZ(59), top: LONG_Y, kind: 'road', deep: true },
   { x0: 14, x1: 22, z0: SZ(59), z1: SZ(65), top: LONG_Y, kind: 'road', deep: true },
   { x0: 15, x1: LONG_X0, z0: SZ(68), z1: SZ(84), top: LONG_Y, kind: 'road', deep: true },
   { x0: -5, x1: 5, z0: SZ(50), z1: SZ(53), top: MID_S_Y, kind: 'road', deep: true },
@@ -131,10 +138,8 @@ export const RAMPS = [
   { x0: 8, x1: SHORT_X1, z0: SZ(56), z1: SZ(59), from: MID_S_Y, to: A_SMALL_Y, dir: '-z' },
   { x0: -13, x1: -5, z0: 28, z1: 36, from: MID_N_Y, to: B1_Y, dir: '-x' },
   { x0: -5, x1: 5, z0: 30, z1: SZ(52), from: MID_N_Y, to: MID_S_Y, dir: 'z' },
-  // 暗道上中路：两栋楼夹缝 x[-5,0]，8 m 缓坡从 0 升到 +1.2
-  { x0: -5, x1: 0, z0: SZ(56), z1: SZ(64), from: ROAD_Y, to: MID_S_Y, dir: '-z' },
-  // Top Mid 东口落到空地：+1.2 → +0.8，随院子南北砍半，坡宽 3 m
-  { x0: 14, x1: 22, z0: SZ(56), z1: SZ(59), from: MID_S_Y, to: LONG_Y, dir: 'x' },
+  // 暗道上中路与 Top Mid 东口原来是 0→+1.2、+1.2→+0.8 的缓坡，
+  // 现在暗道/Top Mid/空地都是 +0.8，两条坡已删，改由上面的平楼板接通。
   { x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, from: A_PLAT_Y, to: LONG_Y, dir: 'z' },
   // A 通道东口缓坡上 A 大：巷子 z[16,26] 从 -1.0 升到 +0.8，坡长 8 m，不用跳
   { x0: 26, x1: LONG_X0, z0: A_RAMP_Z0, z1: 26, from: CT_Y, to: LONG_Y, dir: 'x' },
@@ -172,8 +177,7 @@ export const MASS = [
   // 铺面楼（空地西立面）：南脸收到 SZ(65)，与匪家东斜坡北缘 SZ(68) 之间留 3 m 斜坡北巷；
   // 北脸把砍半后的 Top Mid 让出来，东脸 x=14 朝广场。
   { x0: 0, x1: 14, z0: SZ(59), z1: SZ(65), top: 9.25 },
-  // 暗道缓坡东沿：挡住 Top Mid 往南踩到高度不齐的坡面，北端仍通暗道上口
-  { x0: -0.35, x1: 0.35, z0: SZ(58), z1: SZ(59), top: 9.25 },
+  // 暗道缓坡东沿的挡墙已删：暗道与 Top Mid 现在同为 +0.8，可以直接走过去。
   { x0: 26, x1: LONG_X0 - 0.4, z0: 35, z1: ADOOR_YARD_Z0 },
   // 猫道东侧原 MASS 改由 world/short.js shortEastBlock 按可见高度登记（赭黄楼，西脸 SHORT_X1）
   // 转角塔 / 拱廊的地下部分并进了上面那条猫道填实，
