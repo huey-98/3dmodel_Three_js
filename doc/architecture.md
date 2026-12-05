@@ -16,6 +16,7 @@ src/shared/
   firstPerson.js           第一人称切换、鼠标转向和准星
   playSettings.js          移动速度、鼠标灵敏度、第一人称视野和音效开关
   perfStats.js             ?stats 性能面板
+  mergeStaticMeshes.js     静态网格合批与阴影代理
   worldTrace.js            只查地图几何的射线助手
   shotResult.js            一次开火的 miss / wall / enemy 三态结算
   combat/                  波次防守：状态机、敌人、波次队列、特效、音效、HUD
@@ -53,6 +54,8 @@ src/scenes/nuke/
 ## 渲染约定
 
 三个场景都使用有抗锯齿的 `WebGLRenderer`，像素比最高 2，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。光照为半球光加定向光，主光使用 2048×2048 阴影贴图。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+
+世界组装完成后调用 `bakeStaticWorld()`：把外观相同的静态网格合并，再把原来会投影的几何合成第 1 层上的阴影代理。主相机仍只看第 0 层，所以代理不进入彩色 pass；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认画质、抗锯齿、DPR 上限和阴影贴图尺寸都不变。顶点动画的篷布/布帘、会摇的棕榈树冠不参与合批。碰撞仍用 AABB，不读这些合并后的网格。
 
 ## 性能面板
 

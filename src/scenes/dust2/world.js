@@ -14,6 +14,7 @@ import { buildDoors } from './world/doors.js';
 import { buildProps, updateProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
+import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 
 export function createDust2World() {
   const kit = createDust2Kit();
@@ -38,6 +39,7 @@ export function createDust2World() {
   buildDoors(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
+  bakeStaticWorld(group, animated);
 
   return {
     group,

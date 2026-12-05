@@ -51,7 +51,7 @@ src/scenes/<name>/ 单个场景的页面和逻辑（内部可再分子文件夹�
 ### 画面怎么做
 
 - 几何体、角色和贴图在运行时用代码生成。用 `CanvasTexture`，并设置 `THREE.SRGBColorSpace`。不加载 glTF，不新增 `public/` 模型目录。
-- 渲染器与现有 `main.js` 对齐：抗锯齿、`pixelRatio` 上限 `min(devicePixelRatio, 2)`、`PCFShadowMap`、`ACESFilmicToneMapping`。
+- 渲染器与现有 `main.js` 对齐：抗锯齿、`pixelRatio` 上限 `min(devicePixelRatio, 2)`、`PCFShadowMap`、`ACESFilmicToneMapping`。静态世界在组装后走 `bakeStaticWorld()`，不要为了加几块静态盒子关掉合批。
 - 帧间隔夹到最多 `0.05` 秒。`resize` 时更新相机宽高比和 `renderer.setSize`。
 - 单位按米，Y 轴向上。角色局部 +Z 是正面；按移动方向设置朝向时用 `rotation.y = atan2(move.x, move.z)`。
 

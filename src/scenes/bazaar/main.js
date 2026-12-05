@@ -6,6 +6,7 @@ import { createPlaySettings } from '@shared/playSettings.js';
 import { createBazaar, MAP_SCALE } from './world.js';
 import { createCarbine } from '@shared/weapons/createCarbine.js';
 import { createPerfStats } from '@shared/perfStats.js';
+import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
 import { missShot } from '@shared/shotResult.js';
 import { createBazaarCombatArena } from './combatAdapter.js';
 import {
@@ -50,6 +51,7 @@ sun.shadow.camera.far = 110 * MAP_SCALE;
 sun.shadow.bias = -0.00025;
 sun.shadow.normalBias = 0.035;
 sun.shadow.camera.updateProjectionMatrix();
+enableShadowProxyOn(sun);
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffe6cc, 0.28);
 fill.position.set(16 * MAP_SCALE, 10, 6 * MAP_SCALE);

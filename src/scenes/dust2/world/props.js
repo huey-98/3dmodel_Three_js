@@ -97,14 +97,13 @@ function woodFence(ctx, x, z, y, len) {
 function addCar(ctx, x, z, y, yaw) {
   const { kit, group, solid } = ctx;
   const car = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd8d3c4, roughness: 0.6, metalness: 0.25 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 4.4), bodyMat);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 4.4), kit.carBody);
   body.position.y = 0.62;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 2.2), bodyMat);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.62, 2.2), kit.carBody);
   cabin.position.set(0, 1.2, -0.3);
   car.add(body, cabin);
   const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 1 });
+  const wheelMat = kit.carWheel;
   for (const [wx, wz] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) {
     const wheel = new THREE.Mesh(wheelGeo, wheelMat);
     wheel.rotation.z = Math.PI / 2; wheel.position.set(wx, 0.4, wz); car.add(wheel);

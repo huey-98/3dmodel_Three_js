@@ -12,6 +12,7 @@ import { buildVan } from './world/van.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { buildEastLot } from './world/eastLot.js';
 import { buildASite } from './world/aSite.js';
+import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 
 export { MAP_SCALE };
 
@@ -61,6 +62,8 @@ export function createBazaar() {
     obj.receiveShadow = !obj.userData.noReceive;
   });
 
+  bakeStaticWorld(group, animated);
+
   function update(t) {
     for (const item of animated) {
       const pos = item.geo.attributes.position;
@@ -76,7 +79,7 @@ export function createBazaar() {
         }
       }
       pos.needsUpdate = true;
-      item.geo.computeVertexNormals();
+      // 位移只有 1–4 厘米，不必每帧重算法线。
     }
   }
 

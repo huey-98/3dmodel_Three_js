@@ -199,19 +199,15 @@ function shortDressing(ctx) {
 
   box(0.16, 6.8, 0.16, kit.iron, 8.2, y0 + 3.4, 39.4);
   box(0.55, 0.12, 1.4, kit.iron, 8.2, y0 + 6.9, 39.4);
-  addWire(group, new THREE.Vector3(8.2, y0 + 6.75, 39.4), new THREE.Vector3(17.1, y0 + 8.6, 27.6), 1.1);
-  addWire(group, new THREE.Vector3(8.2, y0 + 6.55, 39.4), new THREE.Vector3(22.2, A_PLAT_Y + 5.4, 20.5), 1.4);
+  addWire(group, new THREE.Vector3(8.2, y0 + 6.75, 39.4), new THREE.Vector3(17.1, y0 + 8.6, 27.6), 1.1, kit.wire);
+  addWire(group, new THREE.Vector3(8.2, y0 + 6.55, 39.4), new THREE.Vector3(22.2, A_PLAT_Y + 5.4, 20.5), 1.4, kit.wire);
 }
 
-function addWire(group, p0, p1, sag) {
+function addWire(group, p0, p1, sag, mat) {
   const curve = new THREE.QuadraticBezierCurve3(
     p0,
     new THREE.Vector3((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - sag, (p0.z + p1.z) / 2),
     p1,
   );
-  const mesh = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 10, 0.022, 4, false),
-    new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.8 }),
-  );
-  group.add(mesh);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.022, 4, false), mat));
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { canvasTex } from './canvasTex.js';
+import { mergeStaticMeshes } from './mergeStaticMeshes.js';
 
 // CS T 方的公共角色模块。面朝局部 +Z，原点在脚底，单位为米。
 // 该模块只负责角色外观和基础待机/走路动画，不依赖具体地图。
@@ -190,6 +191,9 @@ function buildLeg(rig, materials, side) {
   put(ankle, new THREE.BoxGeometry(0.145, 0.08, 0.28), materials.boot, 0, -0.075, 0.08);
   put(ankle, new THREE.BoxGeometry(0.15, 0.025, 0.3), materials.bootSole, 0, -0.12, 0.08);
   put(ankle, new THREE.BoxGeometry(0.06, 0.012, 0.13), materials.metal, 0, 0.02, 0.17);
+  mergeStaticMeshes(hip, { direct: true });
+  mergeStaticMeshes(knee, { direct: true });
+  mergeStaticMeshes(ankle, { direct: true });
 
   return { hip, knee, ankle };
 }
@@ -223,21 +227,25 @@ function buildTorso(chest, materials) {
     put(chest, new THREE.BoxGeometry(0.1, 0.16, 0.09), materials.pouch, side * 0.235, 0.99, 0.03);
     put(chest, new THREE.BoxGeometry(0.07, 0.018, 0.012), materials.buckle, side * 0.235, 1.035, 0.08);
   }
+  mergeStaticMeshes(chest);
 }
 
 function buildHead(chest, materials) {
-  const face = put(chest, new THREE.SphereGeometry(0.16, 24, 18), materials.balaclava, 0, 1.7, 0.01);
+  const head = new THREE.Group();
+  chest.add(head);
+  const face = put(head, new THREE.SphereGeometry(0.16, 24, 18), materials.balaclava, 0, 1.7, 0.01);
   face.scale.set(0.95, 1.12, 0.94);
 
   // 面罩开口：深色底、裸露的眼睛和嘴，保持参考图的轮廓识别度。
-  put(chest, new THREE.BoxGeometry(0.235, 0.105, 0.018), materials.faceOpening, 0, 1.71, 0.145);
+  put(head, new THREE.BoxGeometry(0.235, 0.105, 0.018), materials.faceOpening, 0, 1.71, 0.145);
   for (const side of [-1, 1]) {
-    put(chest, new THREE.BoxGeometry(0.075, 0.035, 0.012), materials.skin, side * 0.062, 1.725, 0.158);
-    put(chest, new THREE.SphereGeometry(0.012, 10, 8), materials.eye, side * 0.062, 1.725, 0.169);
+    put(head, new THREE.BoxGeometry(0.075, 0.035, 0.012), materials.skin, side * 0.062, 1.725, 0.158);
+    put(head, new THREE.SphereGeometry(0.012, 10, 8), materials.eye, side * 0.062, 1.725, 0.169);
   }
-  put(chest, new THREE.BoxGeometry(0.07, 0.028, 0.014), materials.skin, 0, 1.635, 0.158);
-  put(chest, new THREE.BoxGeometry(0.09, 0.022, 0.012), materials.balaclavaDark, 0, 1.61, 0.157);
-  put(chest, new THREE.BoxGeometry(0.16, 0.025, 0.02), materials.balaclava, 0, 1.855, 0.02);
+  put(head, new THREE.BoxGeometry(0.07, 0.028, 0.014), materials.skin, 0, 1.635, 0.158);
+  put(head, new THREE.BoxGeometry(0.09, 0.022, 0.012), materials.balaclavaDark, 0, 1.61, 0.157);
+  put(head, new THREE.BoxGeometry(0.16, 0.025, 0.02), materials.balaclava, 0, 1.855, 0.02);
+  mergeStaticMeshes(head);
 }
 
 function buildPistol(parent, materials) {
@@ -261,6 +269,7 @@ function buildPistol(parent, materials) {
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, 0.04, 0.3);
   weapon.add(muzzle);
+  mergeStaticMeshes(weapon, { direct: true });
   return { weapon, grip, support, muzzle };
 }
 
@@ -287,6 +296,8 @@ function buildArms(chest, materials, pistol = null) {
     put(elbow, new THREE.BoxGeometry(0.115, FOREARM, 0.115), materials.skin, 0, -FOREARM / 2, 0);
     if (armed) poseArm(shoulder, elbow, target, pole);
     put(elbow, new THREE.BoxGeometry(0.12, 0.08, 0.12), materials.glove, 0, -FOREARM + 0.02, 0);
+    mergeStaticMeshes(shoulder, { direct: true });
+    mergeStaticMeshes(elbow, { direct: true });
     return { shoulder, elbow };
   }
 

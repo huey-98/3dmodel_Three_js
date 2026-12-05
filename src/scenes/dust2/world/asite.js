@@ -200,22 +200,18 @@ function longStreetDressing(ctx) {
   const a = new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 7.1, 32);
   const b = new THREE.Vector3(pole, LONG_Y + 7.2, 40);
   const c = new THREE.Vector3(LONG_X1, LONG_Y + 6.8, ADOOR_S_Z - 4);
-  addWire(group, a, b, 0.9);
-  addWire(group, b, c, 1.1);
-  addWire(group, new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 6.7, 32), new THREE.Vector3(pole, LONG_Y + 6.8, 40), 0.8);
+  addWire(group, a, b, 0.9, kit.wire);
+  addWire(group, b, c, 1.1, kit.wire);
+  addWire(group, new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 6.7, 32), new THREE.Vector3(pole, LONG_Y + 6.8, 40), 0.8, kit.wire);
   box(0.7, 0.22, 6, kit.cobble, LONG_X0 + 0.4, LONG_Y + 0.12, 39);   // 药房铺面前的石铺带，避开 A 后巷东口
   solid(pole - 0.1, pole + 0.1, 39.9, 40.1);
 }
 
-function addWire(group, p0, p1, sag) {
+function addWire(group, p0, p1, sag, mat) {
   const curve = new THREE.QuadraticBezierCurve3(
     p0,
     new THREE.Vector3((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - sag, (p0.z + p1.z) / 2),
     p1,
   );
-  const mesh = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 12, 0.025, 4, false),
-    new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.8 }),
-  );
-  group.add(mesh);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.025, 4, false), mat));
 }

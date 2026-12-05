@@ -20,11 +20,11 @@ WASD、方向键、Shift、空格、V、鼠标和滚轮与[架构文档](./archi
 | 文件 | 职责 |
 | --- | --- |
 | `main.js` | 场景、干员、跟随镜头、移动、模式分支和棚内相机裁剪；把本图的 arena / profile 接到共享战斗与武器上，注册唯一的 G 键，`?debug` 时挂 `window.__combat` |
-| `operator.js` | CT 干员的几何、持枪姿势、走路与瞄准俯仰 |
+| `operator.js` | CT 干员的几何、持枪姿势、走路与瞄准俯仰。躯干、头、四肢和枪模在绑定后按材质合批，关节组仍分开 |
 | `combatProfile.js` | 本图的出生点（含 `y`）、阳台固定点位和每波编排 `planWave(n)` |
 | `combatAdapter.js` | 把本图的 `groundAt` / `slideMove` / `GRAVITY` 与地图射线包成战斗用的 `arena`，并把「敌人不进封闭房间」的检查放进 `tryMove` |
 | `physics.js` | 玩家和敌人共用的 AABB 碰撞、地面高度和视线检测 |
-| `world.js` / `world/` | 街区几何、碰撞矩形、篷布动画。`world.js` 只做编排：创建共享上下文 `ctx`，依次调用 `world/` 里的地面棚、西蓝楼、北白楼、东小卖部、通道、南楼凹槽、货车、远景、东空地、A 包点分节，分节之间用返回值挂回 ctx 传递布局变量（东空地把高台矩形和北端建筑预留矩形交给 A 包点） |
+| `world.js` / `world/` | 街区几何、碰撞矩形、篷布动画。`world.js` 只做编排：创建共享上下文 `ctx`，依次调用 `world/` 里的地面棚、西蓝楼、北白楼、东小卖部、通道、南楼凹槽、货车、远景、东空地、A 包点分节，分节之间用返回值挂回 ctx 传递布局变量（东空地把高台矩形和北端建筑预留矩形交给 A 包点）。组装末尾 `bakeStaticWorld()` 合批静态网格；篷布和布帘只改顶点高度，不再每帧重算法线 |
 | `constants.js` | 地图水平尺度 `MAP_SCALE = 1.5`，由 `world.js` 重新导出 |
 | `materials.js` / `materials/` | 程序化贴图和材质包 `createBazaarKit()`。`materials.js` 只 re-export；`materials/textures.js` 放 `mulberry32`、贴图绘制与材质助手，`materials/index.js` 放 `createBazaarKit()` |
 
