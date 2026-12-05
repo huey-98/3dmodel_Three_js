@@ -11,7 +11,7 @@
 `bakeStaticWorld(root, animated)` 在三个场景的世界组装末尾调用。顺序：
 
 1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用 `MeshLambertMaterial`（仍受光，`receiveShadow = false`，不采样 PCF）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。同一管线的切块共用一份材质。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。同一管线的切块共用一份材质。
 3. `bakePalmBones` 把会摇的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
 

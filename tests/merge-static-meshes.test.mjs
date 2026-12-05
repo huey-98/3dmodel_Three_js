@@ -279,7 +279,7 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.ok(merged.geometry.getAttribute('matProps'));
   assert.equal(merged.material.map.isDataTexture, true);
   assert.equal(merged.material.map.isDataArrayTexture, undefined);
-  assert.equal(merged.material.isMeshLambertMaterial, true);
+  assert.equal(merged.material.isMeshBasicMaterial, true);
   assert.equal(merged.receiveShadow, false);
 });
 
@@ -303,7 +303,9 @@ test('大块静态不透明图集不收阴影，镂空小物件仍收', () => {
   const op = meshes.find((mesh) => mesh.name.startsWith('atlas:std|opaque'));
   const ct = meshes.find((mesh) => mesh.name.startsWith('atlas:std|cutout'));
   assert.equal(op.receiveShadow, false);
+  assert.equal(op.material.isMeshBasicMaterial, true);
   assert.equal(ct.receiveShadow, true);
+  assert.equal(ct.material.isMeshStandardMaterial, true);
 });
 
 test('标准材质与 MeshBasic 远景分成两条管线', () => {
