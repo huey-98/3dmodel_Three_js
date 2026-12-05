@@ -13,6 +13,8 @@ import { buildProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
+import { bakePointLightsIntoAtlas, chunkAtlasMeshes } from './postBake.js';
+import { indexWorld } from './physics.js';
 
 export function createNukeWorld() {
   const kit = createNukeKit();
@@ -37,14 +39,19 @@ export function createNukeWorld() {
   buildProps(ctx);
   buildBackdrop(ctx);
   bakeStaticWorld(group);
+  bakePointLightsIntoAtlas(group);
+  chunkAtlasMeshes(group);
 
-  return {
+  const world = {
     group,
     solids,
     platforms,
     ladders,
     rooms,
+    stairPlatforms: platforms.filter((p) => p.stair),
     // 道具没有动画。main.js 每帧仍会调用。
     update() {},
   };
+  indexWorld(world);
+  return world;
 }

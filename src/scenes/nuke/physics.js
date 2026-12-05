@@ -7,6 +7,56 @@
 import { STEP_UP, EYE_HEIGHT } from './constants.js';
 import { ZONES } from './layout.js';
 
+const QUERY_CELL = 8;
+
+function cellKey(cx, cz) {
+  return `${cx},${cz}`;
+}
+
+function buildCells(items, size) {
+  const map = new Map();
+  for (const item of items) {
+    const x0 = Math.floor(item.minX / size);
+    const x1 = Math.floor(item.maxX / size);
+    const z0 = Math.floor(item.minZ / size);
+    const z1 = Math.floor(item.maxZ / size);
+    for (let cx = x0; cx <= x1; cx += 1) {
+      for (let cz = z0; cz <= z1; cz += 1) {
+        const key = cellKey(cx, cz);
+        let arr = map.get(key);
+        if (!arr) {
+          arr = [];
+          map.set(key, arr);
+        }
+        arr.push(item);
+      }
+    }
+  }
+  return map;
+}
+
+/** 把碰撞盒打进格子，地面和阻挡只查落点附近。 */
+export function indexWorld(world) {
+  world._cellSize = QUERY_CELL;
+  world._platCells = buildCells(world.platforms, QUERY_CELL);
+  world._solidCells = buildCells(world.solids, QUERY_CELL);
+}
+
+function forNearby(map, size, x, z, r, fn) {
+  if (!map) return;
+  const x0 = Math.floor((x - r) / size);
+  const x1 = Math.floor((x + r) / size);
+  const z0 = Math.floor((z - r) / size);
+  const z1 = Math.floor((z + r) / size);
+  for (let cx = x0; cx <= x1; cx += 1) {
+    for (let cz = z0; cz <= z1; cz += 1) {
+      const arr = map.get(cellKey(cx, cz));
+      if (!arr) continue;
+      for (const item of arr) fn(item);
+    }
+  }
+}
+
 export function boxOverlaps(x, z, box, r) {
   return x > box.minX - r && x < box.maxX + r
     && z > box.minZ - r && z < box.maxZ + r;
@@ -15,27 +65,38 @@ export function boxOverlaps(x, z, box, r) {
 // 脚底在 feet 时，(x,z) 处可站立的最高地面；没有则返回 -Infinity（继续下坠）。
 export function groundAt(world, x, z, r, feet) {
   let y = -Infinity;
-  for (const plat of world.platforms) {
-    if (plat.top > feet + STEP_UP + 0.06) continue;
-    if (!boxOverlaps(x, z, plat, r)) continue;
+  const limit = feet + STEP_UP + 0.06;
+  const visit = (plat) => {
+    if (plat.top > limit) return;
+    if (!boxOverlaps(x, z, plat, r)) return;
     if (plat.top > y) y = plat.top;
-  }
+  };
+  if (world._platCells) forNearby(world._platCells, world._cellSize, x, z, r, visit);
+  else for (const plat of world.platforms) visit(plat);
   return y;
 }
 
 export function blockedAt(world, x, z, r, feet) {
-  for (const solid of world.solids) {
-    if (solid.top <= feet + STEP_UP) continue;        // 顶面在脚下：从上面跨过
-    if (solid.bottom >= feet + EYE_HEIGHT) continue;  // 底面高过头顶：从下面穿过
-    if (boxOverlaps(x, z, solid, r)) return true;
-  }
-  for (const plat of world.platforms) {
-    if (plat.noBlock) continue;                    // 楼梯踏面只管落脚，不做水平阻挡
-    if (plat.top <= feet + STEP_UP) continue;      // 可以踩上去的高度不算墙
-    if (plat.bottom >= feet + 0.55) continue;      // 底面在膝盖以上：从下方穿过没问题
-    if (boxOverlaps(x, z, plat, r)) return true;
-  }
-  return false;
+  let hit = false;
+  const visitSolid = (solid) => {
+    if (hit) return;
+    if (solid.top <= feet + STEP_UP) return;        // 顶面在脚下：从上面跨过
+    if (solid.bottom >= feet + EYE_HEIGHT) return;  // 底面高过头顶：从下面穿过
+    if (boxOverlaps(x, z, solid, r)) hit = true;
+  };
+  const visitPlat = (plat) => {
+    if (hit) return;
+    if (plat.noBlock) return;                    // 楼梯踏面只管落脚，不做水平阻挡
+    if (plat.top <= feet + STEP_UP) return;      // 可以踩上去的高度不算墙
+    if (plat.bottom >= feet + 0.55) return;      // 底面在膝盖以上：从下方穿过没问题
+    if (boxOverlaps(x, z, plat, r)) hit = true;
+  };
+  if (world._solidCells) forNearby(world._solidCells, world._cellSize, x, z, r, visitSolid);
+  else for (const solid of world.solids) visitSolid(solid);
+  if (hit) return true;
+  if (world._platCells) forNearby(world._platCells, world._cellSize, x, z, r, visitPlat);
+  else for (const plat of world.platforms) visitPlat(plat);
+  return hit;
 }
 
 // 水平移动一次：先试整步，再试只改 X、只改 Z，贴着墙滑过去。
@@ -108,7 +169,8 @@ export function ladderAt(world, x, z, feet) {
 
 // 脚底正踩在楼梯踏面上时返回该踏面，用来把水平输入约束到楼梯方向。
 export function stairAt(world, x, z, feet) {
-  for (const plat of world.platforms) {
+  const list = world.stairPlatforms || world.platforms;
+  for (const plat of list) {
     if (!plat.stair) continue;
     if (x <= plat.minX || x >= plat.maxX || z <= plat.minZ || z >= plat.maxZ) continue;
     if (Math.abs(feet - plat.top) > 0.6) continue;

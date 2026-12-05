@@ -9,7 +9,7 @@ function towerShape(radius, height) {
     const k = 0.62 + 1.15 * (t - 0.42) ** 2;
     pts.push(new THREE.Vector2(radius * k, height * t));
   }
-  return new THREE.LatheGeometry(pts, 20);
+  return new THREE.LatheGeometry(pts, 12);
 }
 
 function addTower(group, mat, x, z, height, radius) {
@@ -18,7 +18,7 @@ function addTower(group, mat, x, z, height, radius) {
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   group.add(mesh);
-  const lip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.1, 20), mat);
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.08, radius * 1.02, 1.1, 12), mat);
   lip.position.set(x, height + 0.2, z);
   lip.castShadow = false;
   lip.receiveShadow = false;

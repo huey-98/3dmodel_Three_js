@@ -44,12 +44,12 @@ function buildReactor(ctx) {
   const c = MARKS.bCanister;
   const r = 1.05;
   const h = 1.2;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 18), kit.metal);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), kit.metal);
   body.position.set(c.x, B_Y + h / 2, c.z);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.12, 18), kit.safetyYellow);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.12, 12), kit.safetyYellow);
   band.position.set(c.x, B_Y + h * 0.55, c.z);
   band.castShadow = true;
   group.add(band);
@@ -61,7 +61,7 @@ function buildReactor(ctx) {
     [c.x + 1.5, c.z + 0.85],
   ];
   for (const [x, z] of barrels) {
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.72, 12), kit.toxic);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.72, 8), kit.toxic);
     drum.position.set(x, B_Y + 0.36, z);
     drum.castShadow = true;
     drum.receiveShadow = true;
@@ -156,7 +156,7 @@ function buildWindow(ctx, target) {
 
 function fixture(ctx, color, x, y, z) {
   const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 10, 8),
+    new THREE.SphereGeometry(0.14, 6, 5),
     new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.2, roughness: 0.45 }),
   );
   mesh.position.set(x, y, z);
