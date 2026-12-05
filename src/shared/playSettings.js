@@ -7,8 +7,8 @@ const LOOK_MAX = 3;
 const FOV_MIN = 70;
 const FOV_MAX = 110;
 const FOV_DEFAULT = 90;
-/** 默认彩色缓冲像素比。高清档仍可升到 min(devicePixelRatio, 2)。不低于 0.33。 */
-export const PIXEL_RATIO_DEFAULT = 0.33;
+/** 默认彩色缓冲像素比。高清档仍可升到 min(devicePixelRatio, 2)。不低于 0.32。 */
+export const PIXEL_RATIO_DEFAULT = 0.32;
 export const PIXEL_RATIO_HIGH = 2;
 /** 默认关掉 MSAA。场景入口仍写 antialias: true，在 getContext 里覆盖。 */
 export const ANTIALIAS_DEFAULT = false;
@@ -30,7 +30,7 @@ const wrappedRenderers = new WeakSet();
 const tracked = [];
 
 /**
- * 包住实例上的 setPixelRatio（Three 不走原型方法），把默认上限收到 0.33。
+ * 包住实例上的 setPixelRatio（Three 不走原型方法），把默认上限收到 0.32。
  * 同时关掉阴影贴图 pass。场景在 createPerfStats 里传入 renderer。
  */
 export function attachPixelRatioCap(renderer) {
@@ -68,7 +68,7 @@ function load() {
       fov: clamp(raw.fov, FOV_MIN, FOV_MAX, FOV_DEFAULT),
       // 音效默认关闭，只有明确存过 true 才打开
       sound: raw.sound === true,
-      // 高清画质默认关闭，测量和无存档都走 DPR 0.33
+      // 高清画质默认关闭，测量和无存档都走 DPR 0.32
       highDpr: raw.highDpr === true,
     };
   } catch {

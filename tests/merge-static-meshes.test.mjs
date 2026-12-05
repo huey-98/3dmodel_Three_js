@@ -156,14 +156,14 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
   assert.equal(nested.children.length, 2);
 });
 
-test('默认彩色缓冲像素比是 0.33，高清档上限是 2，默认关掉抗锯齿和阴影贴图', () => {
-  assert.equal(PIXEL_RATIO_DEFAULT, 0.33);
+test('默认彩色缓冲像素比是 0.32，高清档上限是 2，默认关掉抗锯齿和阴影贴图', () => {
+  assert.equal(PIXEL_RATIO_DEFAULT, 0.32);
   assert.equal(PIXEL_RATIO_HIGH, 2);
   assert.equal(ANTIALIAS_DEFAULT, false);
   assert.equal(SHADOW_MAP_DEFAULT, false);
 });
 
-test('attachPixelRatioCap 包住实例方法，默认把像素比收到 0.33', () => {
+test('attachPixelRatioCap 包住实例方法，默认把像素比收到 0.32', () => {
   let stored = 1.5;
   const renderer = {
     shadowMap: { enabled: true },
@@ -172,17 +172,17 @@ test('attachPixelRatioCap 包住实例方法，默认把像素比收到 0.33', (
   };
   attachPixelRatioCap(renderer);
   assert.equal(renderer.shadowMap.enabled, false);
-  assert.equal(stored, 0.33);
+  assert.equal(stored, 0.32);
   renderer.setPixelRatio(2);
-  assert.equal(stored, 0.33);
+  assert.equal(stored, 0.32);
   setPixelRatioCap(PIXEL_RATIO_HIGH);
   assert.equal(stored, PIXEL_RATIO_HIGH);
   renderer.setPixelRatio(0.5);
   assert.equal(stored, 0.5);
   setPixelRatioCap(PIXEL_RATIO_DEFAULT);
-  assert.equal(stored, 0.33);
+  assert.equal(stored, 0.32);
   renderer.setPixelRatio(1.5);
-  assert.equal(stored, 0.33);
+  assert.equal(stored, 0.32);
 });
 
 test('enableShadowProxyOn 缩小阴影贴图并收紧正交相机', () => {
