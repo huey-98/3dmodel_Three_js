@@ -39,7 +39,7 @@ export function createDust2World() {
   buildDoors(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
-  bakeStaticWorld(group, animated);
+  const baked = bakeStaticWorld(group, animated);
 
   return {
     group,
@@ -48,6 +48,7 @@ export function createDust2World() {
     rooms,
     update(elapsed) {
       updateProps(animated, elapsed);
+      if (baked.palms) baked.palms.update();
     },
   };
 }

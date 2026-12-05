@@ -6,15 +6,20 @@
 
 `canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
 
-## 静态合批 `mergeStaticMeshes.js`
+## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 
-`bakeStaticWorld(root, animated)` 在三个场景的世界组装末尾调用。先按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层，再按材质外观、是否接收阴影、`renderOrder` 和图层合并彩色网格。`skipFromAnimated(animated)` 会跳过棕榈树冠（并标 `dynamicTransform`）以及篷布/布帘的几何。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层。
+`bakeStaticWorld(root, animated)` 在三个场景的世界组装末尾调用。顺序：
 
-合批按材质的视觉特征（贴图、颜色、粗糙度等）而不是实例 `uuid`，所以 Dust2 里多处 `new MeshStandardMaterial({ color: 0x2a2824 })` 也能并进同一批。`direct: true` 只合批直接子网格，给角色四肢用，避免把会转的关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
+1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
+2. `atlasMergeStatic` 把不同 Canvas 贴图拷进一张 `DataArrayTexture`（每层 512²），顶点带颜色、粗糙度、金属度、自发光和贴图层号；按管线合成少数几个网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。
+3. `bakePalmBones` 把会摇的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。
+4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
+
+`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。`enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
 
 ## CS T 方 `csT.js`
 
-`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城与核子危机使用默认外观，荒漠迷城的非玩家角色传入 `{ armed: true }` 取得场景所用的造型。躯干、头、四肢分段在绑定后按材质合批，关节组仍分开，走路动画不变。
+`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城与核子危机使用默认外观，荒漠迷城的非玩家角色传入 `{ armed: true }` 取得场景所用的造型。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
 
 ## 地图射线 `worldTrace.js`
 

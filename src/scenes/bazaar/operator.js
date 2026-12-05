@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import { canvasTex } from '@shared/canvasTex.js';
 import { mergeStaticMeshes } from '@shared/mergeStaticMeshes.js';
+import { bakeRiggedCharacter } from '@shared/atlasMerge.js';
 
 // 按 .screenshots/cs_CT 的正面、背面、两侧和两个斜侧视角拼的 CT 干员。
 // 面朝局部 +Z。外层 group 管位移、朝向和跳跃；胸腔组只管呼吸和走路扭转。
@@ -450,6 +451,8 @@ export function createCtOperator({ palette = 'ct' } = {}) {
   let swing = 0;
   let time = 0;
 
+  const skin = bakeRiggedCharacter(group);
+
   function update(dt, moving) {
     time += dt;
     const targetAmp = moving ? 0.62 : 0;
@@ -474,6 +477,7 @@ export function createCtOperator({ palette = 'ct' } = {}) {
     rifle.weapon.rotation.x += aimPitch;
     rifle.weapon.position.x = -kick * 0.035;
     kick = Math.max(0, kick - dt * 6);
+    if (skin) skin.update();
   }
 
   // 敌人用：把胸前的枪抬到俯仰角，朝上方阳台或下方的玩家瞄准。

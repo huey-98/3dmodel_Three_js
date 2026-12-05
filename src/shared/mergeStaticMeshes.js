@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { atlasMergeStatic, bakePalmBones, bakeVertexAnimated } from './atlasMerge.js';
 
 /** 阴影代理所在层。主相机仍只看第 0 层，所以代理不会进入彩色 pass。 */
 export const SHADOW_PROXY_LAYER = 1;
@@ -77,12 +78,15 @@ function positionOnly(geometry) {
   return slim;
 }
 
-function shouldSkip(mesh, skip) {
+export function shouldSkip(mesh, skip) {
   if (!mesh.isMesh || mesh.isSkinnedMesh || mesh.isInstancedMesh) return true;
   if (mesh.userData.noMerge) return true;
-  if (skip.has(mesh) || skip.has(mesh.geometry)) return true;
   if (!mesh.geometry || !mesh.geometry.attributes.position) return true;
   if (mesh.morphTargetInfluences && mesh.morphTargetInfluences.length) return true;
+  if (skip.has(mesh) || skip.has(mesh.geometry)) return true;
+  for (let p = mesh.parent; p; p = p.parent) {
+    if (skip.has(p) || p.userData.dynamicTransform) return true;
+  }
   return false;
 }
 
@@ -234,12 +238,15 @@ export function freezeStaticMatrices(root) {
   });
 }
 
-/** 世界组装完成后调用：合并静态网格、生成阴影代理、冻结矩阵。 */
+/** 世界组装完成后调用：阴影代理、纹理数组合批、树冠/角色外的顶点动画合批、冻结矩阵。 */
 export function bakeStaticWorld(root, animated) {
   const skip = skipFromAnimated(animated);
-  // 先做阴影代理，才能按「原来会不会投影」取样；随后彩色合批不再按 castShadow 拆开。
-  const shadow = buildShadowProxy(root, { skip });
-  const merge = mergeStaticMeshes(root, { skip });
+  // 先做阴影代理，才能按「原来会不会投影」取样。树冠和篷布按静止姿态打进代理，彩色 pass 里再单独处理动画。
+  const shadow = buildShadowProxy(root, { skip: new Set() });
+  const merge = atlasMergeStatic(root, { skip });
+  const palms = bakePalmBones(root, animated);
+  const waving = bakeVertexAnimated(root, animated);
   freezeStaticMatrices(root);
-  return { merge, shadow };
+  if (palms) root.userData.palmSkin = palms;
+  return { merge, shadow, palms, waving };
 }

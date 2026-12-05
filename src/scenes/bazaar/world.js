@@ -68,14 +68,16 @@ export function createBazaar() {
     for (const item of animated) {
       const pos = item.geo.attributes.position;
       const base = item.base;
+      const start = item.offset || 0;
+      const count = item.count || pos.count;
       if (item.mode === 'tarp') {
-        for (let i = 0; i < pos.count; i++) {
-          pos.setY(i, base[i * 3 + 1] + Math.sin(t * 1.4 + base[i * 3] * 0.8) * 0.012);
+        for (let i = 0; i < count; i++) {
+          pos.setY(start + i, base[i * 3 + 1] + Math.sin(t * 1.4 + base[i * 3] * 0.8) * 0.012);
         }
       } else {
-        for (let i = 0; i < pos.count; i++) {
+        for (let i = 0; i < count; i++) {
           const w = item.weights[i];
-          pos.setY(i, base[i * 3 + 1] + Math.sin(t * 1.6 + i * 0.15) * 0.045 * w);
+          pos.setY(start + i, base[i * 3 + 1] + Math.sin(t * 1.6 + i * 0.15) * 0.045 * w);
         }
       }
       pos.needsUpdate = true;

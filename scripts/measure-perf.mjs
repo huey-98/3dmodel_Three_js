@@ -80,12 +80,21 @@ async function samplePage(browser, path) {
     let meshes = 0;
     const mat = new Set();
     const geo = new Set();
+    const leftover = [];
     scene.traverse((obj) => {
       if (!obj.isMesh) return;
       meshes += 1;
       const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of materials) if (m) mat.add(m.uuid);
       if (obj.geometry) geo.add(obj.geometry.uuid);
+      leftover.push({
+        name: obj.name || '',
+        type: obj.material && obj.material.type,
+        atlas: Boolean(obj.userData.atlasMesh),
+        layer: obj.layers.mask,
+        cast: obj.castShadow,
+        recv: obj.receiveShadow,
+      });
     });
 
     const gl = renderer.getContext();
@@ -95,6 +104,7 @@ async function samplePage(browser, path) {
 
     return {
       snap,
+      leftover,
       meshes,
       materials: mat.size,
       geometries: geo.size,
@@ -120,6 +130,7 @@ async function samplePage(browser, path) {
     pixelRatio: result.pixelRatio,
     drawingBuffer: result.drawingBuffer,
     shadows: result.shadows,
+    leftover: result.leftover,
     meshes: result.meshes,
     materials: result.materials,
     geometries: result.geometries,

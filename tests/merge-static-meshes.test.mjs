@@ -8,6 +8,7 @@ import {
   freezeStaticMatrices,
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
+import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated } from '../src/shared/atlasMerge.js';
 
 function meshCount(root) {
   let n = 0;
@@ -112,7 +113,8 @@ test('阴影代理合并投射体并关掉原网格的 castShadow', () => {
     if (obj.isMesh && obj.castShadow) casters += 1;
   });
   assert.equal(casters, 1);
-  assert.equal(meshCount(root), 3);
+  // 纹理数组合批后两种颜色进同一网格，再加阴影代理。
+  assert.equal(meshCount(root), 2);
 });
 
 test('外观相同但不同实例的材质可以合并', () => {
@@ -150,4 +152,87 @@ test('buildShadowProxy 少于两个投射体时不创建', () => {
   mesh.castShadow = true;
   root.add(mesh);
   assert.equal(buildShadowProxy(root), null);
+});
+
+test('纹理数组合并把不同颜色的标准材质打进一个网格', () => {
+  const root = new THREE.Group();
+  for (const color of [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff]) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.4 + color * 0, metalness: 0.1 }),
+    );
+    mesh.position.x = color % 9;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  const stats = atlasMergeStatic(root);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 1);
+  const merged = root.children.find((obj) => obj.isMesh);
+  assert.ok(merged.geometry.getAttribute('texLayer'));
+  assert.ok(merged.geometry.getAttribute('color'));
+  assert.ok(merged.geometry.getAttribute('matProps'));
+});
+
+test('标准材质与 MeshBasic 远景分成两条管线', () => {
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: 0x8899aa })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: 0x112233 })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0xb99a66 })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0xc4a06e })));
+  const stats = atlasMergeStatic(root);
+  assert.equal(stats.mergedMeshes, 2);
+  assert.equal(meshCount(root), 2);
+});
+
+test('角色关节打成一张蒙皮图集网格', () => {
+  const root = new THREE.Group();
+  const hip = new THREE.Group();
+  const chest = new THREE.Group();
+  chest.position.y = 1;
+  root.add(hip, chest);
+  hip.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x334422 })));
+  chest.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x886644 })));
+  const skin = bakeRiggedCharacter(root);
+  assert.ok(skin);
+  assert.equal(meshCount(root), 1);
+  assert.equal(skin.bones.length, 2);
+  assert.ok(root.children.some((obj) => obj.isMesh && obj.customDepthMaterial));
+  chest.rotation.z = 0.4;
+  skin.update();
+});
+
+test('顶点动画网格合并后仍按区间改 Y', () => {
+  const root = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 2, 2), new THREE.MeshStandardMaterial({
+    color: 0xc6b27a,
+    side: THREE.DoubleSide,
+    alphaTest: 0.45,
+  }));
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 3, 2, 2), new THREE.MeshStandardMaterial({
+    color: 0x889966,
+    side: THREE.DoubleSide,
+  }));
+  a.position.y = 2;
+  b.position.x = 3;
+  root.add(a, b);
+  const animated = [
+    { mode: 'tarp', geo: a.geometry, base: Float32Array.from(a.geometry.attributes.position.array) },
+    {
+      mode: 'cloth',
+      geo: b.geometry,
+      base: Float32Array.from(b.geometry.attributes.position.array),
+      weights: new Float32Array(b.geometry.attributes.position.count).fill(1),
+    },
+  ];
+  bakeVertexAnimated(root, animated);
+  assert.equal(meshCount(root), 1);
+  assert.equal(animated[0].geo, animated[1].geo);
+  assert.ok(animated[0].count > 0);
+  assert.equal(animated[0].offset, 0);
+  assert.ok(animated[1].offset >= animated[0].count);
+  const pos = animated[0].geo.attributes.position;
+  const y0 = pos.getY(animated[0].offset);
+  pos.setY(animated[0].offset, animated[0].base[1] + 0.5);
+  assert.notEqual(pos.getY(animated[0].offset), y0);
 });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { canvasTex } from './canvasTex.js';
 import { mergeStaticMeshes } from './mergeStaticMeshes.js';
+import { bakeRiggedCharacter } from './atlasMerge.js';
 
 // CS T 方的公共角色模块。面朝局部 +Z，原点在脚底，单位为米。
 // 该模块只负责角色外观和基础待机/走路动画，不依赖具体地图。
@@ -370,6 +371,8 @@ export function createCsT({ armed = false } = {}) {
   let aimPitch = 0;
   let kick = 0;
 
+  const skin = bakeRiggedCharacter(group);
+
   function update(dt, moving = false) {
     time += dt;
     const targetSwing = moving ? 0.58 : 0;
@@ -396,6 +399,7 @@ export function createCsT({ armed = false } = {}) {
       pistol.weapon.position.z = 0.28 - kick * 0.018;
       kick = Math.max(0, kick - dt * 7);
     }
+    if (skin) skin.update();
   }
 
   function setAimPitch(value) {

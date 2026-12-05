@@ -1,6 +1,6 @@
 # 核子危机
 
-对应代码：`src/scenes/nuke/`。页面是 `index.html`，循环在 `main.js`。世界由 `createNukeWorld()` 组装，末尾调用 `bakeStaticWorld()` 合批静态网格。出生点在 `layout.js` 的 `SPAWNS`。地面、碰撞、点位和房间射线在 `physics.js`。
+对应代码：`src/scenes/nuke/`。页面是 `index.html`，循环在 `main.js`。世界由 `createNukeWorld()` 组装，末尾调用 `bakeStaticWorld()` 把静态网格打进纹理数组图集。出生点在 `layout.js` 的 `SPAWNS`。地面、碰撞、点位和房间射线在 `physics.js`。
 
 这是一张可跑图。没有下包、枪械或敌人。玩家用共享的 `createCsT()`，默认外观。
 
