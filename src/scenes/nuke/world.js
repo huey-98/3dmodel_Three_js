@@ -12,6 +12,7 @@ import { buildBSite } from './world/bsite.js';
 import { buildProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
+import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 
 export function createNukeWorld() {
   const kit = createNukeKit();
@@ -35,6 +36,7 @@ export function createNukeWorld() {
   buildBSite(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
+  bakeStaticWorld(group);
 
   return {
     group,

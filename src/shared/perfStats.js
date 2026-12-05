@@ -1,5 +1,6 @@
 // 调试用性能面板：URL 带 ?stats 时在左上角显示帧率、帧时间、JS 耗时和 renderer.info 统计。
 // 没有这个参数时不创建 DOM，只返回两个空方法，主循环里不用写分支。
+import { attachPixelRatioCap } from './playSettings.js';
 const FRAME_WINDOW = 120; // 统计最近 120 帧
 const PAINT_MS = 250;      // 面板刷新间隔，避免每帧改 DOM
 const SKIP_MS = 300;       // 切后台、重新聚焦造成的长间隔不计入帧时间
@@ -24,6 +25,7 @@ function count(n) {
 }
 
 export function createPerfStats({ renderer, name = '' }) {
+  attachPixelRatioCap(renderer);
   const enabled = new URLSearchParams(location.search).has('stats');
   if (!enabled) {
     return { beginFrame() {}, endFrame() {} };
@@ -133,6 +135,7 @@ export function createPerfStats({ renderer, name = '' }) {
         pixelRatio: renderer.getPixelRatio(),
         drawingBufferWidth: renderer.domElement.width,
         drawingBufferHeight: renderer.domElement.height,
+        antialias: Boolean(renderer.getContext().getContextAttributes()?.antialias),
       };
     },
   };

@@ -724,6 +724,9 @@ export function createDust2Kit() {
     trunk: new THREE.MeshStandardMaterial({ color: 0x6b502c, roughness: 0.95 }),
     lampGlow: new THREE.MeshStandardMaterial({ color: 0x120c06, emissive: 0xffb45c, emissiveIntensity: 1.6 }),
     shade: new THREE.MeshBasicMaterial({ color: 0x241606, transparent: true, opacity: 0.34 }),
+    wire: new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.8 }),
+    carBody: new THREE.MeshStandardMaterial({ color: 0xd8d3c4, roughness: 0.6, metalness: 0.25 }),
+    carWheel: new THREE.MeshStandardMaterial({ color: 0x241f1a, roughness: 1 }),
   };
   // 楼板/坡面的 UV 按米放大，默认 ClampToEdge 会把贴图拉成边缘色和条纹。
   for (const mat of Object.values(kit)) {

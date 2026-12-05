@@ -7,6 +7,51 @@ const LOOK_MAX = 3;
 const FOV_MIN = 70;
 const FOV_MAX = 110;
 const FOV_DEFAULT = 90;
+/** 默认彩色缓冲像素比。高清档仍可升到 min(devicePixelRatio, 2)。不低于 0.32。 */
+export const PIXEL_RATIO_DEFAULT = 0.32;
+export const PIXEL_RATIO_HIGH = 2;
+/** 默认关掉 MSAA。场景入口仍写 antialias: true，在 getContext 里覆盖。 */
+export const ANTIALIAS_DEFAULT = false;
+/** 默认关掉阴影贴图 pass。场景入口仍写 shadowMap.enabled = true，挂渲染器时关掉。 */
+export const SHADOW_MAP_DEFAULT = false;
+
+if (typeof HTMLCanvasElement !== 'undefined') {
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function getContextNoMSAA(type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      attrs = { ...(attrs || {}), antialias: ANTIALIAS_DEFAULT };
+    }
+    return originalGetContext.call(this, type, attrs);
+  };
+}
+
+let pixelCap = PIXEL_RATIO_DEFAULT;
+const wrappedRenderers = new WeakSet();
+const tracked = [];
+
+/**
+ * 包住实例上的 setPixelRatio（Three 不走原型方法），把默认上限收到 0.32。
+ * 同时关掉阴影贴图 pass。场景在 createPerfStats 里传入 renderer。
+ */
+export function attachPixelRatioCap(renderer) {
+  if (!renderer || wrappedRenderers.has(renderer)) return;
+  wrappedRenderers.add(renderer);
+  if (renderer.shadowMap) renderer.shadowMap.enabled = SHADOW_MAP_DEFAULT;
+  const orig = renderer.setPixelRatio.bind(renderer);
+  renderer.setPixelRatio = function setPixelRatioCapped(value) {
+    const numeric = Number(value);
+    const requested = Number.isFinite(numeric) ? numeric : PIXEL_RATIO_DEFAULT;
+    return orig(Math.min(requested, pixelCap));
+  };
+  tracked.push({ orig });
+  renderer.setPixelRatio(renderer.getPixelRatio());
+}
+
+export function setPixelRatioCap(cap) {
+  pixelCap = cap;
+  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : PIXEL_RATIO_HIGH;
+  for (const { orig } of tracked) orig(Math.min(dpr, pixelCap));
+}
 
 function clamp(value, min, max, fallback) {
   const n = Number(value);
@@ -23,9 +68,11 @@ function load() {
       fov: clamp(raw.fov, FOV_MIN, FOV_MAX, FOV_DEFAULT),
       // 音效默认关闭，只有明确存过 true 才打开
       sound: raw.sound === true,
+      // 高清画质默认关闭，测量和无存档都走 DPR 0.32
+      highDpr: raw.highDpr === true,
     };
   } catch {
-    return { moveScale: 1, lookScale: 1, fov: FOV_DEFAULT, sound: false };
+    return { moveScale: 1, lookScale: 1, fov: FOV_DEFAULT, sound: false, highDpr: false };
   }
 }
 
@@ -98,6 +145,13 @@ export function createPlaySettings({ withSound = true } = {}) {
     state.fov = n;
     save(state);
   });
+  addToggle(panel, '高清画质', state.highDpr, (on) => {
+    state.highDpr = on;
+    setPixelRatioCap(on ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
+    save(state);
+  });
+  addNote(panel, '阴影贴图：关（性能档，不可开）');
+  setPixelRatioCap(state.highDpr ? PIXEL_RATIO_HIGH : PIXEL_RATIO_DEFAULT);
   if (withSound) {
     addToggle(panel, '音效', state.sound, (on) => {
       state.sound = on;
@@ -124,7 +178,15 @@ export function createPlaySettings({ withSound = true } = {}) {
     lookScale() { return state.lookScale; },
     fov() { return state.fov; },
     sound() { return state.sound; },
+    highDpr() { return state.highDpr; },
   };
+}
+
+function addNote(panel, text) {
+  const note = document.createElement('div');
+  note.style.cssText = 'color:#c8c8c8;font-size:12px;line-height:1.4';
+  note.textContent = text;
+  panel.append(note);
 }
 
 function addToggle(panel, name, current, onChange) {

@@ -5,6 +5,7 @@ import { createCsT } from '@shared/csT.js';
 import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
+import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
 import { createNukeWorld } from './world.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
@@ -41,6 +42,7 @@ sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 180;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.05;
+enableShadowProxyOn(sun);
 scene.add(sun);
 scene.add(sun.target);
 

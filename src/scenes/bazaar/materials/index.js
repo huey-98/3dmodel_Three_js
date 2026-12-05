@@ -36,6 +36,7 @@ export function createBazaarKit() {
   const crateBase = new THREE.MeshStandardMaterial({
     map: crateMap, color: 0xd7b48a, roughness: 0.84,
   });
+  const crateCache = new Map();
 
   const kit = {
     sand: mapped(stuccoSand, { roughness: 0.93 }),
@@ -146,8 +147,13 @@ export function createBazaarKit() {
       new THREE.MeshStandardMaterial({ color, roughness: 1 })
     )),
     crate(color) {
-      const m = crateBase.clone();
-      m.color.set(color);
+      const key = typeof color === 'number' ? color : new THREE.Color(color).getHex();
+      let m = crateCache.get(key);
+      if (!m) {
+        m = crateBase.clone();
+        m.color.set(color);
+        crateCache.set(key, m);
+      }
       return m;
     },
   };

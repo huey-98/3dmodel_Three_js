@@ -1,0 +1,376 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {
+  SHADOW_MAP_SIZE,
+  SHADOW_PROXY_LAYER,
+  bakeStaticWorld,
+  buildShadowProxy,
+  enableShadowProxyOn,
+  freezeStaticMatrices,
+  mergeStaticMeshes,
+} from '../src/shared/mergeStaticMeshes.js';
+import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
+import {
+  ANTIALIAS_DEFAULT,
+  PIXEL_RATIO_DEFAULT,
+  PIXEL_RATIO_HIGH,
+  SHADOW_MAP_DEFAULT,
+  attachPixelRatioCap,
+  setPixelRatioCap,
+} from '../src/shared/playSettings.js';
+
+function meshCount(root) {
+  let n = 0;
+  root.traverse((obj) => { if (obj.isMesh) n += 1; });
+  return n;
+}
+
+test('同材质箱子合并成一个网格，三角面数保留', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  for (let i = 0; i < 10; i += 1) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    mesh.position.set(i * 2, 0, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  const stats = mergeStaticMeshes(root);
+  assert.equal(stats.sourceMeshes, 10);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 1);
+  const merged = [];
+  root.traverse((obj) => { if (obj.isMesh) merged.push(obj); });
+  // BoxGeometry 是索引网格，合并时转成非索引：12 三角 × 3 顶点 × 10 个箱子。
+  assert.equal(merged[0].geometry.getAttribute('position').count, 10 * 36);
+  assert.equal(merged[0].geometry.getIndex(), null);
+  assert.equal(merged[0].castShadow, true);
+  assert.equal(merged[0].receiveShadow, true);
+});
+
+test('不同材质不合批；castShadow 不再拆开彩色合批', () => {
+  const root = new THREE.Group();
+  const a = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+  const b = new THREE.MeshStandardMaterial({ color: 0x00ff00 });
+  const m1 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), a);
+  const m2 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), a);
+  const m3 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), b);
+  m1.castShadow = true;
+  m2.castShadow = true;
+  m3.castShadow = true;
+  const m4 = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), a);
+  m4.castShadow = false;
+  root.add(m1, m2, m3, m4);
+  const stats = mergeStaticMeshes(root);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 2);
+});
+
+test('userData.noMerge 的网格保留，父级缩放后顶点仍在局部空间', () => {
+  const root = new THREE.Group();
+  root.scale.set(1.5, 1, 1.5);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x8899aa });
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+  keep.position.set(4, 0, 0);
+  keep.userData.noMerge = true;
+  const a = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), mat);
+  a.position.set(0, 0, 0);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 1), mat);
+  b.position.set(10, 0, 0);
+  root.add(keep, a, b);
+  mergeStaticMeshes(root);
+  assert.equal(meshCount(root), 2);
+  const merged = [];
+  root.traverse((obj) => { if (obj.isMesh && !obj.userData.noMerge) merged.push(obj); });
+  const pos = merged[0].geometry.getAttribute('position');
+  let maxX = -Infinity;
+  for (let i = 0; i < pos.count; i += 1) maxX = Math.max(maxX, pos.getX(i));
+  assert.ok(maxX > 9 && maxX < 12, `expected local x near 11, got ${maxX}`);
+});
+
+test('freezeStaticMatrices 跳过 dynamicTransform', () => {
+  const root = new THREE.Group();
+  const staticMesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  const moving = new THREE.Group();
+  moving.userData.dynamicTransform = true;
+  root.add(staticMesh, moving);
+  freezeStaticMatrices(root);
+  assert.equal(staticMesh.matrixAutoUpdate, false);
+  assert.equal(moving.matrixAutoUpdate, true);
+});
+
+test('阴影代理合并投射体并关掉原网格的 castShadow', () => {
+  const root = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({ color: 0x883333 });
+  const blue = new THREE.MeshStandardMaterial({ color: 0x334488 });
+  for (let i = 0; i < 3; i += 1) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), red);
+    a.position.x = i * 2;
+    a.castShadow = true;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), blue);
+    b.position.z = i * 2;
+    b.castShadow = true;
+    root.add(a, b);
+  }
+  bakeStaticWorld(root);
+  const proxy = root.getObjectByName('shadowProxy');
+  assert.ok(proxy);
+  assert.equal(proxy.layers.mask, 1 << SHADOW_PROXY_LAYER);
+  assert.equal(proxy.castShadow, true);
+  let casters = 0;
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.castShadow) casters += 1;
+  });
+  assert.equal(casters, 1);
+  // 纹理数组合批后两种颜色进同一网格，再加阴影代理。
+  assert.equal(meshCount(root), 2);
+});
+
+test('外观相同但不同实例的材质可以合并', () => {
+  const root = new THREE.Group();
+  for (let i = 0; i < 4; i += 1) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.8 }),
+    );
+    mesh.position.x = i * 3;
+    root.add(mesh);
+  }
+  const stats = mergeStaticMeshes(root);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 1);
+});
+
+test('direct 只合批直接子网格，不吃掉嵌套组', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x445566 });
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+  const nested = new THREE.Group();
+  nested.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+  nested.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+  root.add(nested);
+  mergeStaticMeshes(root, { direct: true });
+  assert.equal(meshCount(root), 3);
+  assert.equal(nested.children.length, 2);
+});
+
+test('默认彩色缓冲像素比是 0.32，高清档上限是 2，默认关掉抗锯齿和阴影贴图', () => {
+  assert.equal(PIXEL_RATIO_DEFAULT, 0.32);
+  assert.equal(PIXEL_RATIO_HIGH, 2);
+  assert.equal(ANTIALIAS_DEFAULT, false);
+  assert.equal(SHADOW_MAP_DEFAULT, false);
+});
+
+test('attachPixelRatioCap 包住实例方法，默认把像素比收到 0.32', () => {
+  let stored = 1.5;
+  const renderer = {
+    shadowMap: { enabled: true },
+    getPixelRatio() { return stored; },
+    setPixelRatio(value) { stored = value; },
+  };
+  attachPixelRatioCap(renderer);
+  assert.equal(renderer.shadowMap.enabled, false);
+  assert.equal(stored, 0.32);
+  renderer.setPixelRatio(2);
+  assert.equal(stored, 0.32);
+  setPixelRatioCap(PIXEL_RATIO_HIGH);
+  assert.equal(stored, PIXEL_RATIO_HIGH);
+  renderer.setPixelRatio(0.5);
+  assert.equal(stored, 0.5);
+  setPixelRatioCap(PIXEL_RATIO_DEFAULT);
+  assert.equal(stored, 0.32);
+  renderer.setPixelRatio(1.5);
+  assert.equal(stored, 0.32);
+});
+
+test('enableShadowProxyOn 缩小阴影贴图并收紧正交相机', () => {
+  const light = new THREE.DirectionalLight();
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.camera.left = -100;
+  light.shadow.camera.right = 100;
+  light.shadow.camera.top = 80;
+  light.shadow.camera.bottom = -80;
+  light.shadow.camera.near = 1;
+  light.shadow.camera.far = 200;
+  enableShadowProxyOn(light);
+  assert.equal(light.shadow.mapSize.x, SHADOW_MAP_SIZE);
+  assert.equal(light.shadow.mapSize.y, SHADOW_MAP_SIZE);
+  assert.equal(light.shadow.camera.layers.mask & (1 << SHADOW_PROXY_LAYER), 1 << SHADOW_PROXY_LAYER);
+  assert.ok(Math.abs(light.shadow.camera.left) < 100);
+  assert.ok(Math.abs(light.shadow.camera.right) < 100);
+  assert.ok(light.shadow.camera.far < 200);
+  assert.ok(light.shadow.camera.far > light.shadow.camera.near);
+});
+
+test('buildShadowProxy 少于两个投射体时不创建', () => {
+  const root = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  mesh.castShadow = true;
+  root.add(mesh);
+  assert.equal(buildShadowProxy(root), null);
+});
+
+test('相距超过图集切块的同管线箱子分成两块，近处仍合在一起', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  for (const x of [0, 2, 80, 82]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    mesh.position.set(x, 0, 0);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  const stats = atlasMergeStatic(root, { chunkSize: 24 });
+  assert.equal(stats.mergedMeshes, 2);
+  assert.equal(meshCount(root), 2);
+  const spheres = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry.boundingSphere) spheres.push(obj.geometry.boundingSphere.radius);
+  });
+  assert.ok(spheres.every((r) => r < 8), `chunk spheres should stay tight, got ${spheres}`);
+});
+
+test('超大切块的地面盒子会细分成紧包围球的多块', () => {
+  const root = new THREE.Group();
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(80, 1, 80),
+    new THREE.MeshStandardMaterial({ color: 0xc8ab77 }),
+  );
+  ground.receiveShadow = true;
+  root.add(ground);
+  const stats = atlasMergeStatic(root);
+  assert.ok(stats.mergedMeshes >= 4, `expected several chunks, got ${stats.mergedMeshes}`);
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.userData.atlasMesh) return;
+    obj.geometry.computeBoundingSphere();
+    assert.ok(obj.geometry.boundingSphere.radius < 30, obj.geometry.boundingSphere.radius);
+  });
+});
+
+test('splitGeometryByChunk 按三角形质心切开', () => {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0, 1, 0, 0, 0, 1, 0,
+    80, 0, 0, 81, 0, 0, 80, 1, 0,
+  ], 3));
+  const split = splitGeometryByChunk(geo, 24);
+  assert.equal(split.length, 2);
+  for (const part of split) {
+    part.computeBoundingSphere();
+    assert.ok(part.boundingSphere.radius < 5, part.boundingSphere.radius);
+  }
+});
+
+test('纹理数组合并把不同颜色的标准材质打进一个网格', () => {
+  const root = new THREE.Group();
+  for (const color of [0xff0000, 0x00ff00, 0x0000ff, 0xffff00, 0xff00ff]) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.4 + color * 0, metalness: 0.1 }),
+    );
+    mesh.position.x = color % 9;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  const stats = atlasMergeStatic(root);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 1);
+  const merged = root.children.find((obj) => obj.isMesh);
+  assert.ok(merged.geometry.getAttribute('texLayer'));
+  assert.ok(merged.geometry.getAttribute('color'));
+  assert.ok(merged.geometry.getAttribute('matProps'));
+  assert.equal(merged.material.map.isDataTexture, true);
+  assert.equal(merged.material.map.isDataArrayTexture, undefined);
+  assert.equal(merged.material.isMeshBasicMaterial, true);
+  assert.equal(merged.receiveShadow, false);
+});
+
+test('大块静态不透明图集不收阴影，镂空小物件仍收', () => {
+  const root = new THREE.Group();
+  const opaque = new THREE.Mesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({ color: 0xc8ab77 }),
+  );
+  opaque.receiveShadow = true;
+  const cut = new THREE.Mesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({ color: 0x889966, alphaTest: 0.45, transparent: false }),
+  );
+  cut.receiveShadow = true;
+  cut.position.x = 2;
+  root.add(opaque, cut);
+  atlasMergeStatic(root);
+  const meshes = [];
+  root.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+  const op = meshes.find((mesh) => mesh.name.startsWith('atlas:std|opaque'));
+  const ct = meshes.find((mesh) => mesh.name.startsWith('atlas:std|cutout'));
+  assert.equal(op.receiveShadow, false);
+  assert.equal(op.material.isMeshBasicMaterial, true);
+  assert.equal(ct.receiveShadow, true);
+  assert.equal(ct.material.isMeshStandardMaterial, true);
+});
+
+test('标准材质与 MeshBasic 远景分成两条管线', () => {
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: 0x8899aa })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color: 0x112233 })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0xb99a66 })));
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 0xc4a06e })));
+  const stats = atlasMergeStatic(root);
+  assert.equal(stats.mergedMeshes, 2);
+  assert.equal(meshCount(root), 2);
+});
+
+test('角色关节打成一张蒙皮图集网格', () => {
+  const root = new THREE.Group();
+  const hip = new THREE.Group();
+  const chest = new THREE.Group();
+  chest.position.y = 1;
+  root.add(hip, chest);
+  hip.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x334422 })));
+  chest.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x886644 })));
+  const skin = bakeRiggedCharacter(root);
+  assert.ok(skin);
+  assert.equal(meshCount(root), 1);
+  assert.equal(skin.bones.length, 2);
+  assert.ok(root.children.some((obj) => obj.isMesh && obj.customDepthMaterial));
+  chest.rotation.z = 0.4;
+  skin.update();
+});
+
+test('顶点动画网格合并后仍按区间改 Y', () => {
+  const root = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 2, 2), new THREE.MeshStandardMaterial({
+    color: 0xc6b27a,
+    side: THREE.DoubleSide,
+    alphaTest: 0.45,
+  }));
+  const b = new THREE.Mesh(new THREE.PlaneGeometry(1, 3, 2, 2), new THREE.MeshStandardMaterial({
+    color: 0x889966,
+    side: THREE.DoubleSide,
+  }));
+  a.position.y = 2;
+  b.position.x = 3;
+  root.add(a, b);
+  const animated = [
+    { mode: 'tarp', geo: a.geometry, base: Float32Array.from(a.geometry.attributes.position.array) },
+    {
+      mode: 'cloth',
+      geo: b.geometry,
+      base: Float32Array.from(b.geometry.attributes.position.array),
+      weights: new Float32Array(b.geometry.attributes.position.count).fill(1),
+    },
+  ];
+  bakeVertexAnimated(root, animated);
+  assert.equal(meshCount(root), 1);
+  assert.equal(animated[0].geo, animated[1].geo);
+  assert.ok(animated[0].count > 0);
+  assert.equal(animated[0].offset, 0);
+  assert.ok(animated[1].offset >= animated[0].count);
+  const pos = animated[0].geo.attributes.position;
+  const y0 = pos.getY(animated[0].offset);
+  pos.setY(animated[0].offset, animated[0].base[1] + 0.5);
+  assert.notEqual(pos.getY(animated[0].offset), y0);
+});

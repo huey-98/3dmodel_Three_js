@@ -106,19 +106,15 @@ function midStreetDressing(ctx) {
 
   const a = new THREE.Vector3(-1.4, CT_Y + 4.75, 18.5);
   const b = new THREE.Vector3(2.4, MID_Y + 6.35, 48);
-  addWire(group, a, b, 1.6);
-  addWire(group, new THREE.Vector3(2.4, MID_Y + 6.35, 48), new THREE.Vector3(8.2, A_SMALL_Y + 6.7, 39.4), 0.9);
+  addWire(group, a, b, 1.6, kit.wire);
+  addWire(group, new THREE.Vector3(2.4, MID_Y + 6.35, 48), new THREE.Vector3(8.2, A_SMALL_Y + 6.7, 39.4), 0.9, kit.wire);
 }
 
-function addWire(group, p0, p1, sag) {
+function addWire(group, p0, p1, sag, mat) {
   const curve = new THREE.QuadraticBezierCurve3(
     p0,
     new THREE.Vector3((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - sag, (p0.z + p1.z) / 2),
     p1,
   );
-  const mesh = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 12, 0.022, 4, false),
-    new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.8 }),
-  );
-  group.add(mesh);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.022, 4, false), mat));
 }

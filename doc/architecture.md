@@ -14,8 +14,10 @@ src/shared/
   canvasTex.js             共用的 CanvasTexture 助手
   csT.js                   公共角色与动画
   firstPerson.js           第一人称切换、鼠标转向和准星
-  playSettings.js          移动速度、鼠标灵敏度、第一人称视野和音效开关
+  playSettings.js          移动速度、鼠标灵敏度、第一人称视野、高清画质、阴影贴图说明和音效开关
   perfStats.js             ?stats 性能面板
+  mergeStaticMeshes.js     静态网格合批与阴影代理
+  atlasMerge.js            2D 图集合批、角色/树冠蒙皮
   worldTrace.js            只查地图几何的射线助手
   shotResult.js            一次开火的 miss / wall / enemy 三态结算
   combat/                  波次防守：状态机、敌人、波次队列、特效、音效、HUD
@@ -52,7 +54,9 @@ src/scenes/nuke/
 
 ## 渲染约定
 
-三个场景都使用有抗锯齿的 `WebGLRenderer`，像素比最高 2，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。光照为半球光加定向光，主光使用 2048×2048 阴影贴图。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+三个场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。光照为半球光加定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 在 `getContext` 里把抗锯齿关掉，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 0.32，测量和未开「高清画质」时是 DPR 0.32（1280×720 视口下约 410×230）；设置里打开后可升到 `min(devicePixelRatio, 2)`。不低于 0.32。设置面板有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+
+世界组装完成后调用 `bakeStaticWorld()`：先把原来会投影的几何合成第 1 层上的阴影代理（树冠和篷布按静止姿态打进代理），再把不同贴图打进一张 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic；镂空、半透明和蒙皮保持 Standard，仍可收阴影。标准不透明管线再按 24 米 XZ 切块，让视锥裁掉屏幕外的几何。棕榈树冠合成一张蒙皮网格，树冠 Group 当骨骼；篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机仍只看第 0 层；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认关掉抗锯齿。彩色缓冲默认 DPR 0.32。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
 
 ## 性能面板
 
@@ -69,7 +73,7 @@ src/scenes/nuke/
 | V | 在第一人称和第三人称之间切换 |
 | 鼠标拖拽 / 滚轮 | 第三人称旋转或缩放轨道相机 |
 
-方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°）。第三人称视野不变。音效开关只在荒漠迷城显示，默认关闭；炙热沙城和核子危机隐藏这项。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。
+方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°），以及「高清画质」（默认关，DPR 0.32；打开后 `min(devicePixelRatio, 2)`）。面板注明阴影贴图已关、不可开。第三人称视野不变。音效开关只在荒漠迷城显示，默认关闭；炙热沙城与核子危机隐藏这项。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。
 
 第三人称每帧把轨道目标设到角色附近，相机跟着平移。荒漠迷城关闭轨道平移；炙热沙城与核子危机未关闭，但跟随逻辑会重新把目标设到角色附近。三个场景都只对已登记的房间执行第三人称相机裁剪，具体规则见各场景文档。
 

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 import { canvasTex } from '@shared/canvasTex.js';
+import { mergeStaticMeshes } from '@shared/mergeStaticMeshes.js';
+import { bakeRiggedCharacter } from '@shared/atlasMerge.js';
 
 // 按 .screenshots/cs_CT 的正面、背面、两侧和两个斜侧视角拼的 CT 干员。
 // 面朝局部 +Z。外层 group 管位移、朝向和跳跃；胸腔组只管呼吸和走路扭转。
@@ -165,6 +167,9 @@ function buildLeg(rig, materials, side) {
     false,
   );
   laces.renderOrder = 2;
+  mergeStaticMeshes(hip, { direct: true });
+  mergeStaticMeshes(knee, { direct: true });
+  mergeStaticMeshes(ankle, { direct: true });
 
   return { hip, knee, ankle };
 }
@@ -199,6 +204,7 @@ function buildTorso(chest, materials) {
   put(chest, new THREE.CylinderGeometry(0.065, 0.08, 0.1, 16), materials.navy, 0, 1.52, 0.01);
   put(chest, new THREE.BoxGeometry(0.11, 0.08, 0.03), materials.navy, 0, 1.54, 0.07);
   put(chest, new THREE.BoxGeometry(0.06, 0.045, 0.03), materials.skin, 0, 1.56, -0.055);
+  mergeStaticMeshes(chest);
 }
 
 function buildHead(chest, materials) {
@@ -222,6 +228,7 @@ function buildHead(chest, materials) {
     ear.scale.set(0.7, 1.05, 0.95);
     put(chest, new THREE.BoxGeometry(0.035, 0.06, 0.08), materials.visor, side * 0.1, 1.64, 0.09, 0, 0, 0, false);
   }
+  mergeStaticMeshes(chest, { direct: true });
 }
 
 function buildRifle(chest, materials) {
@@ -295,6 +302,7 @@ function buildRifle(chest, materials) {
   const gloveGeo = new THREE.BoxGeometry(0.09, 0.08, 0.08);
   put(rifle, gloveGeo, materials.glove, -0.02, -0.055, 0.01);
   put(rifle, gloveGeo, materials.glove, 0.24, -0.01, 0.015);
+  mergeStaticMeshes(rifle, { direct: true });
 
   return { weapon, grip, support, muzzle: muzzlePoint };
 }
@@ -443,6 +451,8 @@ export function createCtOperator({ palette = 'ct' } = {}) {
   let swing = 0;
   let time = 0;
 
+  const skin = bakeRiggedCharacter(group);
+
   function update(dt, moving) {
     time += dt;
     const targetAmp = moving ? 0.62 : 0;
@@ -467,6 +477,7 @@ export function createCtOperator({ palette = 'ct' } = {}) {
     rifle.weapon.rotation.x += aimPitch;
     rifle.weapon.position.x = -kick * 0.035;
     kick = Math.max(0, kick - dt * 6);
+    if (skin) skin.update();
   }
 
   // 敌人用：把胸前的枪抬到俯仰角，朝上方阳台或下方的玩家瞄准。
