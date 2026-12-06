@@ -1,14 +1,13 @@
 // 道具层：CS2 点位掩体。箱堆/车/沙袋/脚手架/灯火/包点喷图。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, B2_CEIL_Y, MID_Y, GARDEN_Y, LONG_Y, NS_INSERT } from '../layout.js';
+import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, B2_CEIL_Y, MID_Y, T_Y, LONG_Y, NS_INSERT } from '../layout.js';
 
 const PALMS = [
-  [-34, 70 + NS_INSERT, GARDEN_Y],
   [32.15, ADOOR_S_Z + 2.4, LONG_Y],   // A 门南脸外，对照空地外立面右侧棕榈
 ];
 const BARRELS = [
-  [-25, 8, B_Y], [40, 36, LONG_Y], [12, 10, CT_Y],
+  [40, 36, LONG_Y], [12, 10, CT_Y],
   [-31, 44, B2_Y], [-19, 30.6, B1_Y], [-20.2, 31.2, B1_Y],
   [33.15, ADOOR_N_Z - 1.65, LONG_Y],  // A 门北脸外，对照北门外左侧油桶
 ];
@@ -18,10 +17,9 @@ const LAMPS = [
   { x: -20.5, y: 2.55, z: 37.5 },
   { x: -4, y: 3.9, z: 28, g: MID_Y },
   // 警家南出口外原灯柱 (18,2.4,18) 已按要求清走
-  { x: -23, y: 5.4, z: 10, g: B_Y },
   // A 包点字母旁原灯柱 (40, A_PLAT_Y+2.4, 10) 已按要求清走
   { x: 43, y: 4.4, z: 40, g: LONG_Y },
-  { x: -30, y: 3.4, z: 62 + NS_INSERT, g: GARDEN_Y },
+  { x: -23, y: T_Y + 3.4, z: 62 + NS_INSERT, g: T_Y },
 ];
 
 const BARREL_GEO = new THREE.CylinderGeometry(0.42, 0.42, 1.05, 12);
@@ -31,37 +29,33 @@ const CAR_CABIN_GEO = new THREE.BoxGeometry(1.7, 0.62, 2.2);
 const CAR_WHEEL_GEO = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
 const FROND_GEO = new THREE.PlaneGeometry(2.6, 0.55);
 const NUT_GEO = new THREE.SphereGeometry(0.22, 8, 6);
+const B_CAR_GLASS = new THREE.MeshStandardMaterial({ color: 0x38545a, roughness: 0.38, metalness: 0.18 });
+const B_CAR_LAMP = new THREE.MeshStandardMaterial({ color: 0xd6c99c, roughness: 0.55, metalness: 0.08 });
 
 export function buildProps(ctx) {
-  const { kit, box, solid, crate, platform, whiteBlueCrate, group } = ctx;
+  const { kit, box, solid, crate, whiteBlueCrate, group } = ctx;
 
   const letterGeo = new THREE.PlaneGeometry(7, 7);
   const decalA = new THREE.Mesh(letterGeo, kit.letter);
   decalA.rotation.x = -Math.PI / 2; decalA.position.set(28, A_PLAT_Y + 0.03, 8); group.add(decalA);
-  const decalB = new THREE.Mesh(letterGeo, kit.letterB);
-  decalB.rotation.x = -Math.PI / 2; decalB.position.set(-19, B_Y + 0.03, 14); group.add(decalB);
+  const groundLetterB = kit.letterB.clone();
+  groundLetterB.color.set(0xb87959);
+  const decalB = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), groundLetterB);
+  decalB.rotation.x = -Math.PI / 2; decalB.position.set(-19, B_Y + 0.035, 14); group.add(decalB);
 
   // A 包点三个白箱蓝顶。A 字 7×7 在 (28,8)：左缘 x=24.5，右下角 (31.5,11.5)
   whiteBlueCrate(1.55, 24.5, 6.5, A_PLAT_Y);   // 左边，盖住方框左缘北段
   whiteBlueCrate(1.55, 24.5, 8.15, A_PLAT_Y);  // 左边，盖住方框左缘南段
   whiteBlueCrate(1.55, 30.95, 10.95, A_PLAT_Y); // 右下角
 
-  crate(1.4, -23, 18, B_Y);
-  crate(1.6, -21, 16, B_Y);
-  crate(1.2, -17, 8, B_Y);
-  crate(1.2, -25, 7, B_Y);
-  addCar(ctx, -15, 10, B_Y, 0.5);
+  // 白车靠 B 洞东侧的南墙停放，车头朝向洞口。
+  addCar(ctx, -28.65, 20.72, B_Y, -Math.PI / 2, true);
   woodFence(ctx, -13, 18, B_Y, 6);
 
   // B1 底层掩体：从中门沿通道望进去有东西读深度，靠旋转楼梯一侧留出通路
   crate(1.4, -14.4, 38.6, B1_Y);
   crate(1.1, -15.9, 38.9, B1_Y);
   box(0.3, 2.2, 0.3, kit.beam, -21.6, B1_Y + 1.1, 29.2);
-
-  box(0.3, 2.6, 0.3, kit.beam, -8.4, CT_Y + 1.3, 8.2);
-  box(0.3, 2.6, 0.3, kit.beam, -6.2, CT_Y + 1.3, 8.2);
-  box(2.6, 0.16, 1.4, kit.wood, -7.3, CT_Y + 1.7, 8.5);
-  platform(-8.6, -6.0, 7.8, 9.2, CT_Y + 1.78, CT_Y);
 
   addCar(ctx, 40, 34, LONG_Y, 0.15);
   addCar(ctx, 23.5, 71 + NS_INSERT, LONG_Y, 0.35);
@@ -103,11 +97,18 @@ function sandbagStack(ctx, x, z, y) {
 
 function woodFence(ctx, x, z, y, len) {
   const { kit, box, solid } = ctx;
-  box(len, 1.1, 0.16, kit.wood, x, y + 0.55, z);
+  // 上下木梁配竖板与间隔柱，碰撞仍沿用原外廓。
+  box(len, 0.16, 0.2, kit.beam, x, y + 0.18, z);
+  box(len, 0.16, 0.2, kit.beam, x, y + 1.02, z);
+  for (let i = 1; i < 12; i++) {
+    const px = x - len / 2 + i * len / 12;
+    box(0.12, 0.72, 0.16, i % 3 === 0 ? kit.ochre : kit.wood, px, y + 0.59, z);
+  }
+  for (const px of [x - len / 2 + 0.1, x, x + len / 2 - 0.1]) box(0.2, 1.1, 0.2, kit.beam, px, y + 0.55, z);
   solid(x - len / 2, x + len / 2, z - 0.2, z + 0.2);
 }
 
-function addCar(ctx, x, z, y, yaw) {
+function addCar(ctx, x, z, y, yaw, bSite = false) {
   const { kit, group, solid } = ctx;
   const car = new THREE.Group();
   const body = new THREE.Mesh(CAR_BODY_GEO, kit.carBody);
@@ -115,6 +116,26 @@ function addCar(ctx, x, z, y, yaw) {
   const cabin = new THREE.Mesh(CAR_CABIN_GEO, kit.carBody);
   cabin.position.set(0, 1.2, -0.3);
   car.add(body, cabin);
+  if (bSite) {
+    const windshieldGeo = new THREE.PlaneGeometry(1.38, 0.3);
+    const windshield = new THREE.Mesh(windshieldGeo, B_CAR_GLASS);
+    windshield.position.set(0, 1.2, 0.806);
+    const rearWindow = new THREE.Mesh(windshieldGeo, B_CAR_GLASS);
+    rearWindow.position.set(0, 1.2, -1.406);
+    rearWindow.rotation.y = Math.PI;
+    car.add(windshield, rearWindow);
+    const paneGeo = new THREE.PlaneGeometry(0.72, 0.28);
+    const lampGeo = new THREE.PlaneGeometry(0.3, 0.13);
+    for (const side of [-1, 1]) {
+      const pane = new THREE.Mesh(paneGeo, B_CAR_GLASS);
+      pane.rotation.y = side * Math.PI / 2;
+      pane.position.set(side * 0.856, 1.2, -0.3);
+      car.add(pane);
+      const lamp = new THREE.Mesh(lampGeo, B_CAR_LAMP);
+      lamp.position.set(side * 0.55, 0.76, 2.204);
+      car.add(lamp);
+    }
+  }
   for (const [wx, wz] of [[-0.95, 1.4], [0.95, 1.4], [-0.95, -1.4], [0.95, -1.4]]) {
     const wheel = new THREE.Mesh(CAR_WHEEL_GEO, kit.carWheel);
     wheel.rotation.z = Math.PI / 2; wheel.position.set(wx, 0.4, wz); car.add(wheel);

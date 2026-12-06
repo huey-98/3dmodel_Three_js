@@ -5,6 +5,7 @@ import { createDust2Kit } from './materials.js';
 import { createWorldHelpers } from './world/helpers.js';
 import { buildFloors } from './world/floors.js';
 import { buildWalls } from './world/walls.js';
+import { buildBSite } from './world/bsite.js';
 import { buildASite } from './world/asite.js';
 import { buildCtSpawn } from './world/ctspawn.js';
 import { buildMid } from './world/mid.js';
@@ -33,6 +34,7 @@ export function createDust2World() {
   buildFloors(ctx);
   buildWalls(ctx);
   buildASite(ctx);
+  buildBSite(ctx);
   buildCtSpawn(ctx);
   buildMid(ctx);
   buildShort(ctx);

@@ -1,6 +1,6 @@
 // 炙热沙城二（Dust2）· 按 CS2 官方雷达走位。X 东、Z 南、Y 上；雷达北=z 小。
 // 雷达上的黑色区域是封闭楼体。三条主路：后花园→B2→B；暗道→中路→中门→沙地；A 门→A 大→A 包点。
-// 匪家往西下后花园；往东是缓下坡，坡顶西缘与暗道西界 x=-5 对齐，向东 20 m 降到空地（Outside Long）。
+// 匪家往西同高接 T 平台，平台北侧坡道下后花园；往东是缓下坡，坡顶西缘与暗道西界 x=-5 对齐，向东 20 m 降到空地（Outside Long）。
 // 空地是枢纽广场（标高同 A 大 +0.8）：北沿 z=ADOOR_S_Z 就是 A 门楼南脸，西面铺面楼 + Top Mid 开口，
 // 南面是匪家东斜坡落地，东墙贴 A 大/A 坑西沿。A 门是南北双门、中间通道的门楼：南门朝广场、
 // 北门朝门厅小院（半开扇朝外），两门都半开；出北门后向东转入 A 大。
@@ -59,8 +59,13 @@ export const FLOORS = [
   // 匪家平台收窄到 x[-10,-5]：东缘与暗道西侧楼东脸、东斜坡坡顶西缘齐平 x=-5。
   // 南侧 x>15 或坡端以外再接 ROAD_Y；x∈[-5,15]、z∈[SZ(68),SZ(84)] 由东斜坡独占，不铺平楼板
   { x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
-  { x0: -42, x1: -18, z0: SZ(56), z1: SZ(80), top: GARDEN_Y, kind: 'sand', deep: true },
-  { x0: -18, x1: -16, z0: SZ(56), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
+  // T 平台与匪家同高；北侧留出向后花园下降的坡道。
+  { x0: -18, x1: -10, z0: SZ(68), z1: SZ(84), top: T_Y, kind: 'road', deep: true },
+  { x0: -42, x1: -18, z0: SZ(74), z1: SZ(80), top: T_Y, kind: 'road', deep: true },
+  { x0: -42, x1: -18, z0: SZ(50), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
+  // 坡道东侧的平台一直延伸到建筑西墙，与 T 平台等高。
+  { x0: -31, x1: -18, z0: SZ(60), z1: SZ(74), top: T_Y, kind: 'road', deep: true },
+  { x0: -18, x1: -16, z0: SZ(54), z1: SZ(60), top: GARDEN_Y, kind: 'sand', deep: true },
   // 暗道：西侧楼东脸 x=-5 与铺面楼西脸 x=0 之间的小道，整条拉平到 +0.8。
   // 原来 z[SZ(64),SZ(68)] 是 0 的平段、z[SZ(56),SZ(64)] 是 0→+1.2 的缓坡，
   // 现在合成一块楼板，不再有落差和斜坡。
@@ -87,8 +92,12 @@ export const FLOORS = [
   { x0: 8, x1: 10, z0: SZ(53), z1: SZ(56), top: MID_S_Y, kind: 'road', deep: true },
   // A 门北侧空地 + 门楼通道（出北门向东转入 A 大）
   { x0: 26, x1: LONG_X0, z0: ADOOR_YARD_Z0, z1: ADOOR_S_Z, top: LONG_Y, kind: 'cobble', deep: true },
-  { x0: -33, x1: -27, z0: 22, z1: SZ(52), top: B2_Y, kind: 'cave', deep: true },
-  { x0: -23, x1: -11, z0: 28, z1: 40, top: B1_Y, kind: 'cobble', deep: true },
+  // 上层隧道东接楼梯，西侧向北转入 B 洞；南口与其成 T 字。
+  { x0: -39, x1: -27, z0: 36, z1: 48, top: B2_Y, kind: 'cave', deep: true },
+  { x0: -33, x1: -27, z0: 48, z1: SZ(46), top: B2_Y, kind: 'cave', deep: true },
+  { x0: -37, x1: -33, z0: 24, z1: 36, top: B2_Y, kind: 'cave', deep: true },
+  { x0: -23, x1: -11, z0: 28, z1: 36, top: B1_Y, kind: 'cobble', deep: true },
+  { x0: -19, x1: -11, z0: 36, z1: 40, top: B1_Y, kind: 'cobble', deep: true },
   // B1 西端落地，走到尽头后向南进入扇形楼梯。
   { x0: -27, x1: -23, z0: 31, z1: 36, top: B1_Y, kind: 'cobble', deep: true },
   { x0: -31, x1: -9, z0: 4, z1: 22, top: B_Y, kind: 'cobble', deep: false, bottom: -1.0 },
@@ -132,11 +141,12 @@ export const STAIRS = [
 ];
 
 export const RAMPS = [
-  { x0: -18, x1: -10, z0: SZ(68), z1: SZ(80), from: T_Y, to: GARDEN_Y, dir: '-x' },
+  // T 平台向北下降到 B2 洞口前的后花园。
+  { x0: -42, x1: -31, z0: SZ(60), z1: SZ(74), from: T_Y, to: GARDEN_Y, dir: '-z' },
   // 东斜坡：自暗道西侧楼东脸 x=-5 起向东 20 m 降到空地（同 A 大标高），南北铺满匪家平台东缘
   { x0: -5, x1: 15, z0: SZ(68), z1: SZ(84), from: T_Y, to: LONG_Y, dir: 'x' },
-  { x0: -33, x1: -27, z0: SZ(52), z1: SZ(56), from: B2_Y, to: GARDEN_Y, dir: 'z' },
-  { x0: -33, x1: -27, z0: 20, z1: 24, from: B2_Y, to: B_Y, dir: '-z' },
+  { x0: -33, x1: -27, z0: SZ(46), z1: SZ(50), from: B2_Y, to: GARDEN_Y, dir: 'z' },
+  { x0: -37, x1: -33, z0: 20, z1: 24, from: B2_Y, to: B_Y, dir: '-z' },
   { x0: -9, x1: -1, z0: 12, z1: 20, from: B_Y, to: CT_Y, dir: 'x' },
   { x0: 8, x1: SHORT_X1, z0: SZ(56), z1: SZ(59), from: MID_S_Y, to: A_SMALL_Y, dir: '-z' },
   { x0: -13, x1: -5, z0: 28, z1: 36, from: MID_N_Y, to: B1_Y, dir: '-x' },
@@ -168,11 +178,13 @@ export const WALLS = [
 ];
 
 export const MASS = [
-  { x0: -27, x1: -23, z0: 24, z1: 30, top: B2_CEIL_Y + 0.6 },
-  { x0: -37, x1: -33, z0: 22, z1: SZ(56), top: B2_CEIL_Y + 0.6 },
-  { x0: -27, x1: -23, z0: 30, z1: 31, top: B2_CEIL_Y + 0.6 },
-  { x0: -27, x1: -23, z0: 40, z1: SZ(56), top: B2_CEIL_Y + 0.6 },
-  { x0: -23, x1: -11, z0: 40, z1: SZ(56) },
+  // 上层隧道与 B 洞入口之间的墙体，北向通道留在 x[-37,-33]。
+  { x0: -42, x1: -37, z0: 22, z1: 36, top: B2_CEIL_Y + 0.6 },
+  { x0: -33, x1: -27, z0: 22, z1: 36, top: B2_CEIL_Y + 0.6 },
+  { x0: -42, x1: -39, z0: 36, z1: 48, top: B2_CEIL_Y + 0.6 },
+  { x0: -42, x1: -33, z0: 48, z1: SZ(50), top: B2_CEIL_Y + 0.6 },
+  { x0: -27, x1: -23, z0: 24, z1: 31, top: B2_CEIL_Y + 0.6 },
+  { x0: -27, x1: -11, z0: 40, z1: SZ(50), top: B2_CEIL_Y + 0.6 },
   { x0: -11, x1: -5, z0: 36, z1: SZ(56) },
   { x0: -11, x1: -5, z0: 22, z1: 28 },
   // 暗道西侧楼：原来 x[-18,0] z[60,68] 与北侧 x[-11,-5] z[56,66] 两栋合并成一栋，
@@ -203,28 +215,36 @@ export const MASS = [
 export const T_BRIDGE = { x0: -5, x1: 0, z0: SZ(61), z1: SZ(65), top: 7.6, thick: 0.55 };
 
 export const CEILS = [
-  { x0: -33, x1: -27, z0: 28, z1: SZ(52), bottom: B2_CEIL_Y, kind: 'cave', room: true },
-  { x0: -27, x1: -23, z0: 31, z1: 40, bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -39, x1: -27, z0: 36, z1: 48, bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -33, x1: -27, z0: 48, z1: SZ(46), bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -37, x1: -33, z0: 24, z1: 36, bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -27, x1: -19, z0: 36, z1: 40, bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -27, x1: -23, z0: 31, z1: 36, bottom: B2_CEIL_Y, kind: 'cave', room: true },
   // 暗道北巷顶棚已按要求拆除，暗道改为露天
   // B1 入口通道顶与 B1 顶板：把中门到 B1 的下行段封成室内，视线和灯一路照进底层
   { x0: -11.1, x1: -4.66, z0: 27.98, z1: 36.02, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
-  { x0: -23, x1: -11.0, z0: 27.9, z1: 40.1, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
+  { x0: -23, x1: -11.0, z0: 27.9, z1: 36, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
+  { x0: -19, x1: -11.0, z0: 36, z1: 40.1, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
   // A 门楼通道顶棚
   { x0: 26.1, x1: 33.9, z0: ADOOR_N_Z + 0.1, z1: ADOOR_S_Z + 0.3, bottom: LONG_Y + 5.15, kind: 'cobble', room: true },
 ];
 
 export const ROOMS = [
-  { x0: -33, x1: -27, z0: 28, z1: SZ(52), y0: GARDEN_Y, y1: B2_CEIL_Y },
-  { x0: -27, x1: -23, z0: 31, z1: 40, y0: B1_Y, y1: B2_CEIL_Y },
+  { x0: -39, x1: -27, z0: 36, z1: 48, y0: GARDEN_Y, y1: B2_CEIL_Y },
+  { x0: -33, x1: -27, z0: 48, z1: SZ(46), y0: GARDEN_Y, y1: B2_CEIL_Y },
+  { x0: -37, x1: -33, z0: 24, z1: 36, y0: GARDEN_Y, y1: B2_CEIL_Y },
+  { x0: -27, x1: -23, z0: 31, z1: 36, y0: B1_Y, y1: B2_CEIL_Y },
+  { x0: -27, x1: -19, z0: 36, z1: 40, y0: B1_Y, y1: B2_CEIL_Y },
   { x0: 10, x1: 21.4, z0: 4, z1: 16.4, y0: CT_Y, y1: CT_Y + 4.05 },
   { x0: -11.1, x1: -4.6, z0: 27.9, z1: 36.1, y0: B1_Y, y1: MID_N_Y + 3.8 },   // B1 入口通道
-  { x0: -23, x1: -11, z0: 28, z1: 40, y0: B1_Y, y1: MID_N_Y + 3.8 },          // B1
+  { x0: -23, x1: -11, z0: 28, z1: 36, y0: B1_Y, y1: MID_N_Y + 3.8 },
+  { x0: -19, x1: -11, z0: 36, z1: 40, y0: B1_Y, y1: MID_N_Y + 3.8 },          // B1
   { x0: 26.1, x1: 33.9, z0: ADOOR_N_Z + 0.1, z1: ADOOR_S_Z + 0.3, y0: LONG_Y, y1: LONG_Y + 5.15 }, // A 门楼
 ];
 
 export const SPAWNS = {
   t: { x: -4, y: T_Y, z: SZ(76), yaw: Math.PI, label: '匪家' },
-  garden: { x: -28, y: GARDEN_Y, z: SZ(66), yaw: Math.PI, label: '后花园' },
+  garden: { x: -28, y: GARDEN_Y, z: SZ(58), yaw: Math.PI, label: '后花园' },
   b2: { x: -30, y: B2_Y, z: 38, yaw: Math.PI, label: 'B2' },
   b: { x: -19, y: B_Y, z: 14, yaw: 0, label: 'B 包点' },
   b1: { x: -17, y: B1_Y, z: 34, yaw: 0, label: 'B1' },
@@ -242,16 +262,22 @@ export const SPAWNS = {
 
 export const ZONES = [
   { name: '匪家', x0: -10, x1: -5, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
+  { name: 'T 平台', x0: -42, x1: -10, z0: SZ(74), z1: SZ(80), y0: 2.4, y1: 4.4 },
+  { name: 'T 平台', x0: -31, x1: -18, z0: SZ(60), z1: SZ(74), y0: 2.4, y1: 4.4 },
+  { name: 'T 平台', x0: -18, x1: -10, z0: SZ(68), z1: SZ(84), y0: 2.4, y1: 4.4 },
+  { name: 'T 坡道', x0: -42, x1: -31, z0: SZ(60), z1: SZ(74), y0: -0.8, y1: 4.4 },
   { name: '东斜坡', x0: -5, x1: 15, z0: SZ(68), z1: SZ(84), y0: 0.2, y1: 4.2 },
-  { name: '后花园', x0: -42, x1: -16, z0: SZ(56), z1: SZ(80), y0: -0.8, y1: 1.2 },
-  { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: SZ(56), y0: 0, y1: 2.4 },
-  { name: '旋转楼梯', x0: -27, x1: -23, z0: 36, z1: 40, y0: -2.4, y1: 2.4 },
+  { name: '后花园', x0: -42, x1: -16, z0: SZ(50), z1: SZ(80), y0: -0.8, y1: 1.2 },
+  { name: 'B2/B 通', x0: -39, x1: -27, z0: 36, z1: 48, y0: 0, y1: 2.4 },
+  { name: 'B2/B 通', x0: -33, x1: -27, z0: 48, z1: SZ(50), y0: 0, y1: 2.4 },
+  { name: 'B 洞通道', x0: -37, x1: -33, z0: 24, z1: 36, y0: 0, y1: 2.4 },
+  { name: '旋转楼梯', x0: -27, x1: -19, z0: 36, z1: 40, y0: -2.4, y1: 2.4 },
   { name: 'B1', x0: -23, x1: -11, z0: 28, z1: 40, y0: -2.4, y1: -0.4 },
   { name: 'B1 入口', x0: -13, x1: -5, z0: 28, z1: 36, y0: -2.4, y1: 1.2 },
-  { name: 'B 洞', x0: -33, x1: -27, z0: 20, z1: 24, y0: 0.8, y1: 3.4 },
+  { name: 'B 洞', x0: -37, x1: -33, z0: 20, z1: 24, y0: 0.8, y1: 3.4 },
   { name: 'B 包点', x0: -31, x1: -9, z0: 4, z1: 22, y0: 1.2, y1: 3.4 },
   { name: 'B 门', x0: -11, x1: -5, z0: 12, z1: 20, y0: -1.4, y1: 3.4 },
-  { name: 'B 窗', x0: -11, x1: -5, z0: 6, z1: 11, y0: -1.4, y1: 3.4 },
+  { name: 'B 窗', x0: -11, x1: -5, z0: 6, z1: 11, y0: -1.4, y1: 4.4 },
   { name: '沙地', x0: -9, x1: 10, z0: 4, z1: 26, y0: -1.8, y1: 0.4 },
   { name: '警家', x0: 10, x1: 21.2, z0: 4, z1: 16, y0: -1.8, y1: 2.4 },
   // 与警家同一层、露天相接的楼北巷。新楼（asite.backBlock）压掉 z>26 那一片后只剩北侧一条。

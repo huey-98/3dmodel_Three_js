@@ -1,6 +1,6 @@
 // 大门构件：中门 / B 门为金属半开；A 门是南北双门木门半开、中间加长通道的门楼
 // （南扇开进通道，北扇朝门外空地）；其余洞口为石拱门套。
-import { ADOOR_N_Z, ADOOR_S_Z, B2_Y, B_Y, LONG_Y, GARDEN_Y, MID_N_Y, NS_INSERT, VOID_Y } from '../layout.js';
+import { ADOOR_N_Z, ADOOR_S_Z, B2_Y, B_Y, LONG_Y, MID_N_Y, NS_INSERT, VOID_Y } from '../layout.js';
 
 const DOOR_H = 4.3;
 
@@ -138,11 +138,11 @@ function placeDoorAlfiz(ctx, cx, zFace, y0, rotY) {
 }
 
 export function buildDoors(ctx) {
-  const { kit, archGate, box } = ctx;
+  const { kit, archGate } = ctx;
   halfClosedDoor(ctx, 'x', 26, -4, 4, 1, MID_N_Y, kit.metalDoor);
   longDoorsBuilding(ctx);
   halfClosedDoor(ctx, 'z', -9, 12, 20, 1, B_Y, kit.metalDoor);
-  box(0.4, 2.2, 5.2, kit.mass, -9.1, B_Y + 3.2, 8.5);
-  archGate(-30, 24, 5.7, 4.6, 0.7, 'z', kit.caveWall, B2_Y);
-  archGate(-31, 56 + NS_INSERT, 8, 4.4, 0.7, 'z', kit.caveWall, GARDEN_Y);
+  archGate(-35, 24, 3.7, 4.6, 0.7, 'z', kit.caveWall, B2_Y);
+  archGate(-35, 36, 3.7, 4.6, 0.7, 'z', kit.caveWall, B2_Y);
+  archGate(-30, 46 + NS_INSERT, 5.7, 4.6, 0.7, 'z', kit.caveWall, B2_Y);
 }

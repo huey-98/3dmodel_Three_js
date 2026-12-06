@@ -1,6 +1,6 @@
 // 多层地面系统：FLOORS 楼板、STAIRS 自动踏步、CEILS 顶棚、MASS 楼体。
 import * as THREE from 'three';
-import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B1_Y, B2_Y, B2_CEIL_Y, NS_INSERT } from '../layout.js';
+import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B1_Y, B2_Y, B2_CEIL_Y } from '../layout.js';
 
 const KIND_MAT = { road: 'road', sand: 'dirt', cobble: 'cobble', cave: 'cave', wood: 'wood', apt: 'apt', asphalt: 'asphalt' };
 
@@ -17,11 +17,11 @@ export function maxTopNear(rects, x0, x1, z0, z1, pad = 1.4) {
 // 从 B1 西端向南进入，绕西北角转 90°，向西接入 B2。
 function buildBStairTurn(ctx) {
   const { kit, group, platform, volume, solid } = ctx;
-  const cx = -27, cz = 36, span = 4, steps = 20;
+  const cx = -27, cz = 36, spanX = 8, spanZ = 4, steps = 20;
   const start = 0, end = Math.PI / 2;
   const point = (angle) => {
     const dx = Math.cos(angle), dz = Math.sin(angle);
-    const scale = span / Math.max(Math.abs(dx), Math.abs(dz));
+    const scale = Math.min(spanX / Math.abs(dx), spanZ / Math.abs(dz));
     return [cx + dx * scale, cz + dz * scale];
   };
   for (let i = 0; i < steps; i++) {
@@ -32,7 +32,8 @@ function buildBStairTurn(ctx) {
     shape.moveTo(cx, -cz);
     const p0 = point(a0), p1 = point(a1);
     shape.lineTo(p0[0], -p0[1]);
-    if (a0 < Math.PI / 4 && a1 > Math.PI / 4) shape.lineTo(cx + span, -(cz + span));
+    const corner = Math.atan2(spanZ, spanX);
+    if (a0 < corner && a1 > corner) shape.lineTo(cx + spanX, -(cz + spanZ));
     shape.lineTo(p1[0], -p1[1]);
     shape.closePath();
     const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: height - VOID_Y, bevelEnabled: false }), kit.cave);
@@ -42,8 +43,8 @@ function buildBStairTurn(ctx) {
   }
   // 碰撞引擎使用 AABB；用小格按角度登记踏面高度，覆盖扇形踏步。
   const cell = 0.25;
-  for (let x = cx; x < cx + span; x += cell) {
-    for (let z = cz; z < cz + span; z += cell) {
+  for (let x = cx; x < cx + spanX; x += cell) {
+    for (let z = cz; z < cz + spanZ; z += cell) {
       const angle = Math.atan2(z + cell / 2 - cz, x + cell / 2 - cx);
       const i = Math.min(steps - 1, Math.floor((angle - start) / (end - start) * steps));
       const height = B1_Y + (B2_Y - B1_Y) * (i + 1) / steps;
@@ -51,8 +52,8 @@ function buildBStairTurn(ctx) {
     }
   }
   // 楼梯东侧为 B1 南墙，从西端落地进入，不从 B1 侧面抄近路。
-  volume(-23, -22.65, B1_Y, B2_CEIL_Y, 36, 40, kit.caveWall);
-  solid(-23, -22.65, 36, 40);
+  volume(-19, -18.65, B1_Y, B2_CEIL_Y, 36, 40, kit.caveWall);
+  solid(-19, -18.65, 36, 40);
 }
 
 export function buildFloors(ctx) {
@@ -121,8 +122,6 @@ export function buildFloors(ctx) {
     solid(m.x0, m.x1, m.z0, m.z1, m.bottom ?? -Infinity);
   }
 
-  // 下沉沿口警示石条（纯视觉，放在下落前一侧的地面上）
-  box(6, 0.25, 0.7, kit.mass, -30, B2_Y + 0.12, 51.8 + NS_INSERT);
 }
 
 
