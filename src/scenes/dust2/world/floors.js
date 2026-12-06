@@ -1,5 +1,6 @@
 // 多层地面系统：FLOORS 楼板、STAIRS 自动踏步、CEILS 顶棚、MASS 楼体。
-import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B2_Y, NS_INSERT } from '../layout.js';
+import * as THREE from 'three';
+import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B1_Y, B2_Y, B2_CEIL_Y, NS_INSERT } from '../layout.js';
 
 const KIND_MAT = { road: 'road', sand: 'dirt', cobble: 'cobble', cave: 'cave', wood: 'wood', apt: 'apt', asphalt: 'asphalt' };
 
@@ -13,6 +14,47 @@ export function maxTopNear(rects, x0, x1, z0, z1, pad = 1.4) {
   return Number.isFinite(best) ? best : 0;
 }
 
+// 从 B1 西端向南进入，绕西北角转 90°，向西接入 B2。
+function buildBStairTurn(ctx) {
+  const { kit, group, platform, volume, solid } = ctx;
+  const cx = -27, cz = 36, span = 4, steps = 20;
+  const start = 0, end = Math.PI / 2;
+  const point = (angle) => {
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    const scale = span / Math.max(Math.abs(dx), Math.abs(dz));
+    return [cx + dx * scale, cz + dz * scale];
+  };
+  for (let i = 0; i < steps; i++) {
+    const a0 = start + (end - start) * i / steps;
+    const a1 = start + (end - start) * (i + 1) / steps;
+    const height = B1_Y + (B2_Y - B1_Y) * (i + 1) / steps;
+    const shape = new THREE.Shape();
+    shape.moveTo(cx, -cz);
+    const p0 = point(a0), p1 = point(a1);
+    shape.lineTo(p0[0], -p0[1]);
+    if (a0 < Math.PI / 4 && a1 > Math.PI / 4) shape.lineTo(cx + span, -(cz + span));
+    shape.lineTo(p1[0], -p1[1]);
+    shape.closePath();
+    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: height - VOID_Y, bevelEnabled: false }), kit.cave);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = VOID_Y;
+    group.add(mesh);
+  }
+  // 碰撞引擎使用 AABB；用小格按角度登记踏面高度，覆盖扇形踏步。
+  const cell = 0.25;
+  for (let x = cx; x < cx + span; x += cell) {
+    for (let z = cz; z < cz + span; z += cell) {
+      const angle = Math.atan2(z + cell / 2 - cz, x + cell / 2 - cx);
+      const i = Math.min(steps - 1, Math.floor((angle - start) / (end - start) * steps));
+      const height = B1_Y + (B2_Y - B1_Y) * (i + 1) / steps;
+      platform(x, x + cell, z, z + cell, height, VOID_Y);
+    }
+  }
+  // 楼梯东侧为 B1 南墙，从西端落地进入，不从 B1 侧面抄近路。
+  volume(-23, -22.65, B1_Y, B2_CEIL_Y, 36, 40, kit.caveWall);
+  solid(-23, -22.65, 36, 40);
+}
+
 export function buildFloors(ctx) {
   const { kit, box, volume, solid, platform, rampMesh, group } = ctx;
   const matFor = (kind) => kit[KIND_MAT[kind] || 'dirt'] || kit.dirt;
@@ -24,6 +66,8 @@ export function buildFloors(ctx) {
     volume(f.x0, f.x1, bottom, f.top, f.z0, f.z1, matFor(f.kind));
     platform(f.x0, f.x1, f.z0, f.z1, f.top, bottom);
   }
+
+  buildBStairTurn(ctx);
 
   for (const s of STAIRS) {
     const along = s.dir.includes('x') ? 'x' : 'z';

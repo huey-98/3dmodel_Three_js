@@ -23,6 +23,7 @@ export const T_Y = 3.25;
 export const GARDEN_Y = 0.0;
 export const B2_Y = 1.6;
 export const B1_Y = -1.6;
+export const B2_CEIL_Y = B2_Y + 6.6;
 export const B_Y = 2.0;
 export const CT_Y = -1.0;
 // 空地 / A 门 / A 大 / 中路南口 / 暗道统一标高：原来散落的沟和斜坡已拉平到这一层。
@@ -88,6 +89,8 @@ export const FLOORS = [
   { x0: 26, x1: LONG_X0, z0: ADOOR_YARD_Z0, z1: ADOOR_S_Z, top: LONG_Y, kind: 'cobble', deep: true },
   { x0: -33, x1: -27, z0: 22, z1: SZ(52), top: B2_Y, kind: 'cave', deep: true },
   { x0: -23, x1: -11, z0: 28, z1: 40, top: B1_Y, kind: 'cobble', deep: true },
+  // B1 西端落地，走到尽头后向南进入扇形楼梯。
+  { x0: -27, x1: -23, z0: 31, z1: 36, top: B1_Y, kind: 'cobble', deep: true },
   { x0: -31, x1: -9, z0: 4, z1: 22, top: B_Y, kind: 'cobble', deep: false, bottom: -1.0 },
   { x0: -37, x1: -31, z0: 4, z1: 20, top: B_Y, kind: 'cobble', deep: true },
   { x0: -37, x1: -33, z0: 20, z1: 22, top: B_Y, kind: 'cobble', deep: true },
@@ -124,7 +127,7 @@ export const FLOORS = [
 ];
 
 export const STAIRS = [
-  { x0: -27, x1: -23, z0: 30, z1: 40, from: B1_Y, to: B2_Y, dir: '-x' },
+  // B1↔B2 的扇形转弯踏步由 world/floors.js 生成。
   { x0: 22.2, x1: 26.0, z0: 24.2, z1: 30.6, from: A_SMALL_Y, to: A_PLAT_Y, dir: '-z', stepH: 0.14, kind: 'stone' },
 ];
 
@@ -165,9 +168,10 @@ export const WALLS = [
 ];
 
 export const MASS = [
-  { x0: -27, x1: -23, z0: 24, z1: 30 },
-  { x0: -37, x1: -33, z0: 22, z1: SZ(56) },
-  { x0: -27, x1: -23, z0: 40, z1: SZ(56) },
+  { x0: -27, x1: -23, z0: 24, z1: 30, top: B2_CEIL_Y + 0.6 },
+  { x0: -37, x1: -33, z0: 22, z1: SZ(56), top: B2_CEIL_Y + 0.6 },
+  { x0: -27, x1: -23, z0: 30, z1: 31, top: B2_CEIL_Y + 0.6 },
+  { x0: -27, x1: -23, z0: 40, z1: SZ(56), top: B2_CEIL_Y + 0.6 },
   { x0: -23, x1: -11, z0: 40, z1: SZ(56) },
   { x0: -11, x1: -5, z0: 36, z1: SZ(56) },
   { x0: -11, x1: -5, z0: 22, z1: 28 },
@@ -199,7 +203,8 @@ export const MASS = [
 export const T_BRIDGE = { x0: -5, x1: 0, z0: SZ(61), z1: SZ(65), top: 7.6, thick: 0.55 };
 
 export const CEILS = [
-  { x0: -33, x1: -27, z0: 28, z1: SZ(52), bottom: B2_Y + 4.6, kind: 'cave', room: true },
+  { x0: -33, x1: -27, z0: 28, z1: SZ(52), bottom: B2_CEIL_Y, kind: 'cave', room: true },
+  { x0: -27, x1: -23, z0: 31, z1: 40, bottom: B2_CEIL_Y, kind: 'cave', room: true },
   // 暗道北巷顶棚已按要求拆除，暗道改为露天
   // B1 入口通道顶与 B1 顶板：把中门到 B1 的下行段封成室内，视线和灯一路照进底层
   { x0: -11.1, x1: -4.66, z0: 27.98, z1: 36.02, bottom: MID_N_Y + 3.8, kind: 'cave', room: true },
@@ -209,7 +214,8 @@ export const CEILS = [
 ];
 
 export const ROOMS = [
-  { x0: -33, x1: -27, z0: 28, z1: SZ(52), y0: GARDEN_Y, y1: B2_Y + 4.6 },
+  { x0: -33, x1: -27, z0: 28, z1: SZ(52), y0: GARDEN_Y, y1: B2_CEIL_Y },
+  { x0: -27, x1: -23, z0: 31, z1: 40, y0: B1_Y, y1: B2_CEIL_Y },
   { x0: 10, x1: 21.4, z0: 4, z1: 16.4, y0: CT_Y, y1: CT_Y + 4.05 },
   { x0: -11.1, x1: -4.6, z0: 27.9, z1: 36.1, y0: B1_Y, y1: MID_N_Y + 3.8 },   // B1 入口通道
   { x0: -23, x1: -11, z0: 28, z1: 40, y0: B1_Y, y1: MID_N_Y + 3.8 },          // B1
@@ -239,7 +245,7 @@ export const ZONES = [
   { name: '东斜坡', x0: -5, x1: 15, z0: SZ(68), z1: SZ(84), y0: 0.2, y1: 4.2 },
   { name: '后花园', x0: -42, x1: -16, z0: SZ(56), z1: SZ(80), y0: -0.8, y1: 1.2 },
   { name: 'B2/B 通', x0: -33, x1: -27, z0: 22, z1: SZ(56), y0: 0, y1: 2.4 },
-  { name: '旋转楼梯', x0: -27, x1: -23, z0: 30, z1: 40, y0: -2.4, y1: 2.4 },
+  { name: '旋转楼梯', x0: -27, x1: -23, z0: 36, z1: 40, y0: -2.4, y1: 2.4 },
   { name: 'B1', x0: -23, x1: -11, z0: 28, z1: 40, y0: -2.4, y1: -0.4 },
   { name: 'B1 入口', x0: -13, x1: -5, z0: 28, z1: 36, y0: -2.4, y1: 1.2 },
   { name: 'B 洞', x0: -33, x1: -27, z0: 20, z1: 24, y0: 0.8, y1: 3.4 },

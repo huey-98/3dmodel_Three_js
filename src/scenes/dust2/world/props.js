@@ -1,7 +1,7 @@
 // 道具层：CS2 点位掩体。箱堆/车/沙袋/脚手架/灯火/包点喷图。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, MID_Y, GARDEN_Y, LONG_Y, NS_INSERT } from '../layout.js';
+import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, B2_CEIL_Y, MID_Y, GARDEN_Y, LONG_Y, NS_INSERT } from '../layout.js';
 
 const PALMS = [
   [-34, 70 + NS_INSERT, GARDEN_Y],
@@ -13,7 +13,7 @@ const BARRELS = [
   [33.15, ADOOR_N_Z - 1.65, LONG_Y],  // A 门北脸外，对照北门外左侧油桶
 ];
 const LAMPS = [
-  { x: -30, y: 6.2, z: 38 },            // B2 顶板下吊灯（顶板底 B2_Y+4.6 = 6.2）
+  { x: -30, y: B2_CEIL_Y - 0.5, z: 38 }, // 吊杆上端接抬高后的 B2 顶板
   { x: -16, y: 2.55, z: 33 },          // B1 顶板下吊灯（顶板底 2.8）
   { x: -20.5, y: 2.55, z: 37.5 },
   { x: -4, y: 3.9, z: 28, g: MID_Y },
