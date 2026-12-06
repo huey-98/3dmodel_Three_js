@@ -1,5 +1,5 @@
 // A 区视觉：铁皮屋、蓝色吱吱双开门、纯黄栏杆、白罐红箍、黄吊车、Mini 黄门框。
-// 额外碰撞：金属台、两座罐身与罐顶、铁皮屋门前的木箱。门洞不加 solid。
+// 额外碰撞：金属台、两座罐身与罐顶、封闭的通风管。门洞不加 solid。
 import * as THREE from 'three';
 import { MARKS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
@@ -62,21 +62,11 @@ function buildHut(ctx) {
   volume(h.x1 - 0.22, h.x1 + 0.15, y, y + lip, h.z0, h.z1, kit.metal);
 }
 
-function buildHutCrates(ctx) {
-  const h = MARKS.hut;
-  const info = edgeWalls(h, 'east', FLOOR_Y);
-  const gap = largestGap(info, 1.1);
-  const size = 1.15;
-  const x = h.x1 + 0.55 + size / 2;
-  let z = (h.z0 + h.z1) / 2 - 1.8;
-  if (gap && gap.len < (h.z1 - h.z0) * 0.8) {
-    const north = gap.from - h.z0;
-    const south = h.z1 - gap.to;
-    if (north >= south && north >= size + 0.6) z = gap.from - 0.4 - size / 2;
-    else if (south >= size + 0.6) z = gap.to + 0.4 + size / 2;
-  }
-  ctx.crate(size, x, z, FLOOR_Y);
-  ctx.crate(1.05, x + 1.15, z, FLOOR_Y);
+// Mini 正门另一侧的管道封顶，不能进入。
+function buildVentCap(ctx) {
+  const { volume, solid, kit } = ctx;
+  volume(17.9, 19.4, 0, 2.2, 30.5, 32, kit.metal);
+  solid(17.9, 19.4, 30.5, 32, 0, 2.2);
 }
 
 function buildSqueaky(ctx) {
@@ -192,10 +182,9 @@ function frameDoor(ctx, span0, span1, fixed, along, h) {
 }
 
 function buildMiniGate(ctx) {
-  // 北侧两扇门进 A。东侧连廊门已拆，南侧封死。
+  // 北侧单门进 A。东侧连廊门已拆，南侧封死。
   const z = 32.35;
-  frameDoor(ctx, 7.2, 10.6, z, 'x', 3.05);
-  frameDoor(ctx, 16.2, 19.4, z, 'x', 3.05);
+  frameDoor(ctx, 10.5, 15.5, z, 'x', 3.05);
 }
 
 function addGlass(ctx, x0, x1, y0, y1, z0, z1) {
@@ -275,7 +264,7 @@ function buildRafters(ctx) {
 
 export function buildASite(ctx) {
   buildHut(ctx);
-  buildHutCrates(ctx);
+  buildVentCap(ctx);
   buildSqueaky(ctx);
   buildARails(ctx);
   buildCanisters(ctx);
