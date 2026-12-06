@@ -143,6 +143,6 @@ export function buildDoors(ctx) {
   longDoorsBuilding(ctx);
   halfClosedDoor(ctx, 'z', -9, 12, 20, 1, B_Y, kit.metalDoor);
   box(0.4, 2.2, 5.2, kit.mass, -9.1, B_Y + 3.2, 8.5);
-  archGate(-30, 24, 5.7, 4.6, 0.7, 'z', kit.cave, B2_Y);
-  archGate(-31, 56 + NS_INSERT, 8, 4.4, 0.7, 'z', kit.cave, GARDEN_Y);
+  archGate(-30, 24, 5.7, 4.6, 0.7, 'z', kit.caveWall, B2_Y);
+  archGate(-31, 56 + NS_INSERT, 8, 4.4, 0.7, 'z', kit.caveWall, GARDEN_Y);
 }

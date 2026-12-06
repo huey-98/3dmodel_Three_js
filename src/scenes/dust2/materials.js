@@ -1,4 +1,4 @@
-// 炙热沙城的运行时材质：全部用 CanvasTexture 生成，色调按 CS2 沙漠暖黄。
+// 炙热沙城的运行时材质：墙面与地面使用低对比度细节。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
 
@@ -11,35 +11,35 @@ function noise(ctx, w, h, count, alpha, size = 2) {
   }
 }
 
-// 沙岩砖墙：大块砖缝 + 污渍
-function sandstoneTex() {
+// 稀疏的灰泥磨痕，不画砖缝；各墙面共用纹理并通过材质色区分。
+function wallDetailTex() {
   return canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#c8ab77';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
-    const rowH = 64;
-    for (let y = 0; y < h; y += rowH) {
-      const inset = (y / rowH) % 2 ? 88 : 0;
-      for (let x = -88; x < w + 88; x += 176) {
-        ctx.strokeStyle = 'rgba(90,66,38,0.35)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x + inset + 2, y + 2, 172, rowH - 4);
-        ctx.fillStyle = `rgba(${190 + Math.random() * 25 | 0},${158 + Math.random() * 22 | 0},${108 + Math.random() * 20 | 0},0.5)`;
-        ctx.fillRect(x + inset + 3, y + 3, 170, rowH - 6);
-      }
+    ctx.strokeStyle = 'rgba(72,58,42,0.09)';
+    ctx.lineWidth = 2;
+    for (const [x, y, length] of [[70, 110, 24], [308, 185, 18], [160, 360, 30], [410, 420, 20]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + length, y + 3);
+      ctx.stroke();
     }
-    // 顶部水渍、底部泥渍
-    const g1 = ctx.createLinearGradient(0, 0, 0, 120);
-    g1.addColorStop(0, 'rgba(70,50,25,0.35)');
-    g1.addColorStop(1, 'rgba(70,50,25,0)');
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, w, 120);
-    const g2 = ctx.createLinearGradient(0, h, 0, h - 90);
-    g2.addColorStop(0, 'rgba(84,60,30,0.4)');
-    g2.addColorStop(1, 'rgba(84,60,30,0)');
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, h - 90, w, 90);
-    noise(ctx, w, h, 900, 0.09);
+    noise(ctx, w, h, 110, 0.025, 2);
   });
+}
+
+// 用底色覆盖大部分原图案，让地面近似纯色，仍保留少量铺装和颗粒。
+function subtleGround(tex, color) {
+  const source = tex.image;
+  const result = canvasTex(source.width, source.height, (ctx, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.18;
+    ctx.drawImage(source, 0, 0);
+    ctx.globalAlpha = 1;
+  });
+  tex.dispose();
+  return result;
 }
 
 // 地面沙土：大块色斑 + 碎石
@@ -255,26 +255,6 @@ function aptFloorTex() {
     noise(ctx, w, h, 400, 0.07, 2);
   });
 }
-// 白灰泥墙（A 平台矮墙 / 北侧白楼）
-function plasterTex() {
-  return canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#e9e1cf';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = `rgba(${190 + Math.random() * 40 | 0},${178 + Math.random() * 36 | 0},${150 + Math.random() * 30 | 0},0.35)`;
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 50, 8 + Math.random() * 30, Math.random() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const g = ctx.createLinearGradient(0, h, 0, h - 110);
-    g.addColorStop(0, 'rgba(120,96,60,0.4)');
-    g.addColorStop(1, 'rgba(120,96,60,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h - 110, w, 110);
-    noise(ctx, w, h, 700, 0.06);
-  });
-}
-
 // 蓝布（默认箱顶盖）
 function tarpTex() {
   return canvasTex(256, 256, (ctx, w, h) => {
@@ -292,29 +272,6 @@ function tarpTex() {
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, w - 8, h - 8);
     noise(ctx, w, h, 400, 0.08);
-  });
-}
-
-// 北侧白楼立面：白灰泥 + 青绿百叶拱窗 + 阳台横带
-function facadeTex() {
-  return canvasTex(1024, 342, (ctx, w, h) => {
-    ctx.fillStyle = '#ece4d3';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) {
-      ctx.fillStyle = `rgba(180,160,128,${0.05 + Math.random() * 0.12})`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 90, 8 + Math.random() * 30);
-    }
-    // 阳台横带
-    ctx.fillStyle = 'rgba(120,96,60,0.35)';
-    ctx.fillRect(0, h * 0.62, w, 10);
-    ctx.fillStyle = '#d8cdb4';
-    ctx.fillRect(0, h * 0.62 + 10, w, 16);
-    const g = ctx.createLinearGradient(0, h, 0, h - 70);
-    g.addColorStop(0, 'rgba(110,86,52,0.45)');
-    g.addColorStop(1, 'rgba(110,86,52,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h - 70, w, 70);
-    noise(ctx, w, h, 500, 0.05);
   });
 }
 
@@ -379,31 +336,6 @@ function asphaltTex() {
       ctx.fillRect(Math.random() * w, Math.random() * h, 12 + Math.random() * 70, 8 + Math.random() * 36);
     }
     noise(ctx, w, h, 1100, 0.08, 2);
-  });
-}
-
-// 风化白墙（药房）：剥落 + 水渍
-function weatheredTex() {
-  return canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#e4dccb';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 50; i++) {
-      ctx.fillStyle = `rgba(${170 + Math.random() * 50 | 0},${158 + Math.random() * 40 | 0},${130 + Math.random() * 36 | 0},0.4)`;
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * w, Math.random() * h, 12 + Math.random() * 60, 8 + Math.random() * 40, Math.random() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const g = ctx.createLinearGradient(0, h, 0, h - 160);
-    g.addColorStop(0, 'rgba(110,88,52,0.5)');
-    g.addColorStop(1, 'rgba(110,88,52,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h - 160, w, 160);
-    ctx.fillStyle = 'rgba(90,70,40,0.18)';
-    for (let i = 0; i < 12; i++) {
-      const x = Math.random() * w;
-      ctx.fillRect(x, 0, 3 + Math.random() * 8, h * (0.3 + Math.random() * 0.5));
-    }
-    noise(ctx, w, h, 800, 0.07);
   });
 }
 
@@ -490,35 +422,6 @@ function aCrateTex() {
       ctx.fillRect(Math.random() * w, Math.random() * h, 8 + Math.random() * 30, 4 + Math.random() * 16);
     }
     noise(ctx, w, h, 350, 0.07);
-  });
-}
-
-// A 小转角塔：暖赭黄灰泥，剥落 + 水渍
-function ochreTex() {
-  return canvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#d2a05a';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 55; i++) {
-      ctx.fillStyle = `rgba(${180 + Math.random() * 50 | 0},${140 + Math.random() * 40 | 0},${70 + Math.random() * 30 | 0},0.4)`;
-      ctx.beginPath();
-      ctx.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 55, 8 + Math.random() * 36, Math.random() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const g = ctx.createLinearGradient(0, h, 0, h - 170);
-    g.addColorStop(0, 'rgba(110,72,32,0.55)');
-    g.addColorStop(1, 'rgba(110,72,32,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h - 170, w, 170);
-    ctx.fillStyle = 'rgba(90,60,28,0.2)';
-    for (let i = 0; i < 14; i++) {
-      const x = Math.random() * w;
-      ctx.fillRect(x, 0, 2 + Math.random() * 7, h * (0.25 + Math.random() * 0.55));
-    }
-    ctx.fillStyle = 'rgba(150,110,60,0.25)';
-    for (let i = 0; i < 8; i++) {
-      ctx.fillRect(Math.random() * w, Math.random() * h * 0.6, 18 + Math.random() * 50, 10 + Math.random() * 28);
-    }
-    noise(ctx, w, h, 850, 0.07);
   });
 }
 
@@ -646,33 +549,37 @@ function pharmacyBannerTex() {
 
 export function createDust2Kit() {
   const mk = (tex, rough = 0.92) => new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: 0.02 });
-  const sand = mk(sandstoneTex());
-  const cave = mk(caveTex());
-  const dirt = mk(dirtTex());
+  const wallDetail = wallDetailTex();
+  const wall = (color) => new THREE.MeshStandardMaterial({ color, map: wallDetail, roughness: 0.92, metalness: 0.02 });
+  const sand = wall(0xc8ab77);
+  const cave = mk(subtleGround(caveTex(), '#937347'));
+  const caveWall = wall(0x937347);
+  const dirt = mk(subtleGround(dirtTex(), '#bd9a5f'));
   const crate = mk(crateTex());
   const blue = mk(blueMetalTex(), 0.7);
   const door = mk(doorTex());
   const metalDoor = new THREE.MeshStandardMaterial({ map: metalDoorTex(), roughness: 0.45, metalness: 0.55 });
   const beam = mk(beamTex());
-  const mass = mk(sandstoneTex());
-  const cobble = mk(cobbleTex());
-  const road = mk(roadTex());
-  const wood = mk(woodFloorTex());
-  const apt = mk(aptFloorTex());
-  const plaster = mk(plasterTex());
+  const mass = wall(0xc8ab77);
+  const cobble = mk(subtleGround(cobbleTex(), '#b39a72'));
+  const road = mk(subtleGround(roadTex(), '#a89066'));
+  const wood = mk(subtleGround(woodFloorTex(), '#8a6234'));
+  const apt = mk(subtleGround(aptFloorTex(), '#c9b492'));
+  const plaster = wall(0xe9e1cf);
   const tarp = mk(tarpTex(), 0.8);
-  const facade = mk(facadeTex());
+  const facade = wall(0xece4d3);
   const sandbag = mk(sandbagTex());
   const fragile = mk(fragileTex());
-  const asphalt = mk(asphaltTex(), 0.88);
-  const weathered = mk(weatheredTex());
+  const asphalt = mk(subtleGround(asphaltTex(), '#8a8680'), 0.88);
+  const weathered = wall(0xe4dccb);
   const bamboo = mk(bambooTex(), 0.9);
   const timber = mk(timberTex(), 0.88);
   const plank = mk(plankTex(), 0.9);
   const aCrate = mk(aCrateTex(), 0.75);
   const banner = mk(pharmacyBannerTex(), 0.85);
-  const ochre = mk(ochreTex());
-  const stone = mk(stoneTex(), 0.9);
+  const ochre = wall(0xd2a05a);
+  const stone = mk(subtleGround(stoneTex(), '#8a8680'), 0.9);
+  const stoneWall = wall(0x8a8680);
   const archLattice = mk(archLatticeTex(), 0.82);
   const grate = new THREE.MeshStandardMaterial({ map: grateTex(), roughness: 0.55, metalness: 0.45 });
   const cross = new THREE.MeshStandardMaterial({
@@ -685,6 +592,7 @@ export function createDust2Kit() {
     wood,
     apt,
     cave,
+    caveWall,
     dirt,
     crate,
     blue,
@@ -706,6 +614,7 @@ export function createDust2Kit() {
     banner,
     ochre,
     stone,
+    stoneWall,
     archLattice,
     grate,
     shutter: new THREE.MeshStandardMaterial({ color: 0x8a3a32, roughness: 0.75, metalness: 0.05 }),

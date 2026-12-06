@@ -64,8 +64,8 @@ function lowerTunnelsMouth(ctx) {
   group.add(sp);
 
   // 通道内衬：两侧石壁与洞口过梁，替掉原来的黑色填充体
-  volume(back, face + 0.42, y0 - 0.6, head, zA, zA + 0.2, kit.stone);
-  volume(back, face + 0.42, y0 - 0.6, head, zB - 0.2, zB, kit.stone);
+  volume(back, face + 0.42, y0 - 0.6, head, zA, zA + 0.2, kit.stoneWall);
+  volume(back, face + 0.42, y0 - 0.6, head, zB - 0.2, zB, kit.stoneWall);
   box(0.3, 0.34, 7.9, kit.beam, face + 0.2, head + 0.15, 32);
 
   // 两盏壁灯贴通道南壁（内壁面 z=28.18）：洞口一盏、中段一盏，里面看得见层次而不是剪影

@@ -4,7 +4,7 @@ import { maxTopNear } from './floors.js';
 
 export function buildWalls(ctx) {
   const { kit, box, volume, solid, platform } = ctx;
-  const matFor = (kind) => (kind === 'cave' ? kit.cave : kind === 'plaster' ? kit.plaster : kit.sand);
+  const matFor = (kind) => (kind === 'cave' ? kit.caveWall : kind === 'plaster' ? kit.plaster : kit.sand);
   for (const w of WALLS) {
     const x0 = Math.min(w.x0, w.x1), x1 = Math.max(w.x0, w.x1);
     const z0 = Math.min(w.z0, w.z1), z1 = Math.max(w.z0, w.z1);
