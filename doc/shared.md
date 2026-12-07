@@ -61,7 +61,7 @@
 
 ## 武器 `weapons/`
 
-`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。
+`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城和信标测试场的 1v1。
 
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。

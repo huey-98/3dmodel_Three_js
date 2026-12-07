@@ -22,6 +22,7 @@ src/shared/
   worldTrace.js            只查地图几何的射线助手
   shotResult.js            一次开火的 miss / wall / enemy 三态结算
   combat/                  波次防守：状态机、敌人、波次队列、特效、音效、HUD
+  defuse/                  信标回合规则：时钟、交互进度、回合结算与比分
   weapons/                 第一人称武器：状态机、常量、近景枪模、特效、音效、HUD
 src/scenes/bazaar/
   main.js                  页面入口：模式、玩家、镜头、输入和碰撞
@@ -47,6 +48,11 @@ src/scenes/nuke/
   materials.js             贴图与材质包
   world.js / world/        世界组装入口及分节
   postBake.js              远景 atlas:basic| 按 48 米再切；点光烘焙走共享模块
+src/scenes/defuse-lab/
+  index.html / style.css   独立测试页及响应式回合 HUD
+  main.js                  渲染、规则时钟、模式/阵营选择、鼠标锁定和 HUD 接线
+  arena.js / player.js     平地灰盒场地、碰撞与第一人称控制
+  combat.js                1v1 机器人、HP、射击命中与命中反馈
 ```
 
 场景各有独立的 HTML 页面和 `main.js`，互不导入。共享代码从 `@shared/...` 导入。
@@ -55,17 +61,17 @@ src/scenes/nuke/
 
 ## 构建
 
-`vite.config.js` 把 `@shared` 指向 `src/shared`；`jsconfig.json` 提供相同的编辑器路径映射。`sceneInputs()` 固定收录根目录 `index.html`，再扫描 `src/scenes/` 的一级子目录并收录其中的 `index.html`。当前生成首页、炙热沙城、核子危机和荒漠迷城四个独立页面；首页卡片链接需手动维护。三个场景页面的右上角都有「返回目录」。
+`vite.config.js` 把 `@shared` 指向 `src/shared`；`jsconfig.json` 提供相同的编辑器路径映射。`sceneInputs()` 固定收录根目录 `index.html`，再扫描 `src/scenes/` 的一级子目录并收录其中的 `index.html`。当前生成首页、三个跑图场景和信标测试场五个独立页面。首页列出全部四个场景；信标测试场卡片先选择单人测试或 1v1 攻守。四个场景页面的右上角都有「返回目录」。
 
 ## 渲染约定
 
-三个场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。主光是半球光加一盏投影定向光；炙热沙城和荒漠迷城另有一盏不投影的补光定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 默认保留 MSAA，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 2，实际是 `min(devicePixelRatio, 2)`（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。设置里的「性能模式」默认关，打开后上限降到 1，并在下次刷新时关掉 MSAA。设置面板另有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+三个跑图场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。主光是半球光加一盏投影定向光；炙热沙城和荒漠迷城另有一盏不投影的补光定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 默认保留 MSAA，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 2，实际是 `min(devicePixelRatio, 2)`（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。设置里的「性能模式」默认关，打开后上限降到 1，并在下次刷新时关掉 MSAA。设置面板另有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
 
 世界组装完成后调用 `bakeStaticWorld()`：先把原来会投影的几何合成第 1 层上的阴影代理（树冠和篷布按静止姿态打进代理），再把不同贴图打进一张 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic；镂空、半透明和蒙皮保持 Standard，仍可收阴影。MeshBasic 片元在采样图集后把 `atlasEmissive` 加进漫反射（Three 的 MeshBasic 没有 `emissiveMap`），所以灯具自发光和 `bakePointLightsIntoAtlas()` 打进去的室内补光能显示。图集采样走 `textureGrad`，梯度取自未取模的 UV：`fract` 在每格边界跳变，隐式导数会让 mip 掉到最粗一级，接缝发糊并随视角闪烁。图集贴图 `anisotropy = 8`，否则掠射角的墙面和地面沿视线方向会被糊成条纹。标准材质仍走 `totalEmissiveRadiance = vAtlasEmissive`。核子危机和炙热沙城在合批后调用 `bakePointLightsIntoAtlas()`，把点光累加进顶点自发光再从场景移除；荒漠迷城用灯片顶点自发光，不再挂 `PointLight`。不透明管线（`std|opaque` 转成的 MeshBasic，以及远景 `basic|opaque`）再按 24 米 XZ 切块，让视锥裁掉屏幕外的几何；大面只对 `std|opaque` 细分。核子危机随后只把远景 `atlas:basic|` 再按 48 米切开，厂区 24 米块和阴影代理不再切。荒漠迷城再按未缩放局部 X=18 把静态图集网格和阴影代理切成东西两块（篷布/布帘不切）。炙热沙城的棕榈树冠标 `noMerge`，两棵合成一张网格后由顶点着色器摆动；共享的 `bakePalmBones` 仍会把未跳过的树冠打成蒙皮网格。篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机仍只看第 0 层；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认开 MSAA。彩色缓冲默认上限 2，实际 `min(devicePixelRatio, 2)`。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
 
 ## 性能面板
 
-场景地址加 `?stats`（例如 `/src/scenes/dust2/?stats`）会开启左上角的性能面板，标题对应 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。面板统计帧率、帧时间、JS 耗时、绘制调用、几何体、贴图与绘制缓冲尺寸。一帧内的多次 `render` 都计入同一帧；完整接口见 [shared.md](./shared.md)，已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
+场景地址加 `?stats`（例如 `/src/scenes/dust2/?stats`）会开启左上角的性能面板，标题对应 `dust2`、`nuke`、`bazaar-free`、`bazaar-game` 或 `defuse-lab`。面板统计帧率、帧时间、JS 耗时、绘制调用、几何体、贴图与绘制缓冲尺寸。一帧内的多次 `render` 都计入同一帧；完整接口见 [shared.md](./shared.md)，已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
 
 ## 输入约定
 
@@ -83,6 +89,18 @@ src/scenes/nuke/
 第三人称每帧把轨道目标设到角色附近，相机跟着平移。荒漠迷城关闭轨道平移；炙热沙城与核子危机未关闭，但跟随逻辑会重新把目标设到角色附近。三个场景都只对已登记的房间执行第三人称相机裁剪，具体规则见各场景文档。
 
 第一人称由 `createFirstPersonView()` 实现：进入时隐藏角色、显示准星，请求指针锁定，并把相机置于眼位。按 Esc 只释放鼠标，点击画面可再次锁定；按 V 退出并恢复轨道镜头。角色身体跟随水平视线转向，包括跳跃时。荒漠迷城另有场景专属的控制和波次界面，见 [bazaar.md](./bazaar.md)。
+
+## 信标测试场
+
+独立页面 `/src/scenes/defuse-lab/` 使用专用第一人称控制、平地灰盒场景与程序生成的抽象信标，不共享现有地图。1v1 复用 `src/shared/weapons/createCarbine.js` 的第一人称枪械、弹药、近景枪模、枪口特效、提示音和 HUD；单人测试不显示枪。渲染器使用 PCF 阴影类型（不启用阴影贴图）、ACES 色调映射和默认 DPR 上限 2；移动的帧间隔上限是 0.05 秒，规则时钟另按实际经过时间推进。
+
+页面有两种模式：**单人测试**（默认，无 AI）和 **1v1 对战**。首页卡片提供单人、1v1 攻方、1v1 守方三个入口，对应 `?mode=solo`、`?mode=1v1&side=attack`、`?mode=1v1&side=defense`；页面内的模式/阵营选择在首次开始、回合结束和解锁时可见，对局进行中禁用。切换模式或阵营会重建规则实例、清零比分并重置双方 HP 和位置。
+
+单人测试：开局后 45 秒内，攻方须在标记区着地并长按 E 3 秒。放置后进入 20 秒的信标倒计时；T（锁定鼠标时）和「接管防守方」按钮（解锁时）仅供此阶段且作为攻方时使用。接管立即传送到守方出生点，不改变信标位置、剩余时间或比分。守方须在信标周围 1.65 米内着地并长按 E 5 秒。松开 E、失焦、切换页面可见性、释放鼠标、换边和重置都会清除长按及进度。仍锁定鼠标且页面有焦点时，帧间隔超过 0.5 秒只清除交互进度，不清除按键状态；持续按 E 会从下一次有效帧重新累计，移动仍按封顶的步长更新，回合时钟照常扣除全部时间。标记区或圆环以外、跳跃中也不能推进交互。回合结束后主动开始下一回合，仍从攻方出生点开始，先得 3 分结束比赛。
+
+1v1 对战：`createDefuseRound({ combat: true })` 额外维护 `alive.attack/defense`，`eliminate(side)` 只在首次归零时结算；放置阶段攻方淘汰不结束回合，守方仍可解除，live 阶段任意一方淘汰由对方获胜，守方淘汰立即由攻方获胜。`takeDefense` 在对抗模式禁用，页面隐藏 T 和接管按钮。玩家只控制所选阵营，机器人由 `combat.js` 驱动，会走位、交战并按当前阶段放置或解除信标。玩家使用共享枪械：`createCarbine()` 负责左键开火、`1`/`2`/`3` 切枪、`R` 换弹、弹药和近景表现；它的 `onShot` 先推进规则时钟，再由 `combat.resolveShot()` 查询地图与机器人命中盒，返回 `miss` / `wall` / `enemy`，命中伤害按武器计。每回合和切换模式/阵营会补满弹药；单人测试不创建可见武器 HUD。每帧先用机器人上一份有效样本推进规则，再更新机器人本帧行动；命中或淘汰再通知规则，回合结束时统一清空输入并释放鼠标。HUD 显示双方 HP、当前阵营、命中反馈和弹药；测试场自己的生命面板替代共享枪械的通用生命面板。
+
+玩家在 1v1 中阵亡时：守方阵亡立即结束回合；攻方在信标已放置后阵亡不结束回合，页面保持鼠标锁定并禁止移动、射击，机器人继续走位和解除，玩家可移动鼠标观战。不会为了进入观战主动释放鼠标锁，避免机器人因解锁而停住；玩家可手动按 Esc 解锁。解锁、失焦、切页或长帧会冻结机器人和双方交互进度，但真实回合计时继续。每回合结束可开始下一回合或重开比赛，先得 3 分者获胜。
 
 ## 碰撞与高度
 

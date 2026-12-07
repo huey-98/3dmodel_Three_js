@@ -1,0 +1,191 @@
+:root {
+  color-scheme: dark;
+  font-family: "Microsoft YaHei", sans-serif;
+  color: #f0f8ff;
+  background: #18252b;
+  --copy-muted: #bdcbd3;
+  --attack: #ffca80;
+  --defense: #83d8ff;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; overflow: hidden; }
+#viewport { position: fixed; inset: 0; }
+canvas { display: block; }
+
+.panel, #home {
+  border: 1px solid #82a2b14d;
+  background: #101c24ed;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px #03080e44;
+}
+
+#home {
+  position: fixed;
+  z-index: 8;
+  top: 12px;
+  right: 12px;
+  padding: 8px 12px;
+  color: inherit;
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+#hud, #guidance, #controls {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), var(--panel-width));
+}
+
+#hud {
+  --panel-width: 360px;
+  top: 12px;
+  padding: 10px 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.phase-row, #side { font-size: 0.8125rem; color: var(--copy-muted); }
+.phase-row { display: flex; justify-content: space-between; gap: 10px; }
+.phase-row strong { color: #fff; }
+.scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px; margin-block: 6px; }
+.score { display: grid; font-size: 0.75rem; }
+.score b { font: 700 1.375rem/1.2 ui-monospace, Consolas, monospace; }
+.attack, #side[data-side="attack"] { color: var(--attack); }
+.defense, #side[data-side="defense"] { color: var(--defense); }
+#timer { font: 700 clamp(1.75rem, 6vw, 2.25rem)/1 ui-monospace, Consolas, monospace; }
+#timer[data-urgent="true"] { color: var(--attack); }
+
+#duel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #82a2b133;
+  text-align: left;
+}
+
+.hp-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 30px;
+  align-items: center;
+  gap: 8px;
+  color: var(--copy-muted);
+  font-size: 0.75rem;
+}
+
+.hp-row + .hp-row { margin-top: 4px; }
+.hp-row b { color: #fff; font: 700 0.75rem ui-monospace, Consolas, monospace; text-align: right; }
+.hp-row progress { width: 100%; height: 7px; margin: 0; accent-color: var(--attack); }
+.hp-row.bot progress { accent-color: var(--defense); }
+#combat-feedback { margin: 6px 0 0; min-height: 1.2em; color: #ffd9a0; font-size: 0.75rem; }
+
+#observer-note {
+  position: fixed;
+  z-index: 3;
+  top: calc(50% + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-color: #b4774a;
+  color: #ffd0a8;
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+
+/* 共享枪械会同时生成近景 HUD 和生命面板；测试场已有决斗 HUD，只保留弹药显示。 */
+#vitals { display: none !important; }
+#ammo { right: 12px !important; bottom: 12px !important; font-size: 14px !important; }
+
+#reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000b;
+  pointer-events: none;
+}
+
+#guidance {
+  --panel-width: 460px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  text-align: center;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+
+#interaction { margin-top: 8px; }
+#interaction-label, #takeover-shortcut { color: var(--copy-muted); font-size: 0.75rem; }
+#takeover-shortcut { display: block; margin-top: 8px; }
+progress { display: block; width: 100%; height: 8px; margin-top: 6px; accent-color: var(--defense); }
+progress[data-kind="plant"] { accent-color: var(--attack); }
+
+#controls {
+  --panel-width: 440px;
+  z-index: 2;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 145px);
+  overflow: auto;
+  padding: clamp(15px, 4vw, 24px);
+}
+
+.eyebrow { margin: 0; color: var(--defense); font-size: 0.75rem; letter-spacing: 0.12em; }
+h1 { margin: 5px 0 10px; font-size: clamp(1.35rem, 5vw, 1.8rem); }
+#status { margin: 0; line-height: 1.6; }
+
+.setup {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #82a2b140;
+  border-radius: 8px;
+  background: #0c161d;
+}
+
+.setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.setup-label { min-width: 34px; color: var(--copy-muted); font-size: 0.75rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+button.choice {
+  padding: 5px 10px;
+  border: 1px solid #5f7a8a;
+  border-radius: 999px;
+  background: #14242e;
+  color: var(--copy-muted);
+  font-size: 0.75rem;
+}
+button.choice:hover { background: #1d3442; }
+button.choice[aria-pressed="true"] { border-color: #83d8ff; background: #83d8ff; color: #091923; font-weight: 700; }
+button.choice:disabled { opacity: 0.45; cursor: not-allowed; }
+.setup-note { color: var(--copy-muted); font-size: 0.6875rem; line-height: 1.5; }
+
+.help { margin: 12px 0 14px; color: var(--copy-muted); font-size: 0.8125rem; line-height: 1.85; }
+kbd { padding: 1px 4px; border: 1px solid #a0bac067; border-radius: 4px; font: 0.9em ui-monospace, Consolas, monospace; white-space: nowrap; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button { padding: 8px 11px; border: 1px solid #718c9c; border-radius: 6px; background: #1c3441; color: inherit; font: inherit; font-size: 0.8125rem; cursor: pointer; }
+button:hover { background: #284957; }
+#primary-action { border-color: #83d8ff; background: #83d8ff; color: #091923; font-weight: 700; }
+#primary-action:hover { background: #b2e8ff; }
+button:focus-visible, #home:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+@media (max-width: 960px) {
+  body:has(#perf-stats) #hud { top: 110px; }
+  body:has(#perf-stats) #controls { max-height: calc(100dvh - 240px); }
+}
+
+@media (max-width: 540px) {
+  #hud { top: 55px; }
+  #controls { max-height: calc(100dvh - 185px); }
+  #ammo { bottom: 92px !important; right: 8px !important; font-size: 12px !important; }
+}
+
+@media (max-width: 430px) {
+  #perf-stats { top: 55px !important; max-width: calc(100% - 24px); overflow: hidden; }
+  body:has(#perf-stats) #hud { top: 153px; }
+  body:has(#perf-stats) #controls { max-height: calc(100dvh - 285px); }
+}
