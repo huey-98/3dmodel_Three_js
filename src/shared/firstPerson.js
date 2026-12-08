@@ -305,9 +305,10 @@ export function createFirstPersonView({
     enter,
     apply,
     facingYaw,
-    setFacingYaw(facingYaw) {
+    setFacingYaw(facingYaw, facingPitch = 0) {
       yaw = facingYaw - Math.PI;
-      pitch = 0;
+      pitch = facingPitch;
+      clampPitch();
       armWarpGrace();
     },
     setCrosshairSpread(extra) {

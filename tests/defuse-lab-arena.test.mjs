@@ -2,83 +2,137 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import * as THREE from 'three';
-
-// Node 不读取 Vite 的共享模块别名。
 const shared = new URL('../src/shared/', import.meta.url).href;
-register(`data:text/javascript,${encodeURIComponent(`
-  export function resolve(specifier, context, nextResolve) {
-    const mapped = specifier.startsWith('@shared/')
-      ? new URL(specifier.slice(8), ${JSON.stringify(shared)}).href
-      : specifier;
-    return nextResolve(mapped, context);
-  }
-`)}`, import.meta.url);
+register(`data:text/javascript,${encodeURIComponent(`export function resolve(specifier, context, nextResolve) { return nextResolve(specifier.startsWith('@shared/') ? new URL(specifier.slice(8), ${JSON.stringify(shared)}).href : specifier); }`)}`, import.meta.url);
+const {
+  createLabArena,
+  LAB_GROUND_Y,
+  LAB_ROUTES,
+  LAB_MID_POST,
+  LAB_SITE_APPROACHES,
+  LAB_SITES,
+  LAB_SPAWNS,
+  LAB_TEAM_SPAWNS,
+} = await import('../src/scenes/defuse-lab/arena.js');
 
-const { createLabArena, LAB_GROUND_Y, LAB_SITE, LAB_SPAWNS } = await import('../src/scenes/defuse-lab/arena.js');
-const scene = new THREE.Scene();
-const { canOccupy } = createLabArena(scene);
-scene.updateMatrixWorld(true);
-
-function assertRoute(waypoints) {
-  for (let i = 1; i < waypoints.length; i += 1) {
-    const [ax, az] = waypoints[i - 1];
-    const [bx, bz] = waypoints[i];
-    const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05);
-    for (let j = 0; j <= steps; j += 1) {
-      const x = ax + (bx - ax) * j / steps;
-      const z = az + (bz - az) * j / steps;
-      assert.ok(canOccupy(x, z), `路径受阻：(${x}, ${z})`);
-    }
-  }
+function setup() {
+  const scene = new THREE.Scene();
+  const arena = createLabArena(scene);
+  scene.updateMatrixWorld(true);
+  return { scene, arena };
 }
 
-test('围墙、隔墙和两个掩体阻挡移动，空地和出生点可站立', () => {
-  const bounds = new THREE.Box3().setFromObject(scene);
-  assert.deepEqual([bounds.min.x, bounds.max.x, bounds.min.z, bounds.max.z], [-15, 15, -10, 10]);
-  for (const [x, z] of [[-14.4, 0], [14.4, 0], [0, -9.4], [0, 9.4], [20, 0], [0, 0], [-5.7, -3.05], [4.3, 2.3]]) {
-    assert.equal(canOccupy(x, z), false, `应阻挡 (${x}, ${z})`);
+function center(site) {
+  return { x: (site.minX + site.maxX) / 2, z: (site.minZ + site.maxZ) / 2 };
+}
+
+function routeLength(from, path) {
+  let length = 0;
+  for (const point of path) {
+    length += Math.hypot(point.x - from.x, point.z - from.z);
+    from = point;
   }
-  assert.equal(canOccupy(-0.65, 0, 0.1), true);
-  assert.equal(canOccupy(-0.65, 0), false);
-  for (const { x, y, z } of Object.values(LAB_SPAWNS)) {
-    assert.ok(canOccupy(x, z));
-    assert.equal(y, LAB_GROUND_Y);
+  return length;
+}
+
+test('exports distinct 3v3 spawns and safe site approach points', () => {
+  assert.equal(LAB_GROUND_Y, 0);
+  assert.equal(LAB_TEAM_SPAWNS.attack.length, 3);
+  assert.equal(LAB_TEAM_SPAWNS.defense.length, 3);
+  const { arena } = setup();
+  for (const spawn of [...LAB_TEAM_SPAWNS.attack, ...LAB_TEAM_SPAWNS.defense]) {
+    assert.equal(arena.canOccupy(spawn.x, spawn.z), true);
+    assert.ok(Number.isFinite(spawn.yaw));
   }
+  for (const approaches of Object.values(LAB_SITE_APPROACHES)) {
+    assert.ok(approaches.length >= 3);
+    for (const point of approaches) assert.equal(arena.canOccupy(point.x, point.z), true);
+  }
+  assert.notDeepEqual(LAB_SITES.A, LAB_SITES.B);
+  assert.ok(arena.canOccupy(LAB_SPAWNS.attack.x, LAB_SPAWNS.attack.z));
+  assert.ok(arena.canOccupy(LAB_MID_POST.x, LAB_MID_POST.z));
 });
 
-test('两个出生点隔墙遮挡视线，攻方两个通路和守方通路均连到 A 点', () => {
-  const { attack, defense } = LAB_SPAWNS;
-  const from = new THREE.Vector3(attack.x, attack.y + 1.65, attack.z);
-  const delta = new THREE.Vector3(defense.x, defense.y + 1.65, defense.z).sub(from);
-  const ray = new THREE.Raycaster(from, delta.clone().normalize(), 0, delta.length());
-  const hits = ray.intersectObject(scene);
-  assert.ok(hits.length > 0);
-  assert.ok(Math.abs(hits[0].point.x + 0.45) < 1e-4);
-
-  const target = [(LAB_SITE.minX + LAB_SITE.maxX) / 2, (LAB_SITE.minZ + LAB_SITE.maxZ) / 2];
-  assertRoute([[attack.x, attack.z], [-3, 6.5], [target[0], 6.5], target]);
-  assertRoute([[attack.x, attack.z], [-10, -7.9], [target[0], -7.9], target]);
-  assertRoute([[defense.x, defense.z], target]);
-  assert.ok(Math.abs(attack.yaw - Math.atan2(8, 5.5)) < 1e-6);
-  assert.ok(Math.abs(defense.yaw - Math.atan2(target[0] - defense.x, target[1] - defense.z)) < 1e-6);
+test('every spawn can reach either site with a small CT opening advantage', () => {
+  const { arena } = setup();
+  for (const [siteId, site] of Object.entries(LAB_SITES)) {
+    const end = center(site);
+    const distances = {};
+    for (const [side, spawns] of Object.entries(LAB_TEAM_SPAWNS)) {
+      distances[side] = spawns.map((spawn) => {
+        const path = arena.findPath(spawn, end);
+        assert.ok(path?.length, `${side} can reach ${siteId}`);
+        assert.deepEqual(path.at(-1), end);
+        assert.ok(routeLength(spawn, path) > 20, 'both sides must travel from their start area');
+        let previous = spawn;
+        for (const point of path) {
+          assert.deepEqual(arena.findPath(previous, point), [point], 'all smoothed path segments fit the player radius');
+          previous = point;
+        }
+        return routeLength(spawn, path);
+      });
+    }
+    for (const [index, attackDistance] of distances.attack.entries()) {
+      const lead = attackDistance - distances.defense[index];
+      assert.ok(lead > 0 && lead <= 3, `CT lead for slot ${index + 1} toward ${siteId} is ${lead}`);
+    }
+  }
+  assert.equal(arena.findPath({ x: 100, z: 100 }, center(LAB_SITES.A)), null);
 });
 
-test('A 点四条可见地面边界与判定范围一致', () => {
-  const { minX, maxX, minZ, maxZ } = LAB_SITE;
-  const ray = new THREE.Raycaster();
-  const down = new THREE.Vector3(0, -1, 0);
-  function surfaceHeight(x, z) {
-    ray.set(new THREE.Vector3(x, 1, z), down);
-    return ray.intersectObject(scene)[0].point.y;
+test('the marked T entrances, CT retake lanes and two-way middle are clear', () => {
+  const { arena } = setup();
+  function checkMarkers(from, markers) {
+    for (const point of markers) {
+      assert.deepEqual(arena.findPath(from, point), [point], `marked segment into ${JSON.stringify(point)} must be clear`);
+      from = point;
+    }
   }
-  const midX = (minX + maxX) / 2;
-  const midZ = (minZ + maxZ) / 2;
-  const epsilon = 0.02;
-  for (const [x, z] of [[minX + epsilon, midZ], [maxX - epsilon, midZ], [midX, minZ + epsilon], [midX, maxZ - epsilon]]) {
-    assert.ok(surfaceHeight(x, z) > LAB_GROUND_Y);
-    assert.ok(canOccupy(x, z));
+  for (const [id, site] of Object.entries(LAB_SITES)) {
+    const end = center(site);
+    checkMarkers(LAB_SPAWNS.attack, [...LAB_ROUTES.attack[id], end]);
+    checkMarkers(LAB_SPAWNS.defense, [...LAB_ROUTES.retake[id], end]);
   }
-  for (const [x, z] of [[minX - epsilon, midZ], [maxX + epsilon, midZ], [midX, minZ - epsilon], [midX, maxZ + epsilon]]) {
-    assert.ok(Math.abs(surfaceHeight(x, z) - LAB_GROUND_Y) < 1e-6);
-  }
+
+  const siteA = center(LAB_SITES.A);
+  const siteB = center(LAB_SITES.B);
+  checkMarkers(siteA, [...LAB_ROUTES.rotate, siteB]);
+  checkMarkers(siteB, [...LAB_ROUTES.rotate].reverse().concat(siteA));
+  const cross = arena.findPath(siteA, siteB);
+  assert.ok(cross.length > 1, 'middle corner breaks the straight line between sites');
+  assert.ok(cross.every(({ x }) => Math.abs(x) < 6.25), 'shortest rotation stays in the middle');
+  assert.ok(arena.traceDistance({ ...siteA, y: 1.65 }, { x: 0, y: 0, z: 1 }, 24) < 24);
+
+  // 丢掉中路后，CT 仍能沿本侧回防道穿过分岔转去另一个点。
+  checkMarkers(siteA, [...LAB_ROUTES.retake.A].reverse().concat(LAB_ROUTES.retake.B.slice(1), siteB));
+});
+
+test('findPath attaches off-grid endpoints beside blocked rounded cells', () => {
+  const { arena } = setup();
+  const start = { x: -5.89, z: -5.2 };
+  const goal = { x: 17, z: 2.4 };
+  assert.equal(arena.canOccupy(start.x, start.z), true);
+  assert.equal(arena.canOccupy(goal.x, goal.z), true);
+  assert.equal(arena.canOccupy(-6, -5), false);
+  const path = arena.findPath(start, goal);
+  assert.ok(path?.length);
+  assert.deepEqual(path.at(-1), goal);
+});
+
+test('canOccupy, traceDistance and traceWorld agree with lane geometry', () => {
+  const { arena } = setup();
+  assert.equal(arena.canOccupy(LAB_MID_POST.x, LAB_MID_POST.z), true);
+  assert.equal(arena.canOccupy(0, 0), false); // 中转折角的挡墙
+  const from = new THREE.Vector3(-18, 1.5, 0);
+  const direction = new THREE.Vector3(1, 0, 0);
+  assert.equal(arena.traceDistance(from, direction, 20), 7);
+  const hit = arena.traceWorld(from, direction, 20);
+  assert.ok(hit);
+  assert.equal(hit.distance, 7);
+  const labelRay = arena.traceWorld(
+    new THREE.Vector3(-5.5, 2.45, -12),
+    new THREE.Vector3(1, 0, 0),
+    11,
+  );
+  assert.equal(labelRay, null, 'decorative A 点 sign must not enter shot tracing');
 });

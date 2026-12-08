@@ -1,692 +1,601 @@
 import * as THREE from 'three';
-import { LAB_GROUND_Y, LAB_SITE, LAB_SPAWNS } from './arena.js';
 import { missShot, wallShot, enemyShot, pickShotTarget, WALL_OPTIONS } from '@shared/shotResult.js';
-
-// 灰盒信标测试场的 1v1 战斗与训练机器人。
-// 玩家使用共享枪械模块；这里只负责命中判定、生命值和机器人行为，不依赖 DOM。
+import { LAB_GROUND_Y, LAB_MID_POST, LAB_ROUTES, LAB_SITES, LAB_TEAM_SPAWNS, LAB_SITE_APPROACHES } from './arena.js';
 
 export const LAB_COMBAT = {
   maxHp: 100,
-  playerDamage: 34,
   botDamage: 15,
   weaponDamage: { rifle: 34, pistol: 34, knife: 100 },
-  fireCooldown: 0.18,
   botInterval: 1.15,
   botReaction: 0.6,
-  botSpeed: 2.6,
+  botSpeed: 3.4,
   botRange: 30,
   bodyRadius: 0.34,
   bodyHeight: 1.8,
 };
 
-const MAX_HP = LAB_COMBAT.maxHp;
-const PLAYER_DAMAGE = LAB_COMBAT.playerDamage;
-const WEAPON_DAMAGE = LAB_COMBAT.weaponDamage;
-const BOT_DAMAGE = LAB_COMBAT.botDamage;
-const FIRE_COOLDOWN = LAB_COMBAT.fireCooldown;
-const BOT_INTERVAL = LAB_COMBAT.botInterval;
-const BOT_REACTION = LAB_COMBAT.botReaction;
-const BOT_SPEED = LAB_COMBAT.botSpeed;
-const BOT_RANGE = LAB_COMBAT.botRange;
-const BODY_RADIUS = LAB_COMBAT.bodyRadius;
-const BODY_HEIGHT = LAB_COMBAT.bodyHeight;
-const BOT_EYE = 1.5;
-const PLAYER_CHEST = 1.25;
-const SHOT_RANGE = 48;
-const BOT_SPREAD = 0.055;
-const FLASH_TIME = 0.22;
-const FEEDBACK_TIME = 1.1;
+const { bodyRadius: RADIUS, bodyHeight: HEIGHT, maxHp: MAX_HP } = LAB_COMBAT;
+const SIDES = ['attack', 'defense'];
+const COLORS = { attack: 0xc28d65, defense: 0x718fce };
+const BOT_EYE = 1.65;
+const CHEST_HEIGHT = 1.25;
 const MAX_STEP = 0.05;
-const TRACER_LIFE = 0.1;
-const WALL_EPSILON = 1e-6;
-const PLAYER_TRACER = 0x9df5d8;
-const BOT_TRACER = { attack: 0xffb066, defense: 0x9fb7ff };
-
-const SIDE_COLOR = { attack: 0xc28d65, defense: 0x718fce };
-
-// 手工路线节点。只覆盖从攻方出生点到 A 点的两条通路中靠 +Z 侧的一条；
-// 节点都在空地中心，机器人用 axis-separated 滑动处理贴墙，不引入导航库。
-const ATTACK_ROUTE = [
-  { x: -9.5, z: 3.0 },
-  { x: -3.0, z: 6.5 },
-  { x: 4.0, z: 6.5 },
-  { x: 8.5, z: 5.0 },
-];
-const SITE_TARGET = { x: 8.5, z: 0.0 };
-const DEFENSE_GUARD = { x: 8.5, z: -4.8 };
-
-const tmpEye = new THREE.Vector3();
-const tmpTarget = new THREE.Vector3();
-const tmpDir = new THREE.Vector3();
-const tmpEnd = new THREE.Vector3();
-const tmpMid = new THREE.Vector3();
-const tmpBeamDir = new THREE.Vector3();
+const BOT_SPREAD = 0.045;
+const FLASH_SECONDS = 0.22;
+const FEEDBACK_SECONDS = 1.1;
+const TRACER_SECONDS = 0.11;
 const BEAM_AXIS = new THREE.Vector3(0, 0, 1);
+const SITE_CENTERS = Object.fromEntries(Object.entries(LAB_SITES).map(([id, site]) => [
+  id, { x: (site.minX + site.maxX) / 2, z: (site.minZ + site.maxZ) / 2 },
+]));
 
-function rayAabbDistance(origin, direction, minX, maxX, minY, maxY, minZ, maxZ, maxDistance) {
-  let tMin = 0;
-  let tMax = maxDistance;
-  const axes = [
-    [origin.x, direction.x, minX, maxX],
-    [origin.y, direction.y, minY, maxY],
-    [origin.z, direction.z, minZ, maxZ],
-  ];
-  for (const [o, d, min, max] of axes) {
-    if (Math.abs(d) < 1e-9) {
-      if (o < min || o > max) return null;
-      continue;
-    }
-    let t1 = (min - o) / d;
-    let t2 = (max - o) / d;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    if (t1 > tMin) tMin = t1;
-    if (t2 < tMax) tMax = t2;
-    if (tMin > tMax) return null;
-  }
-  return tMin;
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
 }
 
-function buildBotVisual(side) {
-  const accent = SIDE_COLOR[side] ?? SIDE_COLOR.attack;
+function insideSite(position, siteId) {
+  const { minX, maxX, minZ, maxZ } = LAB_SITES[siteId];
+  return position.x >= minX && position.x <= maxX && position.z >= minZ && position.z <= maxZ;
+}
+
+function nearest(items, costOf) {
+  let best = null;
+  let bestCost = Infinity;
+  for (const item of items) {
+    const cost = costOf(item);
+    if (cost < bestCost) {
+      best = item;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
+
+function bodyHitDistance(origin, direction, position, reach) {
+  const axes = [
+    [origin.x, direction.x, position.x - RADIUS, position.x + RADIUS],
+    [origin.y, direction.y, position.y, position.y + HEIGHT],
+    [origin.z, direction.z, position.z - RADIUS, position.z + RADIUS],
+  ];
+  let entry = 0;
+  let exit = reach;
+  for (const [value, delta, low, high] of axes) {
+    if (Math.abs(delta) < 1e-9) {
+      if (value < low || value > high) return null;
+      continue;
+    }
+    const t1 = (low - value) / delta;
+    const t2 = (high - value) / delta;
+    entry = Math.max(entry, Math.min(t1, t2));
+    exit = Math.min(exit, Math.max(t1, t2));
+    if (entry > exit) return null;
+  }
+  return entry;
+}
+
+function buildActorVisual(side, id) {
+  const accent = COLORS[side];
   const group = new THREE.Group();
-  group.name = `defuse-lab-bot-${side}`;
+  group.name = `defuse-lab-${id}`;
+  const shell = new THREE.MeshStandardMaterial({
+    color: 0x4a5560, roughness: 0.42, metalness: 0.68, emissive: 0xff3b30, emissiveIntensity: 0,
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x252c33, roughness: 0.55, metalness: 0.55 });
+  const trim = new THREE.MeshStandardMaterial({
+    color: accent, roughness: 0.4, metalness: 0.35, emissive: accent, emissiveIntensity: 0.35,
+  });
+  const eye = new THREE.MeshStandardMaterial({ color: 0xf6fbff, emissive: accent, emissiveIntensity: 1.3 });
 
-  const materials = {
-    shell: new THREE.MeshStandardMaterial({
-      color: 0x4a5560,
-      roughness: 0.42,
-      metalness: 0.68,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0,
-    }),
-    dark: new THREE.MeshStandardMaterial({
-      color: 0x252c33,
-      roughness: 0.55,
-      metalness: 0.55,
-      emissive: 0xff3b30,
-      emissiveIntensity: 0,
-    }),
-    accent: new THREE.MeshStandardMaterial({
-      color: accent,
-      roughness: 0.4,
-      metalness: 0.35,
-      emissive: accent,
-      emissiveIntensity: 0.35,
-    }),
-    eye: new THREE.MeshStandardMaterial({
-      color: 0xf6fbff,
-      roughness: 0.2,
-      metalness: 0.1,
-      emissive: accent,
-      emissiveIntensity: 1.3,
-    }),
-  };
-
-  function add(geometry, material, x, y, z) {
-    const mesh = new THREE.Mesh(geometry, material);
+  function box(width, height, depth, material, x, y, z) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
     mesh.position.set(x, y, z);
     group.add(mesh);
-    return mesh;
   }
 
-  for (const sideSign of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.18, 0.62, 0.2), materials.dark, sideSign * 0.16, 0.42, 0);
-    add(new THREE.BoxGeometry(0.22, 0.12, 0.32), materials.dark, sideSign * 0.16, 0.06, 0.05);
-    add(new THREE.BoxGeometry(0.2, 0.1, 0.22), materials.accent, sideSign * 0.16, 0.74, 0);
+  for (const sign of [-1, 1]) {
+    box(0.18, 0.62, 0.2, dark, sign * 0.16, 0.42, 0);
+    box(0.22, 0.12, 0.32, dark, sign * 0.16, 0.06, 0.05);
+    box(0.2, 0.1, 0.22, trim, sign * 0.16, 0.74, 0);
+    box(0.16, 0.22, 0.26, dark, sign * 0.33, 1.3, 0);
   }
-  add(new THREE.BoxGeometry(0.5, 0.62, 0.34), materials.shell, 0, 1.05, 0);
-  add(new THREE.BoxGeometry(0.38, 0.3, 0.06), materials.accent, 0, 1.12, 0.19);
-  for (const sideSign of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.16, 0.22, 0.26), materials.dark, sideSign * 0.33, 1.3, 0);
-  }
-  const head = add(new THREE.BoxGeometry(0.3, 0.26, 0.3), materials.shell, 0, 1.62, 0);
-  add(new THREE.BoxGeometry(0.22, 0.07, 0.03), materials.eye, 0, 1.64, 0.16);
-  add(new THREE.BoxGeometry(0.1, 0.1, 0.22), materials.dark, 0.22, 1.18, 0.2);
-
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.4, 0.46, 32),
-    new THREE.MeshBasicMaterial({
-      color: accent,
-      transparent: true,
-      opacity: 0.4,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
-  );
+  box(0.5, 0.62, 0.34, shell, 0, 1.05, 0);
+  box(0.38, 0.3, 0.06, trim, 0, 1.12, 0.19);
+  box(0.3, 0.26, 0.3, shell, 0, 1.62, 0);
+  box(0.22, 0.07, 0.03, eye, 0, 1.64, 0.16);
+  box(0.1, 0.1, 0.22, dark, 0.22, 1.18, 0.2);
+  const ringMaterial = new THREE.MeshBasicMaterial({
+    color: accent, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false,
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.46, 32), ringMaterial);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.012;
   group.add(ring);
-
-  return {
-    group,
-    materials,
-    head,
-    ring,
-    flashMaterials: [materials.shell, materials.dark],
-  };
+  return { group, shell, materials: [shell, dark, trim, eye, ringMaterial] };
 }
 
 export function createLabCombat({ scene, arena, defuseRadius = 1.65 }) {
-  if (!scene || !arena || typeof arena.canOccupy !== 'function' || typeof arena.traceDistance !== 'function') {
-    throw new TypeError('createLabCombat 需要 scene，以及带 canOccupy / traceDistance 的 arena');
-  }
-
-  let enabled = true;
-  let playerSide = 'attack';
-  let opponentSide = 'defense';
-  let playerHp = MAX_HP;
-  let botHp = MAX_HP;
-  let botAlive = true;
-  let feedback = '';
-  let feedbackTimer = 0;
-  let fireCd = 0;
-  let botInterval = 0.35;
-  let reactionLeft = BOT_REACTION;
-  let flash = 0;
-  let elapsed = 0;
-  let deathTimer = 0;
-  let holding = false;
-  let routeIndex = 0;
-  let stuckTimer = 0;
-  let lastState = null;
-  let visual = null;
-  let muzzlePulse = 0;
-  const eliminated = { attack: false, defense: false };
-  const botPos = new THREE.Vector3();
-  const playerPos = new THREE.Vector3();
+  const actors = new Map();
   const effects = [];
+  const origin = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  let enabled = true;
+  let controlledId;
+  let viewId;
+  let planPhase = null;
+  let attackSite = null;
+  let feedback = '';
+  let feedbackTime = 0;
+  let elapsed = 0;
 
-  function createVisual() {
-    if (visual) {
-      visual.group.removeFromParent();
-      visual.group.traverse((object) => {
-        if (object.isMesh) {
-          object.geometry.dispose();
-          if (object.material && object.material.dispose) object.material.dispose();
-        }
-      });
-    }
-    visual = buildBotVisual(opponentSide);
-    scene.add(visual.group);
-    visual.group.visible = enabled;
+  function botTeam(side) {
+    return [...actors.values()].filter((actor) => actor.side === side && actor.hp > 0 && actor.id !== controlledId);
   }
 
-  function setFeedback(text, time = FEEDBACK_TIME) {
-    feedback = text;
-    feedbackTimer = time;
+  function paintActor(actor) {
+    const { group, shell } = actor.visual;
+    const bob = actor.id !== controlledId ? Math.sin(elapsed * 3 + actor.slot) * 0.012 : 0;
+    group.position.set(actor.position.x, actor.position.y + bob, actor.position.z);
+    group.rotation.y = actor.yaw;
+    group.visible = enabled && actor.hp > 0 && actor.id !== viewId;
+    shell.emissiveIntensity = actor.flash / FLASH_SECONDS;
   }
 
-  // 抽象的脉冲束：无论命中、打墙还是打空都画一条，短暂淡出，避免玩家以为没开火。
-  function spawnTracer(from, to, color) {
-    const length = from.distanceTo(to);
-    if (!(length > 0.05)) return;
-    const geometry = new THREE.BoxGeometry(0.05, 0.05, length);
-    const material = new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.95,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const beam = new THREE.Mesh(geometry, material);
-    beam.frustumCulled = false;
-    tmpMid.copy(from).add(to).multiplyScalar(0.5);
-    beam.position.copy(tmpMid);
-    tmpBeamDir.copy(to).sub(from).normalize();
-    beam.quaternion.setFromUnitVectors(BEAM_AXIS, tmpBeamDir);
-    scene.add(beam);
-    effects.push({ mesh: beam, life: TRACER_LIFE, maxLife: TRACER_LIFE });
+  function removeTracer(effect) {
+    effect.mesh.removeFromParent();
+    effect.mesh.geometry.dispose();
+    effect.mesh.material.dispose();
   }
 
-  function updateEffects(dt) {
-    for (let i = effects.length - 1; i >= 0; i -= 1) {
-      const effect = effects[i];
-      effect.life -= dt;
-      if (effect.life <= 0) {
-        effect.mesh.removeFromParent();
-        effect.mesh.geometry.dispose();
-        effect.mesh.material.dispose();
-        effects.splice(i, 1);
-      } else {
-        effect.mesh.material.opacity = 0.95 * (effect.life / effect.maxLife);
-      }
-    }
-  }
-
-  function clearEffects() {
-    for (const effect of effects) {
-      effect.mesh.removeFromParent();
-      effect.mesh.geometry.dispose();
-      effect.mesh.material.dispose();
-    }
+  function clearTracers() {
+    effects.forEach(removeTracer);
     effects.length = 0;
   }
 
-  function faceToward(x, z, dt, rate = 9) {
-    const want = Math.atan2(x - botPos.x, z - botPos.z);
-    let diff = want - visual.group.rotation.y;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    visual.group.rotation.y += diff * Math.min(1, dt * rate);
-  }
-
-  function insideSite(x, z) {
-    return x >= LAB_SITE.minX && x <= LAB_SITE.maxX && z >= LAB_SITE.minZ && z <= LAB_SITE.maxZ;
-  }
-
-  function stepToward(target, dt, stopDistance = 0.25) {
-    const dx = target.x - botPos.x;
-    const dz = target.z - botPos.z;
-    const distance = Math.hypot(dx, dz);
-    if (distance <= stopDistance) return false;
-    const step = Math.min(BOT_SPEED * dt, distance - stopDistance);
-    if (step <= 0) return false;
-    const nx = (dx / distance) * step;
-    const nz = (dz / distance) * step;
-    let moved = false;
-    if (arena.canOccupy(botPos.x + nx, botPos.z + nz, BODY_RADIUS)) {
-      botPos.x += nx;
-      botPos.z += nz;
-      moved = true;
-    } else {
-      if (arena.canOccupy(botPos.x + nx, botPos.z, BODY_RADIUS)) {
-        botPos.x += nx;
-        moved = true;
-      }
-      if (arena.canOccupy(botPos.x, botPos.z + nz, BODY_RADIUS)) {
-        botPos.z += nz;
-        moved = true;
-      }
-    }
-    if (moved) faceToward(target.x, target.z, dt, 10);
-    return moved;
-  }
-
-  function nextAttackWaypoint() {
-    while (routeIndex < ATTACK_ROUTE.length) {
-      const waypoint = ATTACK_ROUTE[routeIndex];
-      if (Math.hypot(waypoint.x - botPos.x, waypoint.z - botPos.z) <= 0.7) {
-        routeIndex += 1;
-        continue;
-      }
-      return waypoint;
-    }
-    return SITE_TARGET;
-  }
-
-  function updateBotObjective(dt, state) {
-    holding = false;
-
-    if (opponentSide === 'attack') {
-      if (state.phase !== 'live') return; // 放置后留在原地看守，不再跑动。
-      if (insideSite(botPos.x, botPos.z)) {
-        holding = true;
-        return;
-      }
-      const moved = stepToward(nextAttackWaypoint(), dt, 0.25);
-      if (moved) {
-        stuckTimer = 0;
-      } else {
-        stuckTimer += dt;
-        // 贴角卡住时跳过当前节点，下一帧继续往 A 点走，避免原地磨墙。
-        if (stuckTimer > 1.2) {
-          routeIndex += 1;
-          stuckTimer = 0;
-        }
-      }
-      return;
-    }
-
-    if (state.phase === 'live') {
-      stepToward(DEFENSE_GUARD, dt, 0.3);
-      return;
-    }
-
-    if (state.phase === 'planted' && state.bomb) {
-      const bomb = state.bomb;
-      const distance = Math.hypot(botPos.x - bomb.x, botPos.z - bomb.z);
-      if (distance <= defuseRadius - 0.05) {
-        holding = true;
-        faceToward(bomb.x, bomb.z, dt, 10);
-        return;
-      }
-      stepToward(bomb, dt, Math.max(0.2, defuseRadius - 0.35));
-    }
-  }
-
-  function botEye(out) {
-    return out.set(botPos.x, botPos.y + BOT_EYE, botPos.z);
-  }
-
-  function playerChest(out) {
-    return out.set(playerPos.x, playerPos.y + PLAYER_CHEST, playerPos.z);
-  }
-
-  function botSeesPlayer() {
-    const eye = botEye(tmpEye);
-    const target = playerChest(tmpTarget);
-    const direction = tmpDir.copy(target).sub(eye);
-    const distance = direction.length();
-    if (distance > BOT_RANGE) return false;
-    if (distance < 1e-4) return true;
-    direction.normalize();
-    return arena.traceDistance(eye, direction, distance) >= distance - 0.05;
-  }
-
-  function botShoot() {
-    const eye = botEye(tmpEye);
-    const target = playerChest(tmpTarget);
-    const direction = tmpDir.copy(target).sub(eye);
-    const range = direction.length() + 2;
-    direction.normalize();
-    direction.x += (Math.random() * 2 - 1) * BOT_SPREAD;
-    direction.y += (Math.random() * 2 - 1) * BOT_SPREAD * 0.6;
-    direction.z += (Math.random() * 2 - 1) * BOT_SPREAD;
-    direction.normalize();
-
-    const wall = arena.traceDistance(eye, direction, range);
-    const hit = rayAabbDistance(
-      eye,
-      direction,
-      playerPos.x - BODY_RADIUS,
-      playerPos.x + BODY_RADIUS,
-      playerPos.y,
-      playerPos.y + BODY_HEIGHT,
-      playerPos.z - BODY_RADIUS,
-      playerPos.z + BODY_RADIUS,
-      range,
-    );
-    // 墙与目标等距时墙优先，避免贴墙的玩家被隔墙击中。
-    const targetHit = hit !== null && hit + WALL_EPSILON < wall;
-    tmpEnd.copy(eye).addScaledVector(direction, targetHit ? hit : wall);
-    spawnTracer(eye, tmpEnd, BOT_TRACER[opponentSide] ?? 0xffffff);
-    muzzlePulse = 0.12;
-    if (!targetHit) return null;
-    return damagePlayer(BOT_DAMAGE);
-  }
-
-  function updateCombat(dt, state) {
-    if (playerHp <= 0 || !botAlive) return null;
-    if (state?.alive && state.alive[playerSide] === false) return null;
-    if (!botSeesPlayer()) {
-      reactionLeft = BOT_REACTION;
-      botInterval = Math.max(botInterval, 0.35);
-      return null;
-    }
-    faceToward(playerPos.x, playerPos.z, dt, 9);
-    reactionLeft = Math.max(0, reactionLeft - dt);
-    if (reactionLeft > 0) return null;
-    botInterval -= dt;
-    if (botInterval > 0) return null;
-    botInterval = BOT_INTERVAL;
-    return botShoot();
-  }
-
-  function damageBot(amount) {
-    if (!botAlive) return null;
-    botHp = Math.max(0, botHp - amount);
-    flash = FLASH_TIME;
-    if (botHp > 0) {
-      setFeedback('命中');
-      return null;
-    }
-    botAlive = false;
-    holding = false;
-    deathTimer = 0;
-    setFeedback('击倒对手');
-    if (!eliminated[opponentSide]) {
-      eliminated[opponentSide] = true;
-      return { eliminated: opponentSide };
-    }
-    return null;
-  }
-
-  function damagePlayer(amount) {
-    if (playerHp <= 0) return null;
-    playerHp = Math.max(0, playerHp - amount);
-    if (playerHp > 0) {
-      setFeedback('受击');
-      return null;
-    }
-    setFeedback('你已倒下');
-    if (!eliminated[playerSide]) {
-      eliminated[playerSide] = true;
-      return { eliminated: playerSide };
-    }
-    return null;
-  }
-
-  function updateVisual() {
-    const bob = botAlive ? Math.sin(elapsed * 2.2) * 0.012 : 0;
-    visual.group.position.set(botPos.x, botPos.y + bob, botPos.z);
-    visual.head.position.y = 1.62 + bob * 0.5;
-    visual.materials.eye.emissiveIntensity = botAlive
-      ? 1.15 + Math.sin(elapsed * 4) * 0.35 + muzzlePulse * 8
-      : 0;
-    visual.ring.material.opacity = botAlive
-      ? 0.32 + 0.18 * (0.5 + 0.5 * Math.sin(elapsed * 3))
-      : 0;
-    const flashRatio = flash > 0 ? flash / FLASH_TIME : 0;
-    for (const material of visual.flashMaterials) material.emissiveIntensity = flashRatio * 1.4;
-    if (!botAlive) {
-      visual.group.rotation.z = Math.min(Math.PI / 2, deathTimer * 4.5);
-      if (deathTimer > 1.8) visual.group.visible = false;
-    }
-  }
-
-  function reset(side) {
-    playerSide = side === 'defense' ? 'defense' : 'attack';
-    opponentSide = playerSide === 'attack' ? 'defense' : 'attack';
-    playerHp = MAX_HP;
-    botHp = MAX_HP;
-    botAlive = true;
+  function reset(side = 'attack') {
+    const playerSide = side === 'defense' ? 'defense' : 'attack';
+    controlledId = `${playerSide}-1`;
+    viewId = controlledId;
+    planPhase = null;
+    attackSite = null;
     feedback = '';
-    feedbackTimer = 0;
-    fireCd = 0;
-    botInterval = 0.35;
-    reactionLeft = BOT_REACTION;
-    flash = 0;
+    feedbackTime = 0;
     elapsed = 0;
-    deathTimer = 0;
-    muzzlePulse = 0;
-    holding = false;
-    routeIndex = 0;
-    stuckTimer = 0;
-    lastState = null;
-    eliminated.attack = false;
-    eliminated.defense = false;
-    clearEffects();
-
-    const botSpawn = LAB_SPAWNS[opponentSide];
-    botPos.set(botSpawn.x, botSpawn.y, botSpawn.z);
-    const playerSpawn = LAB_SPAWNS[playerSide];
-    playerPos.set(playerSpawn.x, playerSpawn.y, playerSpawn.z);
-
-    createVisual();
-    visual.group.position.copy(botPos);
-    visual.group.rotation.set(0, botSpawn.yaw, 0);
-    visual.group.visible = enabled;
+    clearTracers();
+    for (const { visual } of actors.values()) {
+      visual.group.removeFromParent();
+      visual.group.traverse((object) => object.geometry?.dispose());
+      visual.materials.forEach((material) => material.dispose());
+    }
+    actors.clear();
+    for (const team of SIDES) {
+      for (const [index, spawn] of LAB_TEAM_SPAWNS[team].entries()) {
+        const slot = index + 1;
+        const id = `${team}-${slot}`;
+        const actor = {
+          id, side: team, slot, hp: MAX_HP,
+          position: { x: spawn.x, y: spawn.y ?? LAB_GROUND_Y, z: spawn.z },
+          yaw: spawn.yaw, pitch: 0, role: '', order: null, holding: false,
+          path: null, nextWaypoint: 0, retryIn: 0, blockedFor: 0, sidestep: null,
+          reaction: LAB_COMBAT.botReaction, cooldown: slot * 0.1, flash: 0,
+          visual: buildActorVisual(team, id),
+        };
+        actors.set(id, actor);
+        scene.add(actor.visual.group);
+        paintActor(actor);
+      }
+    }
   }
 
   function setEnabled(next) {
     enabled = Boolean(next);
     if (!enabled) {
-      holding = false;
-      clearEffects();
+      clearTracers();
+      for (const actor of actors.values()) actor.holding = false;
     }
-    if (visual) visual.group.visible = enabled && botAlive;
+    for (const actor of actors.values()) paintActor(actor);
   }
 
-  function update(dt, { state = null, playerPosition = null, allowCombat = false } = {}) {
-    const step = THREE.MathUtils.clamp(Number(dt) || 0, 0, MAX_STEP);
-    if (state) lastState = state;
-    if (playerPosition) {
-      playerPos.set(playerPosition.x ?? 0, playerPosition.y ?? 0, playerPosition.z ?? 0);
-    }
-
-    if (fireCd > 0) fireCd = Math.max(0, fireCd - step);
-    if (feedbackTimer > 0) {
-      feedbackTimer = Math.max(0, feedbackTimer - step);
-      if (feedbackTimer === 0) feedback = '';
-    }
-    if (flash > 0) flash = Math.max(0, flash - step);
-    if (muzzlePulse > 0) muzzlePulse = Math.max(0, muzzlePulse - step);
-    updateEffects(step);
-    elapsed += step;
-
-    if (!enabled) {
-      holding = false;
-      visual.group.visible = false;
-      return null;
-    }
-
-    if (!botAlive) {
-      deathTimer += step;
-      updateVisual();
-      return null;
-    }
-
-    visual.group.visible = true;
-
-    const current = state || lastState;
-    if (!current || current.phase === 'ended' || current.matchOver) {
-      holding = false;
-      clearEffects();
-      updateVisual();
-      return null;
-    }
-
-    if (!allowCombat) {
-      holding = false;
-      clearEffects();
-      updateVisual();
-      return null;
-    }
-
-    updateBotObjective(step, current);
-    updateVisual();
-    return updateCombat(step, current);
-  }
-
-  // direction 由页面从相机取得；这里会归一化，避免非单位向量把射程算错。
-  // 无论命中、打墙还是打空都会生成一条短暂脉冲束；墙与目标等距时墙优先。
-  function fire(origin, direction, state) {
-    if (!enabled || !botAlive || playerHp <= 0) return null;
-    if (fireCd > 0) return null;
-    if (!state || state.matchOver) return null;
-    if (state.phase !== 'live' && state.phase !== 'planted') return null;
-    if (state.alive) {
-      if (state.alive[playerSide] === false) return null;
-      if (state.alive[opponentSide] === false) return null;
-    }
-    if (!origin || !direction) return null;
-    const { x: ox, y: oy, z: oz } = origin;
-    const { x: dx, y: dy, z: dz } = direction;
-    if (![ox, oy, oz, dx, dy, dz].every(Number.isFinite)) return null;
-
-    const shotDir = tmpDir.set(dx, dy, dz);
-    if (shotDir.lengthSq() < 1e-8) return null;
-    shotDir.normalize();
-    fireCd = FIRE_COOLDOWN;
-
-    const wall = arena.traceDistance(origin, shotDir, SHOT_RANGE);
-    const hit = rayAabbDistance(
-      origin,
-      shotDir,
-      botPos.x - BODY_RADIUS,
-      botPos.x + BODY_RADIUS,
-      botPos.y,
-      botPos.y + BODY_HEIGHT,
-      botPos.z - BODY_RADIUS,
-      botPos.z + BODY_RADIUS,
-      SHOT_RANGE,
-    );
-    const targetHit = hit !== null && hit + WALL_EPSILON < wall;
-    tmpEnd.copy(origin).addScaledVector(shotDir, targetHit ? hit : wall);
-    spawnTracer(origin, tmpEnd, PLAYER_TRACER);
-    if (!targetHit) return null;
-    return damageBot(PLAYER_DAMAGE);
-  }
-
-  // 共享枪械模块的 onShot 走这里：地图与机器人各查一次，返回 miss/wall/enemy 三态，
-  // 不在这里画玩家弹道，近景枪模和枪口特效由 createCarbine 负责。
-  function resolveShot({ weapon = 'rifle', origin, direction, reach = SHOT_RANGE, state = null }) {
-    if (!enabled || !botAlive || playerHp <= 0) return missShot();
-    if (!state || state.matchOver) return missShot();
-    if (state.phase !== 'live' && state.phase !== 'planted') return missShot();
-    if (state.alive && (state.alive[playerSide] === false || state.alive[opponentSide] === false)) {
-      return missShot();
-    }
-    if (!origin || !direction) return missShot();
-    const { x: ox, y: oy, z: oz } = origin;
-    const { x: dx, y: dy, z: dz } = direction;
-    if (![ox, oy, oz, dx, dy, dz].every(Number.isFinite)) return missShot();
-
-    const shotDir = tmpDir.set(dx, dy, dz);
-    if (shotDir.lengthSq() < 1e-8) return missShot();
-    shotDir.normalize();
-
-    const pick = pickShotTarget({
-      traceWorld: arena.traceWorld,
-      pickTarget: (from, dir, maxDistance) => {
-        const distance = rayAabbDistance(
-          from,
-          dir,
-          botPos.x - BODY_RADIUS,
-          botPos.x + BODY_RADIUS,
-          botPos.y,
-          botPos.y + BODY_HEIGHT,
-          botPos.z - BODY_RADIUS,
-          botPos.z + BODY_RADIUS,
-          maxDistance,
-        );
-        if (distance === null) return null;
-        return {
-          distance,
-          point: new THREE.Vector3(from.x, from.y, from.z).addScaledVector(dir, distance),
-        };
-      },
-      origin,
-      direction: shotDir,
-      reach,
-      options: WALL_OPTIONS,
-    });
-
-    if (pick.kind === 'enemy') {
-      const damage = WEAPON_DAMAGE[weapon] ?? PLAYER_DAMAGE;
-      const eliminated = damageBot(damage);
-      const shot = enemyShot(
-        { point: pick.target.point, normal: shotDir.clone().negate() },
-        { killed: Boolean(eliminated), damage },
-      );
-      shot.eliminated = eliminated ? eliminated.eliminated : null;
-      return shot;
-    }
-    if (pick.kind === 'wall') return wallShot(pick.wall);
-    return missShot();
+  function setViewActor(id) {
+    viewId = actors.has(id) ? id : null;
+    for (const actor of actors.values()) paintActor(actor);
   }
 
   function getState() {
-    return { playerHp, botHp, maxHp: MAX_HP, feedback };
-  }
-
-  // 页面把这份输入交给对手阵营的规则推进；position 是脚底，不是相机。
-  function getOpponentInput() {
     return {
-      holding: Boolean(enabled && botAlive && holding),
-      grounded: Boolean(botAlive),
-      position: { x: botPos.x, y: botPos.y, z: botPos.z },
+      controlledId,
+      feedback,
+      actors: [...actors.values()].map((actor) => ({
+        id: actor.id, side: actor.side, hp: actor.hp, maxHp: MAX_HP, alive: actor.hp > 0,
+        position: { ...actor.position }, yaw: actor.yaw, pitch: actor.pitch,
+        role: actor.role, holding: actor.holding,
+      })),
     };
   }
 
-  reset('attack');
+  function takeControl(id) {
+    const previous = actors.get(controlledId);
+    const next = actors.get(id);
+    if (!enabled || previous.hp > 0 || !next || next.hp <= 0 || next.side !== previous.side) return false;
+    controlledId = id;
+    next.holding = false;
+    next.role = '';
+    next.order = null;
+    planPhase = null;
+    setViewActor(id);
+    return true;
+  }
 
-  return {
-    reset,
-    setEnabled,
-    update,
-    fire,
-    resolveShot,
-    getState,
-    getOpponentInput,
-  };
+  function syncPlayer({ position, yaw, pitch = 0 }) {
+    const actor = actors.get(controlledId);
+    if (actor.hp <= 0) return;
+    Object.assign(actor.position, position);
+    actor.yaw = yaw ?? actor.yaw;
+    actor.pitch = pitch;
+  }
+
+  function damage(actor, amount) {
+    actor.hp = Math.max(0, actor.hp - amount);
+    actor.flash = FLASH_SECONDS;
+    if (actor.id === controlledId) {
+      feedback = actor.hp > 0 ? '受到攻击' : '你已阵亡';
+      feedbackTime = FEEDBACK_SECONDS;
+    }
+    if (actor.hp > 0) return null;
+    actor.holding = false;
+    actor.visual.group.visible = false;
+    planPhase = null;
+    return actor.id;
+  }
+
+  function closestBody(shooter, from, direction, reach) {
+    let closest = null;
+    let limit = reach;
+    for (const actor of actors.values()) {
+      if (actor === shooter || actor.hp <= 0) continue;
+      const hit = bodyHitDistance(from, direction, actor.position, limit);
+      if (hit === null || hit >= limit) continue;
+      closest = { actor, distance: hit };
+      limit = hit;
+    }
+    return closest;
+  }
+
+  function resolveShot({ weapon = 'rifle', origin: from, direction, reach = 48, state } = {}) {
+    const shooter = actors.get(controlledId);
+    if (!enabled || shooter.hp <= 0 || !state || state.phase === 'ended' || state.matchOver ||
+        !from || !direction || ![from.x, from.y, from.z, direction.x, direction.y, direction.z, reach].every(Number.isFinite) ||
+        reach <= 0) return missShot();
+    aim.copy(direction);
+    if (aim.lengthSq() < 1e-8) return missShot();
+    aim.normalize();
+    const pick = pickShotTarget({
+      traceWorld: arena.traceWorld, origin: from, direction: aim, reach, options: WALL_OPTIONS,
+      pickTarget: (start, dir, max) => closestBody(shooter, start, dir, max),
+    });
+    if (pick.kind === 'wall') return wallShot(pick.wall);
+    if (pick.kind !== 'enemy' || pick.target.actor.side === shooter.side) return missShot();
+    const amount = LAB_COMBAT.weaponDamage[weapon] ?? LAB_COMBAT.weaponDamage.rifle;
+    const eliminated = damage(pick.target.actor, amount);
+    feedback = eliminated ? '击倒' : '命中';
+    feedbackTime = FEEDBACK_SECONDS;
+    return {
+      ...enemyShot({
+        point: new THREE.Vector3().copy(from).addScaledVector(aim, pick.target.distance),
+        normal: aim.clone().negate(),
+      }, { killed: Boolean(eliminated), damage: amount }),
+      eliminated,
+    };
+  }
+
+  function pathCost(from, to) {
+    const path = arena.findPath(from, to, RADIUS);
+    if (!path) return Infinity;
+    let total = 0;
+    let previous = from;
+    for (const point of path) {
+      total += distance(previous, point);
+      previous = point;
+    }
+    return total;
+  }
+
+  function assign(actor, role, goal, via = null) {
+    actor.role = role;
+    actor.order = { goal, via };
+    actor.path = null;
+    actor.retryIn = 0;
+    actor.blockedFor = 0;
+    actor.sidestep = null;
+  }
+
+  function assignPosts(bots, role, posts) {
+    const remaining = [...posts];
+    for (const bot of bots) {
+      const post = nearest(remaining, (point) => distance(bot.position, point));
+      if (!post) break;
+      assign(bot, role, post);
+      remaining.splice(remaining.indexOf(post), 1);
+    }
+  }
+
+  function planAttack(bots, state) {
+    if (!bots.length) return;
+    if (state.phase === 'planted') {
+      const site = state.bomb.siteId ?? nearest(Object.keys(SITE_CENTERS), (id) => distance(state.bomb, SITE_CENTERS[id]));
+      assignPosts(bots, 'hold-site', LAB_SITE_APPROACHES[site]);
+      return;
+    }
+    if (!attackSite) {
+      const favoredSite = state.round % 2 === 0 ? 'B' : 'A';
+      attackSite = nearest(Object.keys(SITE_CENTERS), (id) =>
+        Math.min(...bots.map((bot) => pathCost(bot.position, SITE_CENTERS[id]))) - (id === favoredSite ? 5 : 0),
+      ) ?? favoredSite;
+    }
+    const goal = SITE_CENTERS[attackSite];
+    const entry = LAB_ROUTES.attack[attackSite].at(-1);
+    const carrier = nearest(bots, (bot) => distance(bot.position, goal));
+    assign(carrier, 'carrier', goal, carrier.position.x < entry.x - RADIUS ? entry : null);
+    const otherSite = attackSite === 'A' ? 'B' : 'A';
+    const flankEntry = LAB_ROUTES.attack[otherSite].at(-1);
+    const [frontPost, middlePost] = LAB_SITE_APPROACHES[attackSite];
+    // 一名队友走另一侧进攻通道，经中转支援。第三人从正面跟进。
+    for (const [index, bot] of bots.filter((actor) => actor !== carrier).entries()) {
+      const lane = index === 0 ? flankEntry : entry;
+      const post = index === 0 ? middlePost : frontPost;
+      const via = bot.position.x < lane.x - RADIUS ? lane : null;
+      assign(bot, 'flank', post, via);
+    }
+  }
+
+  function planDefense(bots, state) {
+    if (!bots.length) return;
+    if (state.phase === 'planted') {
+      const { bomb } = state;
+      const defuser = nearest(bots, (bot) => pathCost(bot.position, bomb)) ??
+        nearest(bots, (bot) => distance(bot.position, bomb));
+      assign(defuser, 'defuser', bomb);
+      const site = bomb.siteId ?? nearest(Object.keys(SITE_CENTERS), (id) => distance(bomb, SITE_CENTERS[id]));
+      assignPosts(bots.filter((bot) => bot !== defuser), 'cover', LAB_SITE_APPROACHES[site]);
+      return;
+    }
+    const posts = [
+      { role: 'guard-a', goal: LAB_ROUTES.retake.A.at(-1) },
+      { role: 'guard-b', goal: LAB_ROUTES.retake.B.at(-1) },
+      { role: 'guard-mid', goal: LAB_MID_POST },
+    ];
+    const available = [...bots];
+    for (const { role, goal } of posts) {
+      const bot = nearest(available, (candidate) => distance(candidate.position, goal));
+      if (!bot) break;
+      assign(bot, role, goal);
+      available.splice(available.indexOf(bot), 1);
+    }
+  }
+
+  function face(actor, x, y, z, dt) {
+    const heading = Math.atan2(x, z);
+    const turn = heading - actor.yaw;
+    const blend = Math.min(1, dt * 12);
+    actor.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+    actor.pitch += (Math.atan2(y, Math.hypot(x, z)) - actor.pitch) * blend;
+  }
+
+  function blockedByActor(actor, x, z) {
+    for (const other of actors.values()) {
+      if (other === actor || other.hp <= 0 || Math.abs(other.position.y - actor.position.y) > HEIGHT) continue;
+      const space = Math.hypot(x - other.position.x, z - other.position.z);
+      if (space < RADIUS * 2 && space < distance(actor.position, other.position)) return true;
+    }
+    return false;
+  }
+
+  function canStep(actor, x, z) {
+    return arena.canOccupy(x, z, RADIUS) && !blockedByActor(actor, x, z);
+  }
+
+  function stepAside(actor, dt) {
+    if (!actor.sidestep) return false;
+    const { position, sidestep } = actor;
+    const remaining = distance(position, sidestep);
+    const ratio = Math.min(1, dt * LAB_COMBAT.botSpeed / Math.max(remaining, 1e-6));
+    const x = THREE.MathUtils.lerp(position.x, sidestep.x, ratio);
+    const z = THREE.MathUtils.lerp(position.z, sidestep.z, ratio);
+    if (!canStep(actor, x, z)) {
+      actor.sidestep = null;
+      return false;
+    }
+    position.x = x;
+    position.z = z;
+    if (ratio === 1) {
+      actor.sidestep = null;
+      actor.path = null;
+      actor.retryIn = 0;
+    }
+    return true;
+  }
+
+  function move(actor, dt) {
+    const order = actor.order;
+    if (!order || stepAside(actor, dt)) return;
+    if (order.via && distance(actor.position, order.via) < 0.45) {
+      order.via = null;
+      actor.path = null;
+    }
+    const goal = order.via ?? order.goal;
+    const stop = actor.role === 'defuser' ? Math.max(0.2, defuseRadius - 0.25) : 0.25;
+    if (distance(actor.position, goal) <= stop) return;
+
+    actor.retryIn -= dt;
+    if (!actor.path && actor.retryIn <= 0) {
+      actor.path = arena.findPath(actor.position, goal, RADIUS);
+      actor.nextWaypoint = 0;
+      actor.retryIn = 0.45;
+    }
+    const path = actor.path;
+    if (!path) return;
+    while (actor.nextWaypoint < path.length - 1 && distance(actor.position, path[actor.nextWaypoint]) < 0.06) {
+      actor.nextWaypoint += 1;
+    }
+    const waypoint = path[actor.nextWaypoint];
+    const { x, z } = actor.position;
+    const dx = waypoint.x - x;
+    const dz = waypoint.z - z;
+    const remaining = Math.hypot(dx, dz);
+    const minimum = actor.nextWaypoint === path.length - 1 ? stop : 0;
+    const step = Math.min(remaining - minimum, dt * LAB_COMBAT.botSpeed);
+    if (step <= 1e-6) return;
+
+    const stepX = dx * step / remaining;
+    const stepZ = dz * step / remaining;
+    const direction = actor.slot % 2 ? 1 : -1;
+    if (blockedByActor(actor, x + stepX, z + stepZ)) {
+      for (const sign of [direction, -direction]) {
+        const side = { x: x + sign * dz / remaining, z: z - sign * dx / remaining };
+        if (!canStep(actor, side.x, side.z)) continue;
+        if (arena.findPath(actor.position, side, RADIUS)?.length !== 1) continue;
+        actor.sidestep = side;
+        if (stepAside(actor, dt)) return;
+      }
+    }
+    const candidates = [[x + stepX, z + stepZ], [x + stepX, z], [x, z + stepZ]];
+    for (const [nextX, nextZ] of candidates) {
+      if ((nextX === x && nextZ === z) || !canStep(actor, nextX, nextZ)) continue;
+      actor.position.x = nextX;
+      actor.position.z = nextZ;
+      actor.blockedFor = 0;
+      face(actor, dx, 0, dz, dt);
+      return;
+    }
+    actor.blockedFor += dt;
+    if (actor.blockedFor >= 0.35) {
+      actor.path = null;
+      actor.blockedFor = 0;
+    }
+  }
+
+  function aimAt(shooter, target) {
+    const { position } = shooter;
+    origin.set(position.x, position.y + BOT_EYE, position.z);
+    aim.set(target.position.x, target.position.y + CHEST_HEIGHT, target.position.z).sub(origin);
+  }
+
+  function chooseTarget(shooter) {
+    let found = null;
+    let near = LAB_COMBAT.botRange;
+    for (const target of actors.values()) {
+      if (target.side === shooter.side || target.hp <= 0) continue;
+      aimAt(shooter, target);
+      const range = aim.length();
+      if (range >= near || range <= 1e-6) continue;
+      aim.multiplyScalar(1 / range);
+      const body = closestBody(shooter, origin, aim, range);
+      if (body?.actor !== target) continue;
+      if (arena.traceDistance(origin, aim, range) <= body.distance) continue;
+      near = range;
+      found = target;
+    }
+    return found;
+  }
+
+  function spawnTracer(from, direction, length, color) {
+    if (length <= 0.05) return;
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, 0.035, length),
+      new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    mesh.position.copy(from).addScaledVector(direction, length / 2);
+    mesh.quaternion.setFromUnitVectors(BEAM_AXIS, direction);
+    scene.add(mesh);
+    effects.push({ mesh, time: TRACER_SECONDS });
+  }
+
+  function fireAt(shooter, target) {
+    aimAt(shooter, target);
+    aim.normalize();
+    aim.x += (Math.random() * 2 - 1) * BOT_SPREAD;
+    aim.y += (Math.random() * 2 - 1) * BOT_SPREAD * 0.6;
+    aim.z += (Math.random() * 2 - 1) * BOT_SPREAD;
+    aim.normalize();
+    const wall = arena.traceDistance(origin, aim, LAB_COMBAT.botRange);
+    const hit = closestBody(shooter, origin, aim, wall);
+    spawnTracer(origin, aim, hit?.distance ?? wall, COLORS[shooter.side]);
+    return hit && hit.actor.side !== shooter.side ? damage(hit.actor, LAB_COMBAT.botDamage) : null;
+  }
+
+  function updateBotAim(actor, dt) {
+    if (actor.holding) return null;
+    const target = chooseTarget(actor);
+    if (!target) {
+      actor.reaction = LAB_COMBAT.botReaction;
+      actor.pitch *= Math.max(0, 1 - dt * 8);
+      return null;
+    }
+    aimAt(actor, target);
+    face(actor, aim.x, aim.y, aim.z, dt);
+    actor.reaction = Math.max(0, actor.reaction - dt);
+    actor.cooldown = Math.max(0, actor.cooldown - dt);
+    if (actor.reaction > 0 || actor.cooldown > 0) return null;
+    actor.cooldown = LAB_COMBAT.botInterval;
+    return fireAt(actor, target);
+  }
+
+  function update(dt, { state, allowCombat = false } = {}) {
+    if (!Number.isFinite(dt) || dt <= 0) return null;
+    const step = THREE.MathUtils.clamp(dt, 0, MAX_STEP);
+    elapsed += step;
+    feedbackTime = Math.max(0, feedbackTime - step);
+    if (feedbackTime === 0) feedback = '';
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const effect = effects[i];
+      effect.time -= step;
+      if (effect.time <= 0) {
+        removeTracer(effect);
+        effects.splice(i, 1);
+      } else {
+        effect.mesh.material.opacity = effect.time / TRACER_SECONDS;
+      }
+    }
+
+    let eliminated = null;
+    if (enabled && allowCombat && state && state.phase !== 'ended') {
+      const attack = botTeam('attack');
+      const defense = botTeam('defense');
+      if (planPhase !== state.phase) {
+        planAttack(attack, state);
+        planDefense(defense, state);
+        planPhase = state.phase;
+      }
+      const bots = [...attack, ...defense];
+      for (const actor of bots) {
+        move(actor, step);
+        actor.holding = (actor.role === 'carrier' && insideSite(actor.position, attackSite) &&
+          distance(actor.position, actor.order.goal) <= 0.3) ||
+          (actor.role === 'defuser' && distance(actor.position, state.bomb) <= defuseRadius - 0.05);
+        if (actor.role === 'defuser' && actor.holding) {
+          face(actor, state.bomb.x - actor.position.x, -BOT_EYE, state.bomb.z - actor.position.z, step);
+        }
+      }
+      // 向回合规则交付本帧的淘汰后，下一帧再继续开火。
+      for (const actor of bots) {
+        eliminated = updateBotAim(actor, step);
+        if (eliminated) break;
+      }
+    } else {
+      for (const actor of actors.values()) actor.holding = false;
+    }
+    for (const actor of actors.values()) {
+      actor.flash = Math.max(0, actor.flash - step);
+      paintActor(actor);
+    }
+    return eliminated;
+  }
+
+  function getInteractionInputs() {
+    return SIDES.flatMap((side) => botTeam(side)).map((actor) => ({
+      id: actor.id, holding: actor.holding, grounded: true, position: { ...actor.position },
+    }));
+  }
+
+  reset();
+  return { reset, setEnabled, getState, setViewActor, takeControl, syncPlayer, update, resolveShot, getInteractionInputs };
 }

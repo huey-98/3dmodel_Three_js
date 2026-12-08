@@ -162,7 +162,7 @@
       </a>
       <a class="card" href="/src/scenes/defuse-lab/" data-defuse-modes>
         <h2>信标测试场</h2>
-        <span>独立灰盒爆破规则：单人无 AI 测试，或 1v1 对战并选择攻方/守方。左键单发射击，先得 3 分。</span>
+        <span>在 A、B 两个包点练习放置与解除，或加入 3v3 对战。先得 3 分的一方获胜。</span>
       </a>
     </div>
   </main>
@@ -186,19 +186,19 @@
   <div id="defuse-mask" role="dialog" aria-modal="true" aria-labelledby="defuse-title">
     <div class="mode-box">
       <h2 id="defuse-title">进入信标测试场</h2>
-      <p>选择进入方式。1v1 对战可在开始前选择攻方或守方，切换模式或阵营会重置比分。</p>
+      <p>选择单人测试，或在 3v3 中担任攻方或守方。</p>
       <div class="mode-options">
         <button class="mode" type="button" data-href="/src/scenes/defuse-lab/?mode=solo">
           <strong>单人测试（无 AI）</strong>
           <span>放置信标后按 T 接管守方，自己完成解除。</span>
         </button>
-        <button class="mode" type="button" data-href="/src/scenes/defuse-lab/?mode=1v1&amp;side=attack">
-          <strong>1v1 · 进攻方</strong>
-          <span>你放置信标，机器人守方会走位、交战并尝试解除。</span>
+        <button class="mode" type="button" data-href="/src/scenes/defuse-lab/?mode=3v3&amp;side=attack">
+          <strong>3v3 · 进攻方</strong>
+          <span>与两名队友选择包点，放置信标并阻止守方解除。</span>
         </button>
-        <button class="mode" type="button" data-href="/src/scenes/defuse-lab/?mode=1v1&amp;side=defense">
-          <strong>1v1 · 防守方</strong>
-          <span>机器人攻方会放置信标，你需要在倒计时内解除。</span>
+        <button class="mode" type="button" data-href="/src/scenes/defuse-lab/?mode=3v3&amp;side=defense">
+          <strong>3v3 · 防守方</strong>
+          <span>与两名队友分守 A、B 点，信标放置后赶去解除。</span>
         </button>
       </div>
       <button class="mode-cancel" type="button" id="defuse-cancel">取消</button>

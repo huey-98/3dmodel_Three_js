@@ -19,22 +19,16 @@
       <div class="score defense"><span>守方</span><b id="defense-score">0</b></div>
     </div>
     <div id="side" data-side="attack">当前阵营 · 攻方</div>
-    <div id="duel" aria-label="对战生命值" hidden>
-      <div class="hp-row">
-        <span id="player-hp-label">你</span>
-        <progress id="player-hp" max="100" value="100" aria-label="玩家生命值"></progress>
-        <b id="player-hp-value">100</b>
-      </div>
-      <div class="hp-row bot">
-        <span id="bot-hp-label">机器人</span>
-        <progress id="bot-hp" max="100" value="100" aria-label="机器人生命值"></progress>
-        <b id="bot-hp-value">100</b>
+    <div id="team-status" aria-label="双方队员生命值" hidden>
+      <div class="teams">
+        <div><strong class="attack" id="attack-count"></strong><div id="attack-roster"></div></div>
+        <div><strong class="defense" id="defense-count"></strong><div id="defense-roster"></div></div>
       </div>
       <p id="combat-feedback" role="status" hidden></p>
     </div>
   </header>
 
-  <div id="observer-note" class="panel" role="status" hidden>你已被淘汰 · 观战中</div>
+  <div id="observer-note" class="panel" role="status" hidden></div>
 
   <div id="reticle" aria-hidden="true" hidden></div>
   <aside id="guidance" class="panel" aria-label="交互提示" hidden>
@@ -47,16 +41,15 @@
   </aside>
 
   <section id="controls" class="panel" aria-label="信标测试场操作">
-    <p class="eyebrow">灰盒回合测试 · 单人 / 1v1</p>
     <h1>信标测试场</h1>
-    <p id="status" role="status">进入标记区，放置信标或接管防守方解除信标。先取得 3 分的一方获胜。</p>
+    <p id="status" role="status">在 A 点或 B 点放置信标，再接管守方测试解除。</p>
 
     <div id="setup" class="setup" aria-label="对局设置">
       <div class="setup-row">
         <span class="setup-label">模式</span>
         <div class="choices" role="group" aria-label="模式">
           <button type="button" class="choice" data-mode="solo" aria-pressed="true">单人测试</button>
-          <button type="button" class="choice" data-mode="1v1" aria-pressed="false">1v1 对战</button>
+          <button type="button" class="choice" data-mode="3v3" aria-pressed="false">3v3 对战</button>
         </div>
       </div>
       <div class="setup-row" id="side-choice">
@@ -66,10 +59,10 @@
           <button type="button" class="choice" data-side="defense" aria-pressed="false">守方</button>
         </div>
       </div>
-      <small class="setup-note">1v1 中只控制本侧；切换模式或阵营会重置比分与战斗。</small>
+      <small class="setup-note">切换模式或阵营会重置比分。</small>
     </div>
 
-    <p class="help"><kbd>WASD</kbd> / <kbd>方向键</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 加速 · <kbd>空格</kbd> 跳跃 · <kbd>E</kbd> 长按交互 · <kbd>左键</kbd> 开火（1v1） · <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 切枪 · <kbd>R</kbd> 换弹 · <kbd>Esc</kbd> 释放鼠标</p>
+    <p class="help"><kbd>WASD</kbd> / <kbd>方向键</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 加速 · <kbd>空格</kbd> 跳跃 · 长按 <kbd>E</kbd> 操作信标 · <kbd>Esc</kbd> 释放鼠标<span id="team-help" hidden><br>观战时按 <kbd>E</kbd> 接管队友 · <kbd>左键</kbd> 开火 · <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> 切换武器 · <kbd>R</kbd> 换弹</span></p>
     <div class="actions">
       <button id="primary-action" type="button">开始测试</button>
       <button id="take-defense" type="button" hidden disabled>接管防守方（测试）</button>

@@ -3,7 +3,7 @@ import { createPerfStats } from '@shared/perfStats.js';
 import { createDefuseRound } from '@shared/defuse/createDefuseRound.js';
 import { createCarbine } from '@shared/weapons/createCarbine.js';
 import { missShot } from '@shared/shotResult.js';
-import { createLabArena, LAB_GROUND_Y, LAB_SITE, LAB_SPAWNS } from './arena.js';
+import { createLabArena, LAB_GROUND_Y, LAB_SITES, LAB_SPAWNS, LAB_TEAM_SPAWNS } from './arena.js';
 import { createLabPlayer } from './player.js';
 import { createLabCombat } from './combat.js';
 
@@ -15,21 +15,25 @@ const DEFUSE_RADIUS = 1.65;
 const WIN_TARGET = 3;
 const MOVE_STEP_LIMIT = 0.05;
 const HOLD_GAP_LIMIT = 0.5;
-const OTHER_SIDE = { attack: 'defense', defense: 'attack' };
+const SIDES = ['attack', 'defense'];
+const ROSTER = Object.fromEntries(SIDES.map((side) => [
+  side, LAB_TEAM_SPAWNS[side].map((_, index) => `${side}-${index + 1}`),
+]));
 
 const ui = {};
 for (const id of [
   'viewport', 'round-number', 'phase', 'timer', 'attack-score', 'defense-score', 'side',
   'reticle', 'guidance', 'hint', 'interaction', 'interaction-label', 'progress', 'takeover-shortcut',
   'controls', 'status', 'primary-action', 'take-defense', 'restart',
-  'setup', 'side-choice', 'duel', 'player-hp', 'player-hp-value', 'player-hp-label',
-  'bot-hp', 'bot-hp-value', 'bot-hp-label', 'combat-feedback', 'observer-note',
+  'setup', 'side-choice', 'team-status', 'attack-count', 'defense-count', 'attack-roster',
+  'defense-roster', 'combat-feedback', 'observer-note', 'team-help',
 ]) {
   ui[id] = document.getElementById(id);
 }
 
 const params = new URLSearchParams(location.search);
-let mode = params.get('mode') === '1v1' ? '1v1' : 'solo';
+const requestedMode = params.get('mode');
+let mode = requestedMode === '3v3' || requestedMode === '1v1' ? '3v3' : 'solo';
 let playerSide = params.get('side') === 'defense' ? 'defense' : 'attack';
 if (mode === 'solo') playerSide = 'attack';
 
@@ -49,12 +53,12 @@ ui.viewport.append(renderer.domElement);
 const perf = createPerfStats({ renderer, name: 'defuse-lab' });
 
 const arena = createLabArena(scene);
-const player = createLabPlayer({ scene, camera, domElement: renderer.domElement, canOccupy: arena.canOccupy });
-const combat = createLabCombat({ scene, arena });
+const player = createLabPlayer({ camera, domElement: renderer.domElement, canOccupy: arena.canOccupy });
+const combat = createLabCombat({ scene, arena, defuseRadius: DEFUSE_RADIUS });
 
 function createRules() {
   return createDefuseRound({
-    site: LAB_SITE,
+    sites: LAB_SITES,
     groundY: LAB_GROUND_Y,
     initialSide: playerSide,
     roundSeconds: ROUND_SECONDS,
@@ -63,7 +67,8 @@ function createRules() {
     defuseSeconds: DEFUSE_SECONDS,
     defuseRadius: DEFUSE_RADIUS,
     winTarget: WIN_TARGET,
-    combat: mode === '1v1',
+    combat: mode === '3v3',
+    roster: mode === '3v3' ? ROSTER : undefined,
   });
 }
 
@@ -72,13 +77,11 @@ let ruleAt = null;
 let frameAt = performance.now();
 let holding = false;
 let lockError = false;
-let opponentSample = { holding: false, grounded: false, position: null };
+let botInputs = [];
+let team = null;
+let viewedId = null;
 
-combat.setEnabled(mode === '1v1');
-combat.reset(playerSide);
-player.reset(LAB_SPAWNS[playerSide]);
-
-const gunMotionFrom = new THREE.Vector3().copy(player.getPosition());
+const gunMotionFrom = new THREE.Vector3();
 function syncGunMotionOrigin() {
   gunMotionFrom.copy(player.getPosition());
 }
@@ -103,17 +106,33 @@ const resultLabel = {
   'round-timeout': '回合时间用尽，信标未放置',
   defused: '守方已解除信标',
   detonated: '信标倒计时完成',
-  elimination: '对手被淘汰',
+  elimination: '另一方已全员淘汰',
 };
 
 function hasLock() {
   return document.pointerLockElement === renderer.domElement;
 }
 
+function canReceiveInput() {
+  return hasLock() && !document.hidden && document.hasFocus();
+}
+
+function inputIsRecent(now) {
+  return canReceiveInput() && now - frameAt <= HOLD_GAP_LIMIT * 1000;
+}
+
+function controlledActor() {
+  return team?.actors.find(({ id }) => id === team.controlledId);
+}
+
+function spectatedActor() {
+  if (controlledActor()?.hp > 0) return null;
+  return team?.actors.find(({ id, hp }) => id === viewedId && hp > 0) ?? null;
+}
+
 function canUseGun() {
-  if (mode !== '1v1' || ruleAt === null || !hasLock() || document.hidden || !document.hasFocus()) return false;
-  const state = rules.getState();
-  return state.phase !== 'ended' && state.alive?.[playerSide] !== false;
+  return mode === '3v3' && ruleAt !== null && canReceiveInput()
+    && controlledActor()?.hp > 0 && rules.getState().phase !== 'ended';
 }
 
 const gun = createCarbine({
@@ -126,14 +145,12 @@ const gun = createCarbine({
   getSound: () => true,
   onShot: (shot) => {
     if (!canUseGun()) return missShot();
-    // 射击事件先推进真实时钟，再结算命中；长帧后失效的 E 长按不能补算。
     const now = performance.now();
-    const recent = now - frameAt <= HOLD_GAP_LIMIT * 1000;
-    advanceRound(now, recent && holding);
+    advanceRound(now, inputIsRecent(now));
     const state = rules.getState();
-    if (state.phase === 'ended' || state.alive?.[playerSide] === false) return missShot();
+    if (state.phase === 'ended') return missShot();
     const result = combat.resolveShot({ ...shot, state });
-    if (result.eliminated) handleElimination(result.eliminated);
+    updateCombatState(result.eliminated);
     return result;
   },
 });
@@ -145,6 +162,7 @@ if (params.has('stats')) {
     combat,
     getState: () => rules.getState(),
     getPlayerPosition: () => player.getPosition(),
+    getViewActorId: () => viewedId,
   };
 }
 
@@ -156,11 +174,13 @@ function clearInteraction() {
 function clearInputs() {
   clearInteraction();
   player.clearInput();
+  botInputs = [];
 }
 
 function clearPlayerInteraction() {
   holding = false;
   if (mode === 'solo') rules.cancelInteraction();
+  else rules.cancelInteraction(team.controlledId);
 }
 
 function finishRound() {
@@ -178,8 +198,14 @@ function advanceRound(now, allowHold = false) {
     grounded: player.isGrounded(),
     position: player.getPosition(),
   };
-  if (mode === '1v1') rules.step(dt, { ...playerInput, opponent: opponentSample });
-  else rules.step(dt, playerInput);
+  if (mode === '3v3') {
+    const actors = allowHold ? [...botInputs] : [];
+    const actor = controlledActor();
+    if (actor?.hp > 0 && playerInput.holding) actors.unshift({ id: actor.id, ...playerInput });
+    rules.step(dt, { actors });
+  } else {
+    rules.step(dt, playerInput);
+  }
   const after = rules.getState();
   if (after.phase !== before.phase) clearInteraction();
   if (after.phase === 'ended' && before.phase !== 'ended') finishRound();
@@ -192,19 +218,21 @@ function canTakeDefense(state) {
 function instruction(state) {
   const { x, z } = player.getPosition();
   const grounded = player.isGrounded();
-  const inSite = x >= LAB_SITE.minX && x <= LAB_SITE.maxX && z >= LAB_SITE.minZ && z <= LAB_SITE.maxZ;
+  const activeSide = mode === '3v3' ? playerSide : state.side;
   if (state.phase === 'live') {
-    if (mode === '1v1' && playerSide === 'defense') return '守住信标区；机器人放置信标后进入圆环长按 E 解除';
-    if (!inSite) return '前往地面标记区放置信标';
-    return grounded ? `长按 E · 放置信标（${PLANT_SECONDS} 秒）` : '着地后可放置信标';
+    if (activeSide === 'defense') return '与队友分守 A、B 点';
+    const siteId = Object.keys(LAB_SITES).find((id) => {
+      const { minX, maxX, minZ, maxZ } = LAB_SITES[id];
+      return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+    });
+    if (!siteId) return '沿 A 通或 B 通前往包点放置信标';
+    return grounded ? `${siteId} 点 · 长按 E 放置信标（${PLANT_SECONDS} 秒）` : '着地后可放置信标';
   }
-  if (mode === '1v1') {
-    if (playerSide === 'attack') return '信标已放置；左键射击机器人，阻止其解除';
-    if (Math.hypot(x - state.bomb.x, z - state.bomb.z) > DEFUSE_RADIUS) return '进入信标周围的圆环';
-    return grounded ? `长按 E · 解除信标（${DEFUSE_SECONDS} 秒）` : '着地后可解除信标';
+  const siteLabel = `${state.bomb.siteId} 点`;
+  if (activeSide === 'attack') {
+    return mode === '3v3' ? `守住 ${siteLabel} 的信标` : `${siteLabel} 信标已放置，可接管守方测试解除`;
   }
-  if (state.side === 'attack') return '信标已放置；可等待倒计时，或接管守方测试解除';
-  if (Math.hypot(x - state.bomb.x, z - state.bomb.z) > DEFUSE_RADIUS) return '进入信标周围的圆环';
+  if (Math.hypot(x - state.bomb.x, z - state.bomb.z) > DEFUSE_RADIUS) return `前往 ${siteLabel}，进入信标周围的圆环`;
   return grounded ? `长按 E · 解除信标（${DEFUSE_SECONDS} 秒）` : '着地后可解除信标';
 }
 
@@ -212,25 +240,43 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
-function updateDuel(state, started) {
-  const show = mode === '1v1' && started;
-  ui.duel.hidden = !show;
-  if (!show) return;
-  const info = combat.getState();
-  const max = Math.max(1, Number.isFinite(info.maxHp) ? info.maxHp : 100);
-  const playerHp = THREE.MathUtils.clamp(Number.isFinite(info.playerHp) ? info.playerHp : max, 0, max);
-  const botHp = THREE.MathUtils.clamp(Number.isFinite(info.botHp) ? info.botHp : max, 0, max);
-  ui['player-hp'].max = max;
-  ui['player-hp'].value = playerHp;
-  ui['bot-hp'].max = max;
-  ui['bot-hp'].value = botHp;
-  setText(ui['player-hp-value'], String(Math.round(playerHp)));
-  setText(ui['bot-hp-value'], String(Math.round(botHp)));
-  setText(ui['player-hp-label'], `你 · ${sideLabel[playerSide]}`);
-  setText(ui['bot-hp-label'], `机器人 · ${sideLabel[OTHER_SIDE[playerSide]]}`);
-  const feedback = info.feedback || '';
-  setText(ui['combat-feedback'], feedback);
-  ui['combat-feedback'].hidden = !feedback;
+const rosterRows = new Map();
+for (const side of SIDES) {
+  for (const [index, id] of ROSTER[side].entries()) {
+    const row = document.createElement('div');
+    row.className = 'hp-row';
+    row.dataset.actor = id;
+    const label = document.createElement('span');
+    const hp = document.createElement('progress');
+    const value = document.createElement('b');
+    const name = `${index + 1} 号`;
+    hp.setAttribute('aria-label', `${sideLabel[side]} ${name}生命值`);
+    row.append(label, hp, value);
+    ui[`${side}-roster`].append(row);
+    rosterRows.set(id, { row, label, hp, value, name });
+  }
+}
+
+function updateTeamHud(state, started) {
+  ui['team-status'].hidden = mode !== '3v3' || !started;
+  if (ui['team-status'].hidden) return;
+  for (const side of SIDES) {
+    setText(ui[`${side}-count`], `${sideLabel[side]} · ${state.aliveCount[side]}/${ROSTER[side].length} 存活`);
+  }
+  for (const actor of team.actors) {
+    const { row, label, hp, value, name } = rosterRows.get(actor.id);
+    const viewed = actor.id === viewedId;
+    const deadAttr = String(actor.hp <= 0);
+    const viewAttr = String(viewed);
+    if (row.dataset.dead !== deadAttr) row.dataset.dead = deadAttr;
+    if (row.dataset.viewed !== viewAttr) row.dataset.viewed = viewAttr;
+    if (hp.max !== actor.maxHp) hp.max = actor.maxHp;
+    if (hp.value !== actor.hp) hp.value = actor.hp;
+    setText(value, String(Math.round(actor.hp)));
+    setText(label, viewed ? `${name} ${actor.id === team.controlledId ? '你' : '观战'}` : name);
+  }
+  setText(ui['combat-feedback'], team.feedback);
+  ui['combat-feedback'].hidden = !team.feedback;
 }
 
 function updateSetup(state) {
@@ -244,50 +290,55 @@ function updateSetup(state) {
     button.disabled = locked || mode === 'solo';
   }
   ui['side-choice'].hidden = mode === 'solo';
+  ui['team-help'].hidden = mode === 'solo';
 }
 
 function updateHud(state) {
   const started = ruleAt !== null;
   const ended = state.phase === 'ended';
-  const playerAlive = state.alive ? state.alive[playerSide] !== false : true;
-  const observing = mode === '1v1' && started && !ended && !playerAlive && playerSide === 'attack';
+  const playerAlive = mode === 'solo' || controlledActor()?.hp > 0;
+  const observing = started && !ended && !playerAlive;
+  const watched = observing && spectatedActor();
   const playing = started && !ended && hasLock();
   const takeDefense = canTakeDefense(state);
   const seconds = Math.ceil(state.timeLeft);
-  const activeSide = mode === '1v1' ? playerSide : state.side;
+  const activeSide = mode === '3v3' ? playerSide : state.side;
 
   setText(ui['round-number'], `第 ${state.round} 回合`);
-  setText(ui.phase, !started ? '等待开始' : state.matchOver ? '比赛结束' : ended ? '回合结束' : state.phase === 'planted' ? '信标倒计时' : '等待放置');
+  setText(ui.phase, !started ? '等待开始' : state.matchOver ? '比赛结束' : ended ? '回合结束' : state.phase === 'planted' ? `${state.bomb.siteId} 点 · 信标倒计时` : '等待放置');
   setText(ui.timer, `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
   ui.timer.dataset.urgent = String(started && !ended && seconds <= 8);
   setText(ui['attack-score'], String(state.score.attack));
   setText(ui['defense-score'], String(state.score.defense));
-  setText(ui.side, mode === '1v1'
-    ? `你 · ${sideLabel[playerSide]} / 机器人 · ${sideLabel[OTHER_SIDE[playerSide]]}`
-    : `当前阵营 · ${sideLabel[state.side]}`);
+  setText(ui.side, `当前阵营 · ${sideLabel[activeSide]}`);
   ui.side.dataset.side = activeSide;
 
   ui.reticle.hidden = !playing || !playerAlive;
   ui.guidance.hidden = !playing;
   ui['takeover-shortcut'].hidden = !takeDefense;
   ui['observer-note'].hidden = !observing || !playing;
+  if (observing) {
+    setText(ui['observer-note'], watched
+      ? `正在观战 · ${sideLabel[watched.side]} ${rosterRows.get(watched.id).name}`
+      : '本队已全部阵亡');
+  }
   ui.interaction.hidden = !state.interaction;
   if (playing) {
-    setText(ui.hint, observing
-      ? '你已被淘汰。可移动鼠标观察；机器人会继续走位并尝试解除信标。'
-      : instruction(state));
+    let hint = '按 E 接管正在观战的队友';
+    if (!observing) hint = instruction(state);
+    else if (!watched) hint = '等待信标回合结算';
+    setText(ui.hint, hint);
   }
   if (state.interaction) {
-    const { kind, progress } = state.interaction;
+    const { kind, progress, siteId } = state.interaction;
     ui.progress.value = progress;
     ui.progress.dataset.kind = kind;
-    setText(ui['interaction-label'], kind === 'plant' ? '正在放置' : '正在解除');
+    setText(ui['interaction-label'], `${siteId} 点 · ${kind === 'plant' ? '正在放置' : '正在解除'}`);
   } else if (ui.progress.value !== 0) {
     ui.progress.value = 0;
   }
 
-  updateDuel(state, started);
-  updateSetup(state);
+  updateTeamHud(state, started);
 
   ui.controls.hidden = playing;
   ui['take-defense'].hidden = !takeDefense;
@@ -295,22 +346,19 @@ function updateHud(state) {
   ui.restart.hidden = !started;
   ui['primary-action'].hidden = state.matchOver;
   if (!playing) {
+    updateSetup(state);
     setText(ui['primary-action'], !started ? '开始测试' : ended ? '下一回合' : '继续控制');
     if (ended) {
       const outcome = state.matchOver ? '赢得比赛' : '赢得本回合';
-      setText(ui.status, mode === '1v1'
-        ? `${state.winner === playerSide ? '你' : '机器人'}（${sideLabel[state.winner]}）${outcome}：${resultLabel[state.reason]}。`
-        : `${sideLabel[state.winner]}${outcome}：${resultLabel[state.reason]}。`);
+      setText(ui.status, `${sideLabel[state.winner]}${outcome}。${resultLabel[state.reason]}。`);
     } else if (lockError) {
       setText(ui.status, '未能锁定鼠标。请用支持鼠标锁定的桌面浏览器后重试。');
     } else if (started) {
-      setText(ui.status, observing
-        ? '你已被淘汰。鼠标已释放，回合继续计时；点击「继续控制」回到观战。'
-        : '鼠标已释放，回合继续计时。');
+      setText(ui.status, '鼠标已释放，回合继续计时。');
     } else {
-      setText(ui.status, mode === '1v1'
-        ? `1v1：你控制${sideLabel[playerSide]}，机器人控制${sideLabel[OTHER_SIDE[playerSide]]}。先取得 ${WIN_TARGET} 分的一方获胜。`
-        : `在标记区放置信标，再接管防守方测试解除。先取得 ${WIN_TARGET} 分的一方获胜。`);
+      setText(ui.status, mode === '3v3'
+        ? `你将与两名队友担任${sideLabel[playerSide]}。先得 ${WIN_TARGET} 分的一方获胜。`
+        : '在 A 点或 B 点放置信标，再接管守方测试解除。');
     }
   }
 }
@@ -331,15 +379,22 @@ function requestControl() {
   }
 }
 
+function resetRoundActors() {
+  const teamMode = mode === '3v3';
+  combat.setEnabled(teamMode);
+  combat.reset(playerSide);
+  team = teamMode ? combat.getState() : null;
+  viewedId = team?.controlledId ?? null;
+  combat.setViewActor(viewedId);
+  player.reset(teamMode ? LAB_TEAM_SPAWNS[playerSide][0] : LAB_SPAWNS[playerSide]);
+  syncGunMotionOrigin();
+  gun.refillAmmo();
+}
+
 function startMatch() {
   clearInputs();
   rules.resetMatch(playerSide);
-  combat.setEnabled(mode === '1v1');
-  combat.reset(playerSide);
-  player.reset(LAB_SPAWNS[playerSide]);
-  syncGunMotionOrigin();
-  gun.refillAmmo();
-  opponentSample = { holding: false, grounded: false, position: null };
+  resetRoundActors();
   ruleAt = performance.now();
   lockError = false;
   requestControl();
@@ -354,11 +409,7 @@ function nextRound() {
     updateHud(rules.getState());
     return;
   }
-  combat.reset(playerSide);
-  player.reset(LAB_SPAWNS[playerSide]);
-  syncGunMotionOrigin();
-  gun.refillAmmo();
-  opponentSample = { holding: false, grounded: false, position: null };
+  resetRoundActors();
   ruleAt = now;
   requestControl();
   updateHud(rules.getState());
@@ -370,6 +421,7 @@ function takeDefense() {
   advanceRound(performance.now());
   if (!rules.takeDefense()) return;
   player.reset(LAB_SPAWNS.defense);
+  syncGunMotionOrigin();
   requestControl();
   updateHud(rules.getState());
 }
@@ -377,34 +429,47 @@ function takeDefense() {
 function applySetup(nextMode, nextSide) {
   clearInputs();
   mode = nextMode;
-  playerSide = nextMode === '1v1' ? nextSide : 'attack';
+  playerSide = nextMode === '3v3' ? nextSide : 'attack';
   rules = createRules();
-  rules.resetMatch(playerSide);
-  combat.setEnabled(mode === '1v1');
-  combat.reset(playerSide);
-  player.reset(LAB_SPAWNS[playerSide]);
-  syncGunMotionOrigin();
-  gun.refillAmmo();
-  opponentSample = { holding: false, grounded: false, position: null };
   ruleAt = null;
   lockError = false;
+  resetRoundActors();
   updateHud(rules.getState());
 }
 
-function handleElimination(side) {
-  const before = rules.getState();
-  if (!rules.eliminate(side)) return;
-  const state = rules.getState();
-  if (state.phase === 'ended' && before.phase !== 'ended') {
-    finishRound();
-  } else if (side === playerSide && playerSide === 'attack' && state.phase === 'planted') {
-    // 攻方已下包后阵亡不结束回合：保持锁定，只禁止移动和射击，机器人继续解除。
-    holding = false;
-    player.clearInput();
+function updateCombatState(eliminated) {
+  team = combat.getState();
+  if (eliminated && rules.eliminate(eliminated)) {
+    botInputs = botInputs.filter(({ id }) => id !== eliminated);
+    if (eliminated === team.controlledId) {
+      holding = false;
+      player.clearInput();
+    }
+    if (rules.getState().phase === 'ended') finishRound();
   }
-  updateHud(state);
+
+  if (rules.getState().phase === 'ended' || controlledActor()?.hp > 0) return;
+  // 保持当前观战对象，直到对方阵亡。镜头跟随机器人，AI 继续行动。
+  const actor = spectatedActor() ?? team.actors.find(({ side, hp }) => side === playerSide && hp > 0);
+  if (!actor) return;
+  if (viewedId !== actor.id) {
+    viewedId = actor.id;
+    combat.setViewActor(viewedId);
+  }
+  player.observe(actor);
 }
 
+function takeControlOfTeammate() {
+  const actor = spectatedActor();
+  if (!actor || !combat.takeControl(actor.id)) return;
+  rules.cancelInteraction(actor.id);
+  botInputs = botInputs.filter(({ id }) => id !== actor.id);
+  player.reset({ ...actor.position, yaw: actor.yaw, pitch: actor.pitch });
+  syncGunMotionOrigin();
+  team = combat.getState();
+  gun.refillAmmo();
+  updateHud(rules.getState());
+}
 
 ui['primary-action'].addEventListener('click', () => {
   if (ruleAt === null) {
@@ -413,7 +478,6 @@ ui['primary-action'].addEventListener('click', () => {
   }
   const now = performance.now();
   clearInputs();
-  opponentSample = { ...opponentSample, holding: false };
   advanceRound(now);
   if (rules.getState().phase === 'ended') nextRound();
   else {
@@ -432,35 +496,36 @@ ui.setup.addEventListener('click', (event) => {
   if (modeButton) {
     if (modeButton.dataset.mode === mode) return;
     applySetup(modeButton.dataset.mode, playerSide);
-  } else if (mode === '1v1' && sideButton.dataset.side !== playerSide) {
+  } else if (mode === '3v3' && sideButton.dataset.side !== playerSide) {
     applySetup(mode, sideButton.dataset.side);
   }
 });
 
 addEventListener('keydown', (event) => {
-  if (!hasLock() || document.hidden || !document.hasFocus() || ruleAt === null || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!canReceiveInput() || ruleAt === null || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
   if (event.code === 'Escape') {
     interruptControl();
     if (hasLock()) document.exitPointerLock();
     return;
   }
-  const state = rules.getState();
-  const playerAlive = state.alive ? state.alive[playerSide] !== false : true;
-  if (event.code === 'KeyE' && !holding && state.phase !== 'ended' && playerAlive) {
-    advanceRound(performance.now());
-    if (rules.getState().phase !== 'ended') holding = true;
+  if (event.code === 'KeyE' && !holding) {
+    const now = performance.now();
+    advanceRound(now, inputIsRecent(now));
+    if (rules.getState().phase === 'ended') return;
+    if (mode === '3v3' && controlledActor()?.hp <= 0) takeControlOfTeammate();
+    else holding = true;
   }
-  if (event.code === 'KeyT' && mode === 'solo' && canTakeDefense(state)) takeDefense();
+  if (event.code === 'KeyT' && canTakeDefense(rules.getState())) takeDefense();
 });
 addEventListener('keyup', (event) => {
-  if (event.code !== 'KeyE') return;
+  if (event.code !== 'KeyE' || !holding) return;
+  const now = performance.now();
+  advanceRound(now, inputIsRecent(now));
   clearPlayerInteraction();
-  advanceRound(performance.now());
   updateHud(rules.getState());
 });
 function interruptControl() {
   clearInputs();
-  opponentSample = { ...opponentSample, holding: false };
   advanceRound(performance.now());
   updateHud(rules.getState());
 }
@@ -474,12 +539,18 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && hasLock()) document.exitPointerLock();
 });
 document.addEventListener('pointerlockchange', () => {
-  if (hasLock()) {
-    lockError = false;
-    if (ui.controls.contains(document.activeElement)) document.activeElement.blur();
+  if (!hasLock()) {
+    interruptControl();
+    return;
   }
-  interruptControl();
-  if (hasLock() && (ruleAt === null || rules.getState().phase === 'ended')) document.exitPointerLock();
+  const state = rules.getState();
+  if (ruleAt === null || state.phase === 'ended') {
+    document.exitPointerLock();
+    return;
+  }
+  lockError = false;
+  if (ui.controls.contains(document.activeElement)) document.activeElement.blur();
+  updateHud(state);
 });
 document.addEventListener('pointerlockerror', reportLockError);
 
@@ -492,6 +563,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 resize();
+resetRoundActors();
 updateHud(rules.getState());
 
 renderer.setAnimationLoop(() => {
@@ -499,55 +571,44 @@ renderer.setAnimationLoop(() => {
   const now = performance.now();
   const frameGap = (now - frameAt) / 1000;
   frameAt = now;
-  const allowInput = hasLock() && document.hasFocus() && !document.hidden;
+  const dt = Math.min(frameGap, MOVE_STEP_LIMIT);
+  const allowInput = canReceiveInput();
   const validHoldSample = allowInput && frameGap <= HOLD_GAP_LIMIT;
   const before = rules.getState();
-  const playerAlive = before.alive ? before.alive[playerSide] !== false : true;
   // 长帧不补算交互，但未失焦时保留按键，下一次有效帧可接续移动和重新累计交互。
   if (!allowInput) {
     clearInputs();
-    opponentSample = { ...opponentSample, holding: false };
   } else {
     if (!validHoldSample) {
       rules.cancelInteraction();
-      opponentSample = { ...opponentSample, holding: false };
+      botInputs = [];
     }
-    if (before.phase !== 'ended') {
-      player.update(playerAlive ? Math.min(frameGap, MOVE_STEP_LIMIT) : 0);
+    if (before.phase !== 'ended' && (mode === 'solo' || controlledActor()?.hp > 0)) {
+      player.update(dt);
+      if (mode === '3v3') combat.syncPlayer(player.getPose());
     }
   }
-  const weaponDt = Math.min(frameGap, MOVE_STEP_LIMIT);
+  // 规则读取上一帧机器人的交互状态，随后机器人再根据最新阶段行动。
+  advanceRound(now, validHoldSample);
+
+  if (mode === '3v3' && ruleAt !== null) {
+    const state = rules.getState();
+    const allowCombat = validHoldSample && state.phase !== 'ended';
+    const eliminated = combat.update(dt, { state, allowCombat });
+    botInputs = allowCombat ? combat.getInteractionInputs() : [];
+    updateCombatState(eliminated);
+  }
+
   const weaponPosition = player.getPosition();
   const weaponTravel = Math.hypot(weaponPosition.x - gunMotionFrom.x, weaponPosition.z - gunMotionFrom.z);
   gunMotionFrom.copy(weaponPosition);
-  const weaponSpeed = weaponDt > 0 ? weaponTravel / weaponDt : 0;
-  gun.update(weaponDt, {
+  const weaponSpeed = dt > 0 ? weaponTravel / dt : 0;
+  gun.update(dt, {
     moving: weaponSpeed > 0.3,
     running: weaponSpeed > 5.5,
     airborne: !player.isGrounded(),
   });
   gun.kick();
-  // 先按上一帧机器人样本推进规则和计时，再更新机器人本帧行动。
-  advanceRound(now, validHoldSample);
-
-  if (mode === '1v1') {
-    const state = rules.getState();
-    const allowCombat = allowInput && validHoldSample && state.phase !== 'ended';
-    const result = combat.update(Math.min(frameGap, MOVE_STEP_LIMIT), {
-      state,
-      playerPosition: player.getPosition(),
-      allowCombat,
-    });
-    const sample = combat.getOpponentInput();
-    if (sample) {
-      opponentSample = {
-        holding: allowCombat && !!sample.holding,
-        grounded: !!sample.grounded,
-        position: sample.position,
-      };
-    }
-    if (result) handleElimination(result.eliminated);
-  }
 
   const state = rules.getState();
   updateHud(state);

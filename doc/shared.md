@@ -61,7 +61,7 @@
 
 ## 武器 `weapons/`
 
-`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城和信标测试场的 1v1。
+`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城和信标测试场的 3v3。
 
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
@@ -70,7 +70,7 @@
 
 ## 第一人称 `firstPerson.js`
 
-三个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1；`getFov` 缺省时不改相机视野。返回 `{ isActive, apply, facingYaw, setCrosshairSpread }`。模块监听 V，忽略按住连发以及 Ctrl / Alt / Meta 组合键。
+四个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1，`getFov` 缺省时保持相机视野。默认监听 V，并忽略按住连发以及 Ctrl / Alt / Meta 组合键。信标测试场通过 `allowToggle: false` 固定第一人称。它通过 `setFacingYaw(yaw, pitch = 0)` 在开局和接管队友时设置视线。
 
 - 进入时保存相机相对轨道目标的偏移（过短时用 `(3.5, 2.2, 5)`）。有 `subject` 时按它的世界朝向设水平角，俯仰归零；否则从轨道偏移计算角度。随后关闭轨道控制、隐藏角色、显示准星并请求指针锁定。
 - 锁定时用 `movementX/Y`；未锁定时只接收画布上的鼠标位移。基础灵敏度是 `0.0026` 弧度/像素，再乘 `getLookScale()`。俯仰限制为 `±(π/2 - 0.02)`。锁定变化附近丢弃约 90 毫秒内的鼠标事件，切换移动来源时重建坐标基准；单轴锁定位移夹到 110 像素，未锁定且任一轴跳变超过该值时丢弃事件。

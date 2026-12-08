@@ -488,4 +488,66 @@ test('eliminate 不推进时钟：精确归零仍由下一次 step 按超时优�
   assertEnded(round, 'attack', 'detonated', { attack: 1, defense: 0 });
 });
 
+test('team roster 支持 B 点下包并保持位置快照与点位身份', () => {
+  const round = createDefuseRound({ combat: true, sites: { A: site, B: { minX: 8, maxX: 12, minZ: 8, maxZ: 12 } }, roster: { attack: ['a1', 'a2'], defense: ['d1', 'd2'] } });
+  const p = { x: 9, y: 0, z: 10 };
+  round.step(3, { actors: [{ id: 'a1', holding: true, grounded: true, position: p, siteId: 'B' }] });
+  assert.deepEqual(round.getState().bomb, { x: 9, y: 0, z: 10, siteId: 'B' });
+  round.step(2, { actors: [{ id: 'd1', holding: true, grounded: true, position: p, siteId: 'B' }] });
+  assert.deepEqual(round.getState().interaction, { kind: 'defuse', progress: 0.4, side: 'defense', actorId: 'd1', siteId: 'B' });
+});
+
+test('team rules wipe live side as a team; planted last attacker may still win on timer', () => {
+  const live = createDefuseRound({ combat: true, site, roster: { attack: ['a1', 'a2'], defense: ['d1', 'd2'] } });
+  assert.equal(live.eliminate('a1'), true);
+  assert.deepEqual(live.getState().aliveCount, { attack: 1, defense: 2 });
+  assert.equal(live.getState().phase, 'live');
+  assert.equal(live.eliminate('a2'), true);
+  assertEnded(live, 'defense', 'elimination', { attack: 0, defense: 1 });
+
+  const planted = createDefuseRound({ combat: true, site, roster: { attack: ['a1'], defense: ['d1'] }, bombSeconds: 2 });
+  planted.step(3, { actors: [{ id: 'a1', holding: true, grounded: true, position: center }] });
+  assert.equal(planted.eliminate('a1'), true);
+  assert.equal(planted.getState().phase, 'planted');
+  planted.step(2);
+  assertEnded(planted, 'attack', 'detonated', { attack: 1, defense: 0 });
+});
+
+test('team contention keeps current valid actor, identity switches and invalidation reset progress', () => {
+  const round = createDefuseRound({ combat: true, site, roster: { attack: ['a1', 'a2'], defense: ['d1'] } });
+  const actor = id => ({ id, holding: true, grounded: true, position: center });
+  round.step(1, { actors: [actor('a1')] });
+  round.step(1, { actors: [actor('a2'), actor('a1')] });
+  assert.deepEqual(round.getState().interaction, { kind: 'plant', progress: 2 / 3, side: 'attack', actorId: 'a1', siteId: 'A' });
+  round.step(1, { actors: [actor('a2')] });
+  assert.equal(round.getState().interaction.progress, 1 / 3);
+  assert.equal(round.cancelInteraction('a1'), false);
+  assert.equal(round.cancelInteraction('a2'), true);
+  round.step(1, { actors: [actor('a2')] });
+  round.eliminate('a2');
+  assert.equal(round.getState().interaction, null);
+});
+
+test('未传 siteId 时按坐标推断 B 点，solo 与 team 快照都保留点位', () => {
+  const sites = { A: site, B: { minX: 8, maxX: 12, minZ: 8, maxZ: 12 } };
+  const position = { x: 9, y: 0, z: 10 };
+  const solo = createDefuseRound({ sites });
+  solo.step(1, { holding: true, grounded: true, position });
+  assert.deepEqual(solo.getState().interaction, { kind: 'plant', progress: 1 / 3, siteId: 'B' });
+  solo.step(2, { holding: true, grounded: true, position });
+  assert.equal(solo.getState().bomb.siteId, 'B');
+
+  const team = createDefuseRound({
+    combat: true,
+    sites,
+    roster: { attack: ['a1'], defense: ['d1'] },
+  });
+  team.step(1, { actors: [{ id: 'a1', holding: true, grounded: true, position }] });
+  assert.deepEqual(team.getState().interaction, {
+    kind: 'plant', progress: 1 / 3, side: 'attack', actorId: 'a1', siteId: 'B',
+  });
+  team.step(2, { actors: [{ id: 'a1', holding: true, grounded: true, position }] });
+  assert.equal(team.getState().bomb.siteId, 'B');
+});
+
 

@@ -52,8 +52,18 @@ export function createLabPlayer({ camera, domElement, canOccupy }) {
     grounded = true;
     jumpVelocity = 0;
     view.enter({ lock: false });
-    view.setFacingYaw(spawn.yaw);
+    view.setFacingYaw(spawn.yaw, spawn.pitch);
     syncCamera();
+  }
+
+  function observe({ position, yaw, pitch = 0 }) {
+    camera.position.copy(position).addScaledVector(UP, EYE_HEIGHT);
+    const horizontal = Math.cos(pitch);
+    camera.lookAt(
+      camera.position.x + Math.sin(yaw) * horizontal,
+      camera.position.y + Math.sin(pitch),
+      camera.position.z + Math.cos(yaw) * horizontal,
+    );
   }
 
   function moveAlongGround(dt) {
@@ -107,5 +117,10 @@ export function createLabPlayer({ camera, domElement, canOccupy }) {
     syncCamera();
   }
 
-  return { reset, update, clearInput, getPosition: () => feet, isGrounded: () => grounded };
+  return {
+    reset, update, observe, clearInput,
+    getPosition: () => feet,
+    getPose: () => ({ position: feet, yaw: view.facingYaw() }),
+    isGrounded: () => grounded,
+  };
 }
