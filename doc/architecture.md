@@ -34,7 +34,10 @@ src/scenes/bazaar/
   combatAdapter.js         把本图物理与地图射线包成战斗可用的 arena
   operator.js              CT 玩家角色
 src/scenes/dust2/
-  main.js                  页面入口：出生点、输入、碰撞、镜头和点位 HUD
+  main.js / match.js       渲染、人物移动及镜头，5v5 回合、观战、接管与 HUD
+  matchLayout.js / radar.js 对战出生点及包点、全图地形和队员/炸弹图标
+  combat.js / navigation.js  机器人任务、枪击和多楼层寻路
+  bomb.js / bombVisual.js  单炸弹规则、模型和爆炸视觉
   constants.js             步行、跳跃、半径等移动常数
   layout.js                楼板、楼梯、坡道、墙体、房间、出生点和区域数据
   physics.js               AABB 碰撞、脚底感知地面高度、区域与镜头射线
@@ -84,7 +87,7 @@ src/scenes/defuse-lab/
 | V | 在第一人称和第三人称之间切换 |
 | 鼠标拖拽 / 滚轮 | 第三人称旋转或缩放轨道相机 |
 
-方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°），以及「性能模式」（默认关，走完整画质 `min(devicePixelRatio, 2)`；打开后像素比上限 1，刷新后关掉 MSAA）。面板注明阴影贴图已关、不可开。第三人称视野不变。音效开关只在荒漠迷城显示，默认关闭；炙热沙城与核子危机隐藏这项。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。
+方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°），以及「性能模式」（默认关，走完整画质 `min(devicePixelRatio, 2)`；打开后像素比上限 1，刷新后关掉 MSAA）。面板注明阴影贴图已关、不可开。第三人称视野不变。荒漠迷城和炙热沙城 5v5 对战提供音效开关，默认关闭。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。
 
 第三人称每帧把轨道目标设到角色附近，相机跟着平移。荒漠迷城关闭轨道平移；炙热沙城与核子危机未关闭，但跟随逻辑会重新把目标设到角色附近。三个场景都只对已登记的房间执行第三人称相机裁剪，具体规则见各场景文档。
 

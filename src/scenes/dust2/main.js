@@ -1,4 +1,4 @@
-// 炙热沙城（Dust2）场景入口：第三人称 CS T 方跑图 + V 切第一人称。
+// 炙热沙城（Dust2）场景入口：5v5 对战和自由跑图共用地图及移动物理。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCsT } from '@shared/csT.js';
@@ -8,10 +8,13 @@ import { createPerfStats } from '@shared/perfStats.js';
 import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
 import { createDust2World } from './world.js';
 import { SPAWNS } from './layout.js';
+import { createDust2Match } from './match.js';
+import { DUST2_TEAM_SPAWNS } from './matchLayout.js';
+import { createDust2Radar } from './radar.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
 import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside } from './physics.js';
-
-
+const params = new URLSearchParams(location.search);
+const isMatch = params.get('mode') === '5v5' || (!params.has('spawn') && params.get('mode') !== 'free');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xd9bd85);
@@ -53,10 +56,9 @@ scene.add(fill);
 const world = createDust2World();
 scene.add(world.group);
 
-// ---------- 人物（CS T 方） ----------
-const spawnKey = new URLSearchParams(location.search).get('spawn') || 't';
-let spawn = SPAWNS[spawnKey] || SPAWNS.t;
-const person = createCsT();
+// 对战只用这个组作第一人称机位，人物模型由阵容统一管理。
+let spawn = isMatch ? DUST2_TEAM_SPAWNS.attack[0] : SPAWNS[params.get('spawn')] || SPAWNS.t;
+const person = isMatch ? { group: new THREE.Group(), update() {} } : createCsT();
 person.group.position.set(spawn.x, spawn.y, spawn.z);
 person.group.rotation.y = spawn.yaw;
 scene.add(person.group);
@@ -71,7 +73,7 @@ controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
 controls.minDistance = 3;
 controls.maxDistance = 30;
-const settings = createPlaySettings({ withSound: false });
+const settings = createPlaySettings({ withSound: isMatch });
 const view = createFirstPersonView({
   camera,
   domElement: renderer.domElement,
@@ -79,21 +81,37 @@ const view = createFirstPersonView({
   subject: person.group,
   getLookScale: () => settings.lookScale(),
   getFov: () => settings.fov(),
+  allowToggle: !isMatch,
+  lockOnClick: !isMatch,
 });
+if (isMatch) view.enter({ lock: false });
 
 // ---------- 键盘 ----------
 const keys = new Set();
 let jumpRequested = false;
+function clearMovement() {
+  keys.clear();
+  jumpRequested = false;
+}
 addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  if (match && !match.canMove()) return;
   keys.add(e.code);
   if (!e.repeat && e.code === 'Space') jumpRequested = true;
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', clearMovement);
 
 // ---------- HUD ----------
 const zoneEl = document.getElementById('zone');
+document.body.classList.add(isMatch ? 'dust-match' : 'dust-free');
+document.getElementById('info').hidden = isMatch;
+const modeLink = document.getElementById('dust-mode');
+if (!isMatch) {
+  modeLink.href = '?mode=5v5';
+  modeLink.textContent = '5v5 对战';
+}
+const radar = createDust2Radar({ canvas: document.getElementById('radar'), world });
 let lastZone = '';
 function setZone(name) {
   if (name === lastZone) return;
@@ -115,6 +133,22 @@ let grounded = true;
 let jumpVel = 0;
 let elapsed = 0;
 let last = performance.now();
+let nextRadarAt = 0;
+const match = isMatch ? createDust2Match({
+  scene, camera, renderer, world, view, settings, radar, clearMovement, repositionPlayer,
+}) : null;
+
+function repositionPlayer(actor) {
+  spawn = DUST2_TEAM_SPAWNS[actor.side][0];
+  person.group.position.copy(actor.position);
+  person.group.rotation.y = actor.yaw;
+  feetY = actor.position.y;
+  jumpVel = 0;
+  grounded = actor.grounded !== false;
+  view.setFacingYaw(actor.yaw);
+  eye.copy(actor.position).y += EYE_HEIGHT;
+  view.apply(eye);
+}
 
 function tryMove(dx, dz) {
   const p = person.group.position;
@@ -138,13 +172,15 @@ function tryMove(dx, dz) {
 function animate(now) {
   requestAnimationFrame(animate);
   perf.beginFrame();
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const frameTime = (now - last) / 1000;
+  const dt = Math.min(frameTime, 0.05);
   last = now;
   elapsed += dt;
 
   const p = person.group.position;
 
   // 输入：方向键世界方向优先于 WASD 相对相机
+  const allowMove = !match || match.canMove();
   const arrowX = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
   const arrowZ = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
   const wasdX = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
@@ -154,7 +190,8 @@ function animate(now) {
   const iz = worldDir ? arrowZ : wasdZ;
 
   let moving = false;
-  if (ix !== 0 || iz !== 0) {
+  let running = false;
+  if (allowMove && (ix !== 0 || iz !== 0)) {
     if (worldDir) move.set(ix, 0, iz).normalize();
     else {
       camera.getWorldDirection(forward);
@@ -164,14 +201,43 @@ function animate(now) {
       right.crossVectors(forward, camera.up).normalize();
       move.copy(forward).multiplyScalar(-iz).addScaledVector(right, ix).normalize();
     }
-    moving = true;
-    const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN_SPEED : WALK_SPEED) * settings.moveScale();
-    tryMove(move.x * speed * dt, move.z * speed * dt);
+    running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const speed = (running ? RUN_SPEED : WALK_SPEED) * settings.moveScale();
+    moving = tryMove(move.x * speed * dt, move.z * speed * dt);
     person.group.rotation.y = Math.atan2(move.x, move.z);
   }
   person.update(dt, moving);
 
-  // 高度：地面 / 平台 / 跳跃
+  if (allowMove) updateHeight(p, dt);
+  if (view.isActive()) person.group.rotation.y = view.facingYaw();
+  if (match && allowMove) match.syncPlayer({ position: p, yaw: person.group.rotation.y, grounded });
+
+  world.update(elapsed);
+  if (match) match.update(dt, frameTime, { moving, running, airborne: !grounded });
+  const focus = match?.viewActor();
+  const focusPosition = focus?.position ?? p;
+  setZone(zoneAt(focusPosition.x, focusPosition.z, match ? focusPosition.y : feetY));
+
+  if (view.isActive()) {
+    eye.copy(focusPosition).y += EYE_HEIGHT;
+    if (focus && focus.id !== match.player()?.id) view.setFacingYaw(focus.yaw);
+    view.apply(eye);
+    controls.target.copy(eye);
+  } else {
+    updateOrbit(p);
+  }
+
+  if (!match && elapsed >= nextRadarAt) {
+    nextRadarAt = elapsed + 1 / 20;
+    radar.update({ position: p, yaw: person.group.rotation.y });
+  }
+  match?.applyRecoil();
+  renderer.render(scene, camera);
+  match?.renderWeapon();
+  perf.endFrame(now);
+}
+
+function updateHeight(p, dt) {
   const floorY = groundAt(world, p.x, p.z, PERSON_R, feetY);
   if (jumpRequested) {
     if (grounded) {
@@ -206,43 +272,28 @@ function animate(now) {
     p.x = spawn.x; p.y = spawn.y; p.z = spawn.z;
     feetY = spawn.y; jumpVel = 0; grounded = true;
   }
-  setZone(zoneAt(p.x, p.z, feetY));
-  world.update(elapsed);
-  if (view.isActive()) person.group.rotation.y = view.facingYaw();
+}
 
-  // 相机
-  if (view.isActive()) {
-    eye.set(0, EYE_HEIGHT, 0);
-    person.group.localToWorld(eye);
-    view.apply(eye);
-    controls.target.set(p.x, p.y + EYE_HEIGHT, p.z);
-  } else {
-    const ty = p.y + 1.4;
-    const dx = p.x - controls.target.x;
-    const dy = ty - controls.target.y;
-    const dz = p.z - controls.target.z;
-    controls.target.set(p.x, ty, p.z);
-    camera.position.x += dx;
-    camera.position.y += dy;
-    camera.position.z += dz;
+function updateOrbit(p) {
+  const ty = p.y + 1.4;
+  camera.position.x += p.x - controls.target.x;
+  camera.position.y += ty - controls.target.y;
+  camera.position.z += p.z - controls.target.z;
+  controls.target.set(p.x, ty, p.z);
 
-    const room = roomAt(world, p.x, p.z, p.y);
-    controls.maxDistance = room ? 4.2 : 30;
-    controls.minDistance = 2.6;
-    controls.update();
-    if (room) {
-      camDir.copy(camera.position).sub(controls.target);
-      const dist = camDir.length();
-      if (dist > 1e-4) {
-        camDir.multiplyScalar(1 / dist);
-        const maxD = maxRayInside(controls.target, camDir, room) - 0.12;
-        camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, Math.max(0.8, maxD)));
-      }
+  const room = roomAt(world, p.x, p.z, p.y);
+  controls.maxDistance = room ? 4.2 : 30;
+  controls.minDistance = 2.6;
+  controls.update();
+  if (room) {
+    camDir.copy(camera.position).sub(controls.target);
+    const dist = camDir.length();
+    if (dist > 1e-4) {
+      camDir.multiplyScalar(1 / dist);
+      const maxD = maxRayInside(controls.target, camDir, room) - 0.12;
+      camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, Math.max(0.8, maxD)));
     }
   }
-
-  renderer.render(scene, camera);
-  perf.endFrame(now);
 }
 requestAnimationFrame(animate);
 

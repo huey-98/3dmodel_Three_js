@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadDust2WorldForTest } from './helpers/dust2WorldTestSetup.mjs';
+
+test('Dust2 bot navigation connects every team spawn to both planting sites and route entrances', async () => {
+  const { world, createDust2Navigation, DUST2_TEAM_SPAWNS, DUST2_SITES } = await loadDust2WorldForTest();
+  const navigation = createDust2Navigation(world);
+
+  for (const [side, spawns] of Object.entries(DUST2_TEAM_SPAWNS)) {
+    for (const [index, spawn] of spawns.entries()) {
+      for (const [siteName, site] of Object.entries(DUST2_SITES)) {
+        const route = navigation.findPath(spawn, site.center);
+        assert.ok(route.length > 0, `${side} ${index + 1} cannot reach site ${siteName}`);
+        let previous = spawn;
+        for (const waypoint of route) {
+          assert.ok(navigation.canWalk(previous, waypoint), `${side} ${index + 1} has an obstructed ${siteName} waypoint`);
+          previous = waypoint;
+        }
+        const last = route.at(-1);
+        assert.ok(Math.hypot(last.x - site.center.x, last.z - site.center.z) <= 0.4);
+        assert.ok(Math.abs(last.y - site.center.y) <= 0.4);
+      }
+    }
+  }
+
+  const attack = DUST2_TEAM_SPAWNS.attack[0];
+  const defense = DUST2_TEAM_SPAWNS.defense[0];
+  const routePoints = [
+    ['A long', attack, { x: 40, y: 0.8, z: 50 }],
+    ['A short', attack, { x: 24, y: 5, z: 20 }],
+    ['B tunnels', attack, { x: -30, y: 1.6, z: 38 }],
+    ['B doors', defense, { x: -7, y: -1, z: 16 }],
+  ];
+  for (const [label, start, goal] of routePoints) {
+    assert.ok(navigation.findPath(start, goal).length > 0, `route to ${label} is disconnected`);
+  }
+
+  const slopeLip = { x: 11.47, y: 1.2666666666666666, z: 78.022 };
+  const lowerLane = { x: 11.5, y: 0.8, z: 77 };
+  assert.ok(navigation.canWalk(slopeLip, lowerLane), 'bots must be able to leave the eastern slope for Top Mid');
+  assert.equal(navigation.canWalk(lowerLane, slopeLip), false, 'the downhill shortcut must not allow stepping up the same lip');
+});

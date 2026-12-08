@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D 场景 - 炙热沙城</title>
+  <link rel="stylesheet" href="./match.css" />
   <style>
     body { margin: 0; overflow: hidden; background: #d9bd85; }
     canvas { display: block; }
@@ -55,11 +56,43 @@
   </style>
 </head>
 <body>
-  <div id="info">
+  <div id="info" hidden>
     <b>WASD</b>：相对视角移动（Shift 加速）&nbsp;|&nbsp;<b>方向键</b>：固定方向<br />
     <b>空格</b>：跳跃 &nbsp;|&nbsp; <b>V</b>：第一人称/第三人称切换 &nbsp;|&nbsp; <b>鼠标拖拽</b>：旋转 &nbsp;|&nbsp; <b>滚轮</b>：缩放
   </div>
-  <div id="zone">匪家</div>
+  <aside id="radar-panel" aria-label="全图雷达">
+    <canvas id="radar" role="img" aria-label="炙热沙城全图，北朝上"></canvas>
+    <div id="zone">匪家</div>
+    <div id="radar-legend" hidden><span><i></i>当前</span><span><i></i>队友</span><span><i></i>炸弹</span></div>
+  </aside>
+  <div id="match-hud" hidden>
+    <div id="match-score" aria-label="回合比分">
+      <div class="attack-score"><span>匪方</span><strong id="match-attack-score">0</strong><small id="match-attack-alive">5 人</small></div>
+      <div class="match-clock"><strong id="match-timer">1:55</strong><small id="match-round">第 1 回合</small></div>
+      <div class="defense-score"><small id="match-defense-alive">5 人</small><strong id="match-defense-score">0</strong><span>警方</span></div>
+    </div>
+    <div id="match-objective" aria-live="polite"></div>
+    <div id="match-action" hidden>
+      <div id="match-instruction"></div>
+      <progress id="match-interaction" max="1" value="0" hidden></progress>
+    </div>
+  </div>
+  <div id="match-menu" hidden>
+    <section class="match-card" aria-labelledby="match-title">
+      <div class="match-kicker">爆破对战 · 5v5 PVE</div>
+      <h1 id="match-title">炙热沙城</h1>
+      <p id="match-menu-status" aria-live="polite">正在准备地图路线</p>
+      <div class="match-buttons" id="match-sides">
+        <button type="button" id="match-attack" disabled>加入匪方</button>
+        <button type="button" id="match-defense" disabled>加入警方</button>
+      </div>
+      <div class="match-buttons" id="match-resume" hidden>
+        <button type="button" id="match-primary">继续对战</button>
+      </div>
+      <div class="match-controls">WASD 移动 · Shift 加速 · 空格跳跃<br>左键射击 · R 换弹 · 长按 E 安放或拆除 · E 接管队友</div>
+    </section>
+  </div>
+  <a id="dust-mode" href="?mode=free">自由跑图</a>
   <a id="home" href="/">返回目录</a>
   <script type="module" src="./main.js"></script>
 </body>
