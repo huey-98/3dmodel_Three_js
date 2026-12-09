@@ -23,6 +23,7 @@ export const DUST2_SITES = {
 };
 
 export const DUST2_RADAR_BOUNDS = { minX: -44, maxX: 60, minZ: -4, maxZ: 98 };
+export const DUST2_BOMB_USE_RADIUS = 1.65;
 
 export const DUST2_ROSTER = Object.fromEntries(Object.entries(DUST2_TEAM_SPAWNS).map(([side, starts]) => [
   side, starts.map((_, index) => `${side}-${index + 1}`),

@@ -65,6 +65,7 @@ test('a dropped bomb sends the nearest reachable T to recover while the others c
       ...navigation,
       findPath(from, goal) { return from.x < 3 && goal.x === 4 ? [] : [{ x: goal.x, y: goal.y ?? 0, z: goal.z }]; },
       canWalk(from, goal) { return !(from.x < 3 && goal.x === 4); },
+      pathCost(from, goal) { return from.x < 3 && goal.x === 4 ? Infinity : navigation.pathCost(from, goal); },
     },
     teamSpawns: spawns([{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 2, z: 0 }, { x: 3, z: 0 }, { x: 4, z: 0 }],
       [{ x: 40, z: 0 }, { x: 42, z: 0 }, { x: 44, z: 0 }, { x: 46, z: 0 }, { x: 48, z: 0 }]),
@@ -72,8 +73,10 @@ test('a dropped bomb sends the nearest reachable T to recover while the others c
   try {
     combat.update(0.05, { round: 1, phase: 'live', bomb: { status: 'dropped', position: { x: 4, y: 0, z: 0 } } });
     assert.equal(combat.getActor('attack-5').role, 'pickup');
-    assert.deepEqual(combat.actors.filter((actor) => actor.side === 'attack' && actor.id !== 'attack-1' && actor.id !== 'attack-5')
-      .map((actor) => actor.role), ['drop-cover', 'drop-cover', 'drop-cover']);
+    const cover = combat.actors.filter((actor) => actor.side === 'attack' && actor.id !== 'attack-1' && actor.id !== 'attack-5');
+    assert.ok(cover.every((actor) => actor.role === 'drop-cover'
+      && Math.abs(Math.hypot(actor.order.goal.x - 4, actor.order.goal.z) - 4.5) < 0.1));
+    assert.equal(new Set(cover.map(({ order }) => `${order.goal.x},${order.goal.z}`)).size, cover.length);
   } finally { combat.dispose(); }
 });
 
@@ -108,6 +111,34 @@ test('the attack carrier traverses Dust2 route waypoints to the selected site', 
   } finally { combat.dispose(); }
 });
 
+test('a CT retaking B can replan from the actual tread at the A Short stair seam', () => {
+  let attempts = 0;
+  const combat = makeCombat({
+    world: setup.world,
+    navigation: {
+      ...navigation,
+      findPath(from, goal) {
+        if (from.x === 22 && from.z === 29.5 && goal.x === -19 && ++attempts === 1) {
+          return [{ x: 22, y: 2.144, z: 29.5 }, { x: 14.5, y: 1.6, z: 31.5 }];
+        }
+        return navigation.findPath(from, goal);
+      },
+    },
+  });
+  try {
+    combat.reset('defense');
+    for (const id of ['defense-3', 'defense-4', 'defense-5']) combat.damageActor(id, 100);
+    const bot = combat.getActor('defense-2');
+    bot.position.set(22, 2.416, 29.5);
+    const start = bot.position.clone();
+    const state = { round: 1, phase: 'planted', timeLeft: 38, bomb: { status: 'planted', siteId: 'B', position: setup.DUST2_SITES.B.center } };
+    advance(combat, state, 1.5);
+    assert.equal(bot.role, 'defuser');
+    assert.ok(attempts >= 2, 'the unusable stair waypoint triggers a route refresh');
+    assert.ok(bot.position.distanceTo(start) > 1, 'the defuser leaves the stair seam');
+  } finally { combat.dispose(); }
+});
+
 test('a dead CT defuser is reassigned to the nearest surviving defender', () => {
   const { world, navigation } = flatFixture();
   const combat = makeCombat({
@@ -132,6 +163,32 @@ test('a dead CT defuser is reassigned to the nearest surviving defender', () => 
   } finally { combat.dispose(); }
 });
 
+test('CT bots switch to cover when the player takes over defusing', () => {
+  const { world, navigation } = flatFixture();
+  const combat = makeCombat({
+    world, navigation, traceWorld: () => null,
+    teamSpawns: spawns([{ x: -60, z: 0 }, { x: -62, z: 0 }, { x: -64, z: 0 }, { x: -66, z: 0 }, { x: -68, z: 0 }],
+      [{ x: 4, z: 0 }, { x: 6, z: 0 }, { x: 10, z: 4 }, { x: 12, z: -4 }, { x: 14, z: 2 }]),
+  });
+  try {
+    combat.reset('defense');
+    const state = { round: 1, phase: 'planted', timeLeft: 15, bomb: { status: 'planted', siteId: 'A', position: { x: 5, y: 0, z: 0 } } };
+    combat.update(0.05, state);
+    const botDefuser = combat.getActor('defense-2');
+    assert.equal(botDefuser.role, 'defuser');
+    assert.equal(botDefuser.holding, true);
+    assert.equal(botDefuser.position.x, 6, 'a bot already in range holds its position');
+    state.interaction = { kind: 'defuse', actorId: 'defense-1' };
+    combat.update(0.05, state);
+    assert.equal(botDefuser.role, 'cover');
+    assert.equal(botDefuser.holding, false);
+    state.interaction = null;
+    combat.update(0.05, state);
+    assert.equal(botDefuser.role, 'defuser');
+    assert.equal(botDefuser.holding, true);
+  } finally { combat.dispose(); }
+});
+
 test('ended phase decays tracers but freezes bot movement and fire', () => {
   const { world, navigation } = flatFixture();
   const combat = makeCombat({
@@ -148,5 +205,79 @@ test('ended phase decays tracers but freezes bot movement and fire', () => {
       assert.ok(actor.position.distanceTo(before[index]) < 1e-8);
       assert.equal(actor.hp, hp[index]);
     });
+  } finally { combat.dispose(); }
+});
+
+const stationNavigation = { findPath: () => [], canWalk: () => false, pathCost: () => 1 };
+
+function advance(combat, state, seconds) {
+  for (let i = 0; i < Math.round(seconds / 0.05); i++) combat.update(0.05, state);
+}
+
+test('bots turn toward a hit from behind and require a clear shot before firing', () => {
+  const { world } = flatFixture();
+  let blocked = false;
+  let traceCalls = 0;
+  const combat = makeCombat({ world, navigation: stationNavigation, traceWorld: () => {
+    traceCalls++;
+    return blocked ? { distance: 0 } : null;
+  } });
+  try {
+    combat.reset('defense');
+    for (const actor of combat.actors) if (!['attack-2', 'defense-1'].includes(actor.id)) combat.damageActor(actor.id, 100);
+    const bot = combat.getActor('attack-2');
+    const player = combat.getActor('defense-1');
+    bot.position.set(0, 0, 0);
+    bot.yaw = 0;
+    player.position.set(0, 0, -8);
+    const state = { round: 1, phase: 'live', bomb: { status: 'carried', carrierId: bot.id } };
+    advance(combat, state, 1.1);
+    assert.equal(player.hp, 100, 'an enemy behind an unalerted bot is outside its vision');
+    combat.damageActor(bot.id, 8, player.id);
+    advance(combat, state, 1.25);
+    assert.ok(player.hp < 100, 'the bot turns and returns fire after verifying its line of sight');
+    blocked = true;
+    bot.senseIn = 0.18;
+    bot.cooldown = 0;
+    bot.reaction = 0;
+    combat.update(0.05, state);
+    assert.equal(bot.targetId, null, 'a new obstruction is checked before the next scan');
+    assert.equal(bot.cooldown, 0, 'a target behind cover does not trigger another shot');
+    traceCalls = 0;
+    advance(combat, state, 1);
+    assert.ok(traceCalls > 0 && traceCalls <= 6, `expected timed scans while occluded, got ${traceCalls} traces`);
+  } finally { combat.dispose(); }
+});
+
+test('two fresh sightings rotate the CT reserve while both sites keep a guard', () => {
+  const { world } = flatFixture();
+  let blocked = true;
+  const combat = makeCombat({ world, navigation: stationNavigation, traceWorld: () => blocked ? { distance: 0 } : null });
+  try {
+    combat.reset('defense');
+    for (const actor of combat.actors) actor.position.set(-80, 0, 95 + actor.slot);
+    const witness = combat.getActor('defense-2');
+    witness.position.set(39, 0.8, 34);
+    witness.yaw = 0;
+    combat.getActor('attack-2').position.set(37, 0.8, 42);
+    combat.getActor('attack-3').position.set(41, 0.8, 43);
+    const state = { round: 1, phase: 'live', bomb: { status: 'carried', carrierId: 'attack-2' } };
+    combat.update(0.05, state);
+    const reserve = combat.actors.find(({ role }) => role === 'guard-mid');
+    const anchorA = combat.actors.find(({ role }) => role === 'guard-A');
+    const anchorB = combat.actors.find(({ role }) => role === 'guard-B');
+    assert.ok(reserve && anchorA && anchorB);
+    witness.yaw = 0;
+    witness.senseIn = 0;
+    blocked = false;
+    advance(combat, state, 0.6);
+    assert.equal(reserve.role, 'reinforce-A');
+    assert.equal(anchorA.role, 'guard-A');
+    assert.equal(anchorB.role, 'guard-B');
+    blocked = true;
+    advance(combat, state, 4);
+    assert.equal(reserve.role, 'reinforce-A', 'a short loss of contact does not cancel the rotation');
+    advance(combat, state, 13);
+    assert.equal(reserve.role, 'guard-mid');
   } finally { combat.dispose(); }
 });

@@ -4,10 +4,10 @@ import { enemyShot, missShot, pickShotTarget, wallShot, WALL_OPTIONS } from '@sh
 import { groundAt, blockedAt } from './physics.js';
 import { PERSON_R, STEP_UP } from './constants.js';
 import { closestBodyHit } from './combatMath.js';
-import { DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
+import { DUST2_BOMB_USE_RADIUS, DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
 
 const MAX_HP = 100;
-const BODY_RADIUS = 0.34;
+const BODY_RADIUS = PERSON_R;
 const CHEST = 1.25;
 const BOT_EYE = 1.62;
 const BOT_SPEED = 3.45;
@@ -16,13 +16,31 @@ const BOT_DAMAGE = 12;
 const BOT_INTERVAL = 0.72;
 const BOT_REACTION = 0.36;
 const MAX_STEP = 0.05;
-const SITE_RADIUS = 5.5;
+const CONTACT_SECONDS = 6;
+const ROTATION_SECONDS = 12;
+const VISION_COS = Math.cos(Math.PI / 3);
 const TEAM_COLORS = { attack: 0xd78c50, defense: 0x6d9bd1 };
 const BEAM_AXIS = new THREE.Vector3(0, 0, 1);
 
 function distance(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
-function nearest(items, score) { return [...items].sort((a, b) => score(a) - score(b))[0] ?? null; }
+function nearest(items, score) {
+  let selected = null;
+  let best = Infinity;
+  for (const item of items) {
+    const cost = score(item);
+    if (!(cost < best)) continue;
+    best = cost;
+    selected = item;
+  }
+  return selected;
+}
 function clamp01(value) { return Math.max(0, Math.min(1, value)); }
+
+function approachSite({ x, y, z }) {
+  if (x < -15 && z < 42 && y >= 1) return 'B';
+  if (x > 5 && z < 53 && (x >= 34 ? y >= 0.35 : y >= 1.4)) return 'A';
+  return null;
+}
 
 function actorMaterialTint(group, side) {
   const tint = new THREE.Color(TEAM_COLORS[side]);
@@ -52,7 +70,7 @@ function makeActor(scene, side, slot, spawn, rng, createVisual) {
     pitch: 0, grounded: true, controlled: false, holding: false, role: '',
     order: null, path: null, nextWaypoint: 0, retryIn: 0, blockedFor: 0,
     reaction: BOT_REACTION + slot * 0.035, cooldown: slot * 0.14,
-    flash: 0, senseIn: rng() * 0.1, targetId: null, visual: body, group,
+    flash: 0, senseIn: rng() * 0.1, targetId: null, hitBearing: null, visual: body, group,
   };
 }
 
@@ -64,12 +82,15 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   let controlledId = null;
   let viewedId = null;
   let roundPlan = '';
+  let elapsed = 0;
+  let reinforcement = null;
   let disposed = false;
+  const contacts = { attack: new Map(), defense: new Map() };
   const tracers = [];
   const aimFrom = new THREE.Vector3();
   const aimTo = new THREE.Vector3();
   const aimDir = new THREE.Vector3();
-  const siteMap = { ...DUST2_SITES, ...sites };
+  const siteMap = Object.fromEntries(Object.entries(DUST2_SITES).map(([id, site]) => [id, sites[id] ?? site]));
   // Tactical lanes are scene-local; centers and bounds come from matchLayout.js.
   const tactical = {
     A: {
@@ -123,6 +144,10 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     viewedId = controlledId;
     for (const actor of actors) actor.controlled = actor.id === controlledId;
     roundPlan = '';
+    elapsed = 0;
+    reinforcement = null;
+    contacts.attack.clear();
+    contacts.defense.clear();
     paintActors();
     return actors;
   }
@@ -155,6 +180,10 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     if (!actor?.alive || !(amount > 0)) return false;
     actor.hp = Math.max(0, actor.hp - amount);
     actor.flash = 0.16;
+    const source = getActor(sourceId);
+    if (source?.side && source.side !== actor.side) {
+      actor.hitBearing = { position: source.position.clone(), until: elapsed + 1.2 };
+    }
     if (actor.hp === 0) {
       actor.alive = false;
       actor.holding = false;
@@ -164,9 +193,11 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     }
     return false;
   }
-  function setOrder(actor, role, goal, via = null) {
+  function setOrder(actor, role, goal, via = [], lookAt = null) {
+    if (actor.role === role && actor.order?.goal && distance(actor.order.goal, goal) < 0.1
+      && Math.abs(actor.order.goal.y - goal.y) < 0.2) return;
     actor.role = role;
-    actor.order = { goal: { ...goal }, via: via ? (Array.isArray(via) ? via.map((point) => ({ ...point })) : [{ ...via }]) : [] };
+    actor.order = { goal: { ...goal }, via: via.map((point) => ({ ...point })), lookAt };
     actor.path = null; actor.retryIn = 0; actor.blockedFor = 0;
   }
   function navPath(from, to) {
@@ -194,24 +225,51 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     }
   }
   function pathCost(from, to) {
+    if (navigation.pathCost) return navigation.pathCost(from, to);
     const path = navPath(from, to);
-    if (!path?.length) return Infinity;
-    if (typeof navigation.pathCost === 'function') {
-      const cost = navigation.pathCost(from, to);
-      if (Number.isFinite(cost)) return cost;
+    if (!path) return Infinity;
+    let total = 0;
+    let previous = from;
+    for (const point of path) {
+      total += distance(point, previous) + 1.4 * Math.abs(point.y - previous.y);
+      previous = point;
     }
-    let total = 0; let previous = from;
-    for (const point of path) { total += Math.hypot(point.x - previous.x, point.y - previous.y, point.z - previous.z); previous = point; }
     return total;
   }
-  function assignPosts(bots, role, posts) {
+
+  function clearSight(from, fromHeight, to, toHeight) {
+    aimFrom.set(from.x, from.y + fromHeight, from.z);
+    aimTo.set(to.x, to.y + toHeight, to.z);
+    aimDir.copy(aimTo).sub(aimFrom);
+    const length = aimDir.length();
+    return length <= 0.04 || !traceWorld?.(aimFrom, aimDir.divideScalar(length), length, { near: 0.015, endMargin: 0.02 });
+  }
+
+  function bombPosts(position) {
+    const posts = [];
+    for (let index = 0; index < 8; index++) {
+      const angle = index * Math.PI / 4;
+      const guess = { x: position.x + 4.5 * Math.sin(angle), y: position.y, z: position.z + 4.5 * Math.cos(angle) };
+      const point = navigation.groundPosition
+        ? navigation.groundPosition(guess) : { ...guess, y: groundAt(world, guess.x, guess.z, BODY_RADIUS, guess.y) };
+      if (!point || !Number.isFinite(point.y) || distance(point, guess) > 1.4
+        || Math.abs(point.y - position.y) > 0.8 || blockedAt(world, point.x, point.z, BODY_RADIUS, point.y)) continue;
+      if (!posts.some((other) => distance(other, point) < 2)) posts.push(point);
+    }
+    const visible = posts.filter((point) => clearSight(point, BOT_EYE, position, CHEST));
+    return visible.length ? visible : posts;
+  }
+
+  function assignPosts(bots, role, posts, lookAt = null, fallbackPosts = []) {
     const remaining = [...posts];
+    const fallback = [...fallbackPosts];
     for (const bot of bots) {
-      const reachable = remaining.filter((point) => Number.isFinite(pathCost(bot.position, point)));
-      const post = nearest(reachable, (point) => pathCost(bot.position, point));
+      const cost = (point) => pathCost(bot.position, point);
+      const post = nearest(remaining, cost) ?? nearest(fallback, cost);
       if (!post) continue;
-      if (!bot.order || bot.role !== role || distance(bot.order.goal, post) > 0.1) setOrder(bot, role, post);
-      remaining.splice(remaining.indexOf(post), 1);
+      setOrder(bot, role, post, [], lookAt);
+      const available = remaining.includes(post) ? remaining : fallback;
+      available.splice(available.indexOf(post), 1);
     }
   }
   function bombStatus(state) { return state?.bomb?.status ?? state?.phase; }
@@ -219,32 +277,23 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     if (!bots.length) return;
     const bomb = state?.bomb;
     if (bombStatus(state) === 'dropped' && bomb?.position) {
-      const pickup = nearest(
-        bots.filter((bot) => Number.isFinite(pathCost(bot.position, bomb.position))),
-        (bot) => pathCost(bot.position, bomb.position),
-      );
+      const pickup = nearest(bots, (bot) => pathCost(bot.position, bomb.position));
       const site = nearest(Object.values(siteMap), (item) => distance(item.center, bomb.position)) ?? siteMap.A;
-    if (pickup && (!pickup.order || pickup.role !== 'pickup' || distance(pickup.order.goal, bomb.position) > 0.1)) {
-        setOrder(pickup, 'pickup', bomb.position);
-      }
-      const others = bots.filter((bot) => bot !== pickup);
-      const coverPosts = site.approaches ?? [site.center];
-      for (const [index, bot] of others.entries()) {
-        const goal = coverPosts[index % coverPosts.length];
-        if (!bot.order || bot.role !== 'drop-cover') setOrder(bot, 'drop-cover', goal);
-      }
+      if (pickup) setOrder(pickup, 'pickup', bomb.position);
+      assignPosts(bots.filter((bot) => bot !== pickup), 'drop-cover',
+        bombPosts(bomb.position), bomb.position, site.approaches);
       return;
     }
     if (bombStatus(state) === 'planted') {
       const site = siteMap[bomb?.siteId] ?? siteMap.A;
-      assignPosts(bots, 'retake-cover', site.approaches ?? [site.center]);
+      assignPosts(bots, 'post-plant-cover', site.approaches ?? [site.center]);
       return;
     }
     const round = state?.round ?? state?.roundNumber ?? 1;
     const keys = Object.keys(siteMap);
     const preferred = keys[(Math.max(0, round - 1) % keys.length)] ?? 'A';
     const routeCost = (id) => Math.min(...bots.map((bot) => pathCost(bot.position, siteMap[id].center)));
-    const closestSite = nearest(keys, routeCost);
+    const closestSite = nearest(keys, routeCost) ?? preferred;
     const favoredCost = routeCost(preferred);
     const closestCost = routeCost(closestSite);
     const siteId = Number.isFinite(favoredCost) && favoredCost <= closestCost + 18 ? preferred : closestSite;
@@ -253,7 +302,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     const currentCarrier = bots.find((bot) => bot.role === 'carrier');
     const carrier = getActor(carrierId)?.side === 'attack' && getActor(carrierId)?.alive
       ? getActor(carrierId)
-      : currentCarrier ?? nearest(bots.filter((bot) => Number.isFinite(pathCost(bot.position, site.center))), (bot) => pathCost(bot.position, site.center));
+      : currentCarrier ?? nearest(bots, (bot) => pathCost(bot.position, site.center));
     const routes = site.routes ?? [];
     if (carrier && (!carrier.order || carrier.role !== 'carrier' || distance(carrier.order.goal, site.center) > 0.1)) setOrder(carrier, 'carrier', site.center, routes[0] ?? []);
     const helpers = bots.filter((bot) => bot !== carrier);
@@ -268,57 +317,88 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       if (!bot.order || !['entry', 'cover'].includes(bot.role)) setOrder(bot, role, post, route);
     }
   }
-  function planDefense(bots, state) {
+  function planDefense(bots, state, pressuredSite) {
     if (!bots.length) return;
     const bomb = state?.bomb;
     if (bombStatus(state) === 'planted') {
+      const position = bomb.position ?? bomb;
       const currentDefuser = bots.find((bot) => bot.role === 'defuser');
-      const defuser = currentDefuser ?? nearest(
-        bots.filter((bot) => Number.isFinite(pathCost(bot.position, bomb.position ?? bomb))),
-        (bot) => pathCost(bot.position, bomb.position ?? bomb),
-      );
-      if (defuser && (!defuser.order || defuser.role !== 'defuser' || distance(defuser.order.goal, bomb.position ?? bomb) > 0.1)) {
-        setOrder(defuser, 'defuser', bomb.position ?? bomb);
-      }
+      const humanDefusing = state.interaction?.kind === 'defuse' && state.interaction.actorId === controlledId;
+      const defuser = humanDefusing ? null : currentDefuser ?? nearest(bots, (bot) => pathCost(bot.position, position));
+      if (defuser) setOrder(defuser, 'defuser', position);
       const site = siteMap[bomb.siteId] ?? siteMap.A;
-      assignPosts(bots.filter((bot) => bot !== defuser), 'cover', site.approaches ?? [site.center]);
+      assignPosts(bots.filter((bot) => bot !== defuser), 'cover',
+        bombPosts(position), position, site.approaches);
       return;
     }
-    let guardsToPost = bots;
+    const guards = [...bots];
     if (bombStatus(state) === 'dropped' && bomb?.position) {
-      const watcher = nearest(
-        bots.filter((bot) => Number.isFinite(pathCost(bot.position, bomb.position))),
-        (bot) => pathCost(bot.position, bomb.position),
-      );
-      if (watcher) {
-        if (!watcher.order || watcher.role !== 'guard-drop') setOrder(watcher, 'guard-drop', bomb.position);
-        guardsToPost = bots.filter((bot) => bot !== watcher);
+      const position = bomb.position;
+      const lookout = bombPosts(position);
+      const watcher = nearest(guards, (bot) => pathCost(bot.position, position));
+      const post = watcher && (nearest(lookout, (point) => pathCost(watcher.position, point)) ?? position);
+      if (post) {
+        setOrder(watcher, 'guard-drop', post, [], position);
+        guards.splice(guards.indexOf(watcher), 1);
       }
     }
-    const sitePosts = Object.entries(siteMap).flatMap(([siteId, site]) =>
-      (site.defense ?? site.approaches ?? [site.center]).map((goal) => ({ siteId, goal })));
-    const primaryPosts = Object.keys(siteMap).map((siteId) => sitePosts.find((post) => post.siteId === siteId)).filter(Boolean);
-    const midPosts = (sites.midPosts ?? [{ x: 0, y: -1, z: 22 }, { x: 0, y: -0.8875, z: 32 }]).map((goal) => ({ siteId: 'mid', goal }));
-    // Keep one living bot on mid; extras reinforce the two site anchors.
-    const extraSitePosts = sitePosts.filter((post) => !primaryPosts.includes(post));
-    const posts = [...primaryPosts, ...midPosts.slice(0, 1), ...extraSitePosts, ...midPosts.slice(1)];
-    const remaining = [...guardsToPost];
-    // Initial CT split: two per bomb site and one mid; if a route is blocked,
-    // nearest reachable cost naturally rotates the spare to the other site.
-    for (const { siteId, goal } of posts) {
-      if (!remaining.length) break;
-      const bot = nearest(remaining, (candidate) => pathCost(candidate.position, goal));
-      if (!bot) continue;
-      setOrder(bot, siteId === 'mid' ? 'guard-mid' : `guard-${siteId}`, goal);
-      remaining.splice(remaining.indexOf(bot), 1);
+    const sitePosts = Object.entries(siteMap).flatMap(([siteId, site]) => site.defense.map((goal, index) => ({
+      role: `guard-${siteId}`, goal, primary: index === 0, lookAt: site.routes[index].at(-1),
+    })));
+    const mid = { x: 0, y: -1, z: 22 };
+    const midLook = { x: 0, y: -0.8875, z: 32 };
+    const primary = sitePosts.filter((post) => post.primary);
+    if (guards.length === 1) {
+      const post = primary.find(({ role }) => role === `guard-${pressuredSite}`)
+        ?? nearest(primary, ({ goal }) => pathCost(guards[0].position, goal));
+      if (post) setOrder(guards[0], post.role, post.goal, [], post.lookAt);
+      return;
     }
-    for (const bot of remaining) setOrder(bot, 'rotate', siteMap.A.approaches[0]);
+    const posts = [...primary, ...sitePosts.filter((post) => !post.primary)];
+    const reserve = guards.length >= 3 && guards.find((bot) => bot.role === 'guard-mid' || bot.role.startsWith('reinforce-'));
+    if (reserve) guards.splice(guards.indexOf(reserve), 1);
+    if (!reserve && guards.length >= 3) posts.splice(primary.length, 0, { role: 'guard-mid', goal: mid, lookAt: midLook });
+    for (const { role, goal, lookAt } of posts) {
+      const bot = guards.find((actor) => actor.role === role && actor.order && distance(actor.order.goal, goal) < 0.1)
+        ?? nearest(guards, (candidate) => pathCost(candidate.position, goal));
+      if (!bot) continue;
+      setOrder(bot, role, goal, [], lookAt);
+      guards.splice(guards.indexOf(bot), 1);
+    }
+    for (const bot of guards) setOrder(bot, 'guard-mid', mid, [], midLook);
+    if (reserve) {
+      const goal = pressuredSite ? siteMap[pressuredSite].approaches.at(-1) : mid;
+      const reachable = pressuredSite && Number.isFinite(pathCost(reserve.position, goal));
+      setOrder(reserve, reachable ? `reinforce-${pressuredSite}` : 'guard-mid', reachable ? goal : mid, [],
+        reachable ? siteMap[pressuredSite].center : midLook);
+    }
+  }
+
+  function pressureSite() {
+    const sightings = { A: 0, B: 0 };
+    const latest = { A: 0, B: 0 };
+    for (const [id, report] of contacts.defense) {
+      if (elapsed - report.time > CONTACT_SECONDS || !getActor(id)?.alive) continue;
+      const site = approachSite(report.position);
+      if (site) {
+        sightings[site]++;
+        latest[site] = Math.max(latest[site], report.time);
+      }
+    }
+    const most = sightings.A >= sightings.B ? 'A' : 'B';
+    if (sightings[most] >= 2 && sightings.A !== sightings.B) {
+      if (!reinforcement || reinforcement.until <= elapsed || reinforcement.site === most
+        || sightings[most] >= sightings[reinforcement.site] + 2) reinforcement = { site: most, until: latest[most] + ROTATION_SECONDS };
+    }
+    return reinforcement?.until > elapsed ? reinforcement.site : null;
   }
   function plan(state) {
     const aliveSignature = actors.filter((actor) => actor.alive).map((actor) => actor.id).join(',');
     const dropped = ['dropped', 'planted'].includes(bombStatus(state)) ? state?.bomb?.position : null;
     const strategic = `${state?.round ?? ''}:${state?.phase ?? ''}:${bombStatus(state) ?? ''}:${state?.bomb?.siteId ?? ''}:${state?.bomb?.carrierId ?? ''}:${dropped?.x ?? ''},${dropped?.y ?? ''},${dropped?.z ?? ''}`;
-    const signature = `${strategic}|${controlledId}:${aliveSignature}`;
+    const pressuredSite = bombStatus(state) === 'carried' ? pressureSite() : null;
+    const humanDefusing = state.interaction?.kind === 'defuse' && state.interaction.actorId === controlledId;
+    const signature = `${strategic}|${controlledId}:${aliveSignature}:${pressuredSite ?? ''}:${humanDefusing}`;
     if (signature === roundPlan) return;
     const previousStrategic = roundPlan.split('|')[0];
     const newStrategy = previousStrategic !== strategic;
@@ -330,16 +410,16 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
         actor.order = null; actor.path = null; actor.role = '';
       }
     }
-    planAttack(attack, state); planDefense(defense, state);
+    planAttack(attack, state); planDefense(defense, state, pressuredSite);
   }
   function canOccupy(actor, x, z, y) {
     if (blockedAt(world, x, z, BODY_RADIUS, y)) return false;
     for (const other of actors) {
       if (other === actor || !other.alive || Math.abs(other.position.y - y) > 1.8) continue;
       const gap = Math.hypot(x - other.position.x, z - other.position.z);
-      // After a long deadlock, let the queued actor pass through a teammate's
-      // capsule with minimal clearance; map collision still always applies.
-      const yieldGap = actor.blockedFor > 0.8 ? 0 : BODY_RADIUS * 1.75;
+      // Release a stalled queue where nobody has a firing line.
+      const yielding = actor.blockedFor > 0.8 && !actor.targetId;
+      const yieldGap = yielding ? 0 : BODY_RADIUS * 1.75;
       if (gap < yieldGap) return false;
     }
     return true;
@@ -357,11 +437,14 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     }
     const goal = actor.order.via[0] ?? actor.order.goal;
     const distanceBefore = distance(actor.position, goal);
-    const stop = actor.order.via.length ? 0.32 : actor.role === 'defuser' ? 1.0 : ['carrier', 'pickup'].includes(actor.role) ? 0.9 : 1.3;
+    const deviceApproach = !actor.order.via.length && (actor.role === 'defuser' || actor.role === 'pickup');
+    const stop = actor.order.via.length ? 0.32 : deviceApproach ? 0.04 : actor.role === 'carrier' ? 0.9 : 1.3;
     if (distance(actor.position, goal) <= stop && Math.abs(actor.position.y - (goal.y ?? actor.position.y)) < 1.2) return false;
     actor.retryIn -= dt;
     if (!actor.path && actor.retryIn <= 0) {
       actor.path = navPath(actor.position, goal);
+      const last = actor.path?.at(-1);
+      if (deviceApproach && last && distance(last, goal) > 0.04 && navigation.canWalk?.(last, goal)) actor.path.push(goal);
       actor.nextWaypoint = 0;
       actor.retryIn = 0.6;
     }
@@ -382,6 +465,12 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
           actor.nextWaypoint++;
         }
         return true;
+      }
+      // A staircase can have two graph heights at the same X/Z. Replan from
+      // the floor the bot actually reached if it cannot follow the old edge.
+      if (actor.nextWaypoint < actor.path.length - 1) {
+        actor.path = null;
+        actor.retryIn = 0.1;
       }
       return false;
     }
@@ -412,22 +501,75 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   function lineHit(origin, direction, reach, shooter) {
     return closestBodyHit(origin, direction, actors, reach, shooter.id);
   }
+  function seesTarget(actor, target) {
+    if (!target?.alive) return false;
+    aimFrom.set(actor.position.x, actor.position.y + BOT_EYE, actor.position.z);
+    aimTo.set(target.position.x, target.position.y + CHEST, target.position.z);
+    aimDir.copy(aimTo).sub(aimFrom);
+    const range = aimDir.length();
+    if (range <= 0.2 || range >= BOT_RANGE) return false;
+    aimDir.multiplyScalar(1 / range);
+    const body = lineHit(aimFrom, aimDir, range, actor);
+    return body?.actor === target
+      && !(traceWorld?.(aimFrom, aimDir, range, { near: 0.05, endMargin: 0.03 })?.distance < body.distance);
+  }
+
   function targetFor(actor) {
-    let selected = null; let best = BOT_RANGE;
+    let selected = null;
+    let best = Infinity;
+    const forwardX = Math.sin(actor.yaw);
+    const forwardZ = Math.cos(actor.yaw);
     for (const target of actors) {
       if (!target.alive || target.side === actor.side) continue;
-      aimFrom.set(actor.position.x, actor.position.y + BOT_EYE, actor.position.z);
-      aimTo.set(target.position.x, target.position.y + CHEST, target.position.z);
-      aimDir.copy(aimTo).sub(aimFrom);
-      const range = aimDir.length();
-      if (range <= 0.2 || range >= best) continue;
-      aimDir.multiplyScalar(1 / range);
-      const body = lineHit(aimFrom, aimDir, range, actor);
-      if (body?.actor !== target) continue;
-      if (traceWorld?.(aimFrom, aimDir, range, { near: 0.05, endMargin: 0.03 })?.distance < body.distance) continue;
-      best = range; selected = target;
+      const dx = target.position.x - actor.position.x;
+      const dz = target.position.z - actor.position.z;
+      const range = Math.hypot(dx, dz);
+      if (range >= BOT_RANGE || dx * forwardX + dz * forwardZ < range * VISION_COS || !seesTarget(actor, target)) continue;
+      const team = contacts[actor.side];
+      const report = team.get(target.id);
+      if (report) {
+        report.position.copy(target.position);
+        report.time = elapsed;
+      } else {
+        team.set(target.id, { position: target.position.clone(), time: elapsed });
+      }
+      const cost = range - (actor.targetId === target.id ? 3 : 0);
+      if (cost < best) { best = cost; selected = target; }
     }
     return selected;
+  }
+
+  function lookAround(actor, dt) {
+    const heard = actor.hitBearing?.until > elapsed ? actor.hitBearing.position : null;
+    const report = heard ? null : nearest(contacts[actor.side].entries(), ([id, seen]) => {
+      const range = distance(actor.position, seen.position);
+      return range < 22 && elapsed - seen.time < 3 && getActor(id)?.alive ? range : Infinity;
+    });
+    const point = heard ?? report?.[1].position ?? actor.order?.lookAt;
+    if (!point) return;
+    const dx = point.x - actor.position.x;
+    const dz = point.z - actor.position.z;
+    if (Math.hypot(dx, dz) < 0.15) return;
+    const yaw = Math.atan2(dx, dz) + (heard || report ? 0 : Math.sin(elapsed * 1.5 + actor.slot) * 0.55);
+    face(actor, Math.sin(yaw), Math.cos(yaw), dt);
+  }
+
+  function atObjective(actor, state) {
+    if (!actor.grounded || !actor.order || actor.order.via.length) return false;
+    const position = actor.position;
+    const bomb = state.bomb;
+    if (actor.role === 'carrier' && bomb?.carrierId === actor.id) {
+      return distance(position, actor.order.goal) <= 1.35 && Object.values(siteMap).some((site) => (
+        position.x >= site.minX && position.x <= site.maxX && position.z >= site.minZ
+        && position.z <= site.maxZ && Math.abs(position.y - site.y) <= 0.22
+      ));
+    }
+    const defusing = actor.role === 'defuser' && state.phase === 'planted'
+      && !(state.interaction?.kind === 'defuse' && state.interaction.actorId === controlledId);
+    const pickingUp = actor.role === 'pickup' && bomb?.status === 'dropped';
+    if (!(defusing || pickingUp) || !bomb?.position || Math.abs(position.y - bomb.position.y) > 1.15
+      || distance(position, bomb.position) > DUST2_BOMB_USE_RADIUS) return false;
+    return clearSight(position, defusing ? 0.9 : 0.85, bomb.position, 0.18);
   }
   function spawnTracer(origin, dir, length, color) {
     if (length <= 0.05) return;
@@ -481,29 +623,45 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       paintActors();
       return { eliminated: [] };
     }
+    elapsed += step;
     plan(state);
     const before = new Set(actors.filter((actor) => actor.alive).map((actor) => actor.id));
     for (const actor of actors) {
       actor.flash = Math.max(0, actor.flash - step);
       actor.cooldown = Math.max(0, actor.cooldown - step);
       if (!actor.alive || actor.id === controlledId) continue;
-      actor.holding = false;
-      const moving = move(actor, step);
-      actor.visual.update(step, moving);
-      if (actor.role === 'carrier' && distance(actor.position, actor.order?.goal ?? actor.position) <= SITE_RADIUS) actor.holding = true;
-      if (actor.role === 'defuser' && state.bomb?.position && distance(actor.position, state.bomb.position) <= 1.5) actor.holding = true;
       actor.senseIn -= step;
-      const previousTarget = getActor(actor.targetId);
-      if (actor.senseIn <= 0 || !previousTarget?.alive || previousTarget.side === actor.side) {
+      const previousId = actor.targetId;
+      if (actor.senseIn <= 0 || (previousId && !getActor(previousId)?.alive)) {
         actor.targetId = targetFor(actor)?.id ?? null;
         actor.senseIn = 0.18 + rng() * 0.08;
+        if (actor.targetId !== previousId) actor.reaction = BOT_REACTION;
       }
       const target = getActor(actor.targetId);
-      if (!target) { actor.reaction = BOT_REACTION; continue; }
+      const ready = atObjective(actor, state);
+      const urgentDefuse = actor.role === 'defuser' && state.phase === 'planted' && state.timeLeft < 8;
+      const closeFight = target && distance(actor.position, target.position) < 16 && !urgentDefuse;
+      const moving = !ready && !closeFight && move(actor, target ? step * 0.55 : step);
+      actor.visual.update(step, moving);
+      actor.holding = actor.role !== 'pickup' && (ready || (moving && atObjective(actor, state)));
+      if (actor.holding) {
+        if (actor.role === 'defuser') face(actor, state.bomb.position.x - actor.position.x, state.bomb.position.z - actor.position.z, step);
+        actor.reaction = BOT_REACTION;
+        continue;
+      }
+      if (!target) {
+        if (!moving || actor.hitBearing?.until > elapsed) lookAround(actor, step);
+        continue;
+      }
       const dx = target.position.x - actor.position.x; const dz = target.position.z - actor.position.z;
       face(actor, dx, dz, step);
       actor.reaction = Math.max(0, actor.reaction - step);
-      if (actor.reaction <= 0 && actor.cooldown <= 0) botFire(actor, target);
+      if (actor.reaction > 0 || actor.cooldown > 0) continue;
+      if (seesTarget(actor, target)) botFire(actor, target);
+      else {
+        actor.targetId = null;
+        actor.reaction = BOT_REACTION;
+      }
     }
     paintActors();
     const eliminated = actors.filter((actor) => before.has(actor.id) && !actor.alive).map((actor) => actor.id);

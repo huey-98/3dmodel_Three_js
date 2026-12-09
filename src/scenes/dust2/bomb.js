@@ -1,6 +1,6 @@
 import { createDefuseRound } from '@shared/defuse/createDefuseRound.js';
+import { DUST2_BOMB_USE_RADIUS } from './matchLayout.js';
 
-const PICKUP_RADIUS = 1.65;
 const BLAST_RADIUS = 18;
 const MAX_BLAST_DAMAGE = 500;
 const RULES_GROUND_Y = 0;
@@ -39,7 +39,7 @@ export function createDust2Bomb({
   hasLineOfSight = () => true,
   fallbackPosition = () => ({ x: 0, y: 0, z: 0 }),
   rng = Math.random,
-  pickupRadius = PICKUP_RADIUS,
+  pickupRadius = DUST2_BOMB_USE_RADIUS,
   blastRadius = BLAST_RADIUS,
   maxBlastDamage = MAX_BLAST_DAMAGE,
   roundOptions = {},
