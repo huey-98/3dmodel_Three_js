@@ -234,7 +234,9 @@ function animate(now) {
     let dx = move.x * speed * dt;
     let dz = move.z * speed * dt;
     // 站在楼梯踏面上时只保留沿楼梯方向的分量，斜向输入不会把人带出踏面。
-    if (stairAt(world, p.x, p.z, feetY)) dx = 0;
+    const stair = stairAt(world, p.x, p.z, feetY);
+    if (stair?.stair === 'x') dz = 0;
+    else if (stair) dx = 0;
     // 没按向下时，上层平台的梯口当墙，避免直接走空。
     const mouth = ladderAt(world, p.x + dx, p.z + dz, feetY);
     const steppingOff = mouth

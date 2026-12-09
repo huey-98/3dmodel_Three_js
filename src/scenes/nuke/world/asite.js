@@ -262,6 +262,21 @@ function buildRafters(ctx) {
   }
 }
 
+// 三楼下：A 东侧建筑内的下层通道。布局碰撞由 layout.js 提供；这里补建筑饰面。
+function buildThirdFloorBelow(ctx) {
+  const { kit, box } = ctx;
+  const yellow = kit.safetyYellow;
+  // 仅用细门框提示开口；墙体与开口范围交给 layout.js，避免重复实体和阻路。
+  for (const x of [24, 29]) box(0.08, 2.9, 0.08, yellow, x, 1.45, 12.08);
+  box(5, 0.08, 0.08, yellow, 26.5, 2.9, 12.08);
+  for (const z of [14.2, 17]) box(0.08, 2.8, 0.08, yellow, 31.88, 1.4, z);
+  box(0.08, 0.08, 2.8, yellow, 31.88, 2.84, 15.6);
+  // 顶部管线和指示灯不占通道。
+  const { volume } = ctx;
+  volume(20.7, 31.5, 3.55, 3.68, 13.2, 13.34, kit.metal);
+  for (const x of [22, 26, 30]) box(0.16, 0.08, 0.65, yellow, x, 3.38, 16);
+}
+
 export function buildASite(ctx) {
   buildHut(ctx);
   buildVentCap(ctx);
@@ -272,4 +287,5 @@ export function buildASite(ctx) {
   buildRafters(ctx);
   buildMiniGate(ctx);
   buildTowerShell(ctx);
+  buildThirdFloorBelow(ctx);
 }

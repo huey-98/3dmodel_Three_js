@@ -106,8 +106,26 @@ function buildControl(ctx) {
   group.add(light);
 }
 
+// 控制室北墙上的监控屏，电视机房布置在既有控制室一侧。
+function buildControlTv(ctx) {
+  const { box, kit, group } = ctx;
+  const x = 10;
+  const screenMat = new THREE.MeshStandardMaterial({ color: 0x101719, emissive: 0x56d7c8, emissiveIntensity: 0.85, roughness: 0.3 });
+  // 高位壁挂屏不占控制台和穿行空间。
+  box(5.2, 0.12, 0.18, kit.metal, x, 3.25, 11.55);
+  for (let i = 0; i < 3; i++) {
+    const screen = box(1.0, 0.62, 0.045, screenMat, x - 1.15 + i * 1.15, 2.55, 11.68);
+    if (screen) screen.castShadow = false;
+  }
+  const glow = new THREE.PointLight(0x84d9d0, 5, 8, 2);
+  glow.position.set(x, 2.5, 10.4);
+  glow.castShadow = false;
+  group.add(glow);
+}
+
 export function buildInterior(ctx) {
   buildVending(ctx);
   buildTrophy(ctx);
   buildControl(ctx);
+  buildControlTv(ctx);
 }

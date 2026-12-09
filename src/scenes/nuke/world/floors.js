@@ -53,7 +53,7 @@ export function buildFloors(ctx) {
       const z1 = along === 'z' ? z0 + stepD : s.z1;
       volume(x0, x1, base, t, z0, z1, mat);
       // 楼梯踏面只提供落脚高度：半径会碰到前方第二级台阶，若参与水平阻挡会把人挤向侧面。
-      platform(x0, x1, z0, z1, t, Math.max(base, t - SLAB), true, true);
+      platform(x0, x1, z0, z1, t, Math.max(base, t - SLAB), true, along);
     }
   }
 

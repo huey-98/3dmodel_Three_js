@@ -123,17 +123,17 @@ function buildDecon(ctx, target) {
 }
 
 // 观察室西墙窗洞 z 跨度；门 z[16.2,19.2] 不放玻璃。
-const OBS_WINDOW_Z0 = 20.4;
-const OBS_WINDOW_Z1 = 22.8;
+const OBS_WINDOW_Z0 = 9.2;
+const OBS_WINDOW_Z1 = 11.6;
 
 function buildWindow(ctx, target) {
-  const room = zoneByName('观察室');
+  const room = zoneByName('玻璃房');
   if (!room || !target) return;
   const edge = edgeToward(room, target);
   const s0 = OBS_WINDOW_Z0;
   const s1 = OBS_WINDOW_Z1;
-  const y0 = B_Y + 1.15;
-  const y1 = B_Y + 2.35;
+  const y0 = -4.6 + 1.15;
+  const y1 = -4.6 + 2.35;
   const sign = edge === 'west' || edge === 'north' ? -1 : 1;
   const pos = edge === 'west' ? room.x0 : edge === 'east' ? room.x1 : edge === 'north' ? room.z0 : room.z1;
   // 贴在朝向 B 的一侧，略离开墙面，避免和墙共面。不登记 solid。
@@ -182,7 +182,7 @@ function subtractSpans(a, b, skips) {
 }
 
 function windowSpan(target) {
-  const room = zoneByName('观察室');
+  const room = zoneByName('玻璃房');
   if (!room || !target) return null;
   return [OBS_WINDOW_Z0, OBS_WINDOW_Z1];
 }
@@ -246,14 +246,60 @@ function buildBigBox(ctx, site) {
   solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, B_Y, B_Y + h);
 }
 
+function buildBWalkways(ctx, site) {
+  // B 北看南：东西两侧各有一条高位检修走道，走道面与分段坡中平台同高。
+  // 只画静态视觉，不登记 platform/solid；通行数据由 layout 维护。
+  const { box, volume, kit } = ctx;
+  const y = -4.6;
+  const deck = 0.18;
+  const railY = y + 0.62;
+  const railH = 0.08;
+  const railW = 0.08;
+  const inset = 0.16;
+  for (const side of ['west', 'east']) {
+    const x0 = side === 'west' ? site.x0 + 0.12 : site.x1 - 2.15;
+    const x1 = side === 'west' ? site.x0 + 2.15 : site.x1 - 0.12;
+    volume(x0, x1, y - deck, y, site.z0 + 0.12, site.z1 - 0.12, kit.grate);
+    // Yellow guard rails along both long edges, segmented posts and top rails.
+    for (const x of [x0 + inset, x1 - inset]) {
+      box(railW, 0.72, railW, kit.safetyYellow, x, y + 0.36, site.z0 + 0.32);
+      box(railW, 0.72, railW, kit.safetyYellow, x, y + 0.36, site.z1 - 0.32);
+      for (let z = site.z0 + 0.5; z <= site.z1 - 0.5; z += 2.4) {
+        box(railW, 0.68, railW, kit.safetyYellow, x, y + 0.34, z);
+      }
+      box(railW, railH, site.z1 - site.z0 - 0.54, kit.safetyYellow, x, railY, (site.z0 + site.z1) / 2);
+    }
+    // End rails keep the raised catwalk visually legible from the north entrance.
+    for (const z of [site.z0 + 0.32, site.z1 - 0.32]) {
+      box(x1 - x0 - 0.3, railH, railW, kit.safetyYellow, (x0 + x1) / 2, railY, z);
+    }
+  }
+}
+
+function buildBaseDoors(ctx, site) {
+  // West single service door; east double blast door. Frames are visual only.
+  const single = [14.5, 16.3];
+  const double = [17.1, 20.3];
+  frameOpening(ctx, 'west', site.x0, single[0], single[1], 2.35);
+  frameOpening(ctx, 'east', site.x1, double[0], double[1], 2.55);
+  const leaf = ctx.kit.metal;
+  const center = (double[0] + double[1]) / 2;
+  const seam = ctx.box(0.08, 2.38, 0.06, ctx.kit.safetyYellow, site.x1 - 0.08, B_Y + 1.19, center);
+  if (seam) seam.castShadow = false;
+  // Yellow threshold bars signal the two leaves without filling the opening.
+  for (const z of [double[0] + 0.08, double[1] - 0.08]) {
+    ctx.box(0.05, 2.18, 0.05, leaf, site.x1 - 0.1, B_Y + 1.09, z);
+  }
+}
+
 function buildRampShutter(ctx) {
   const { kit, box, group } = ctx;
-  const ramp = RAMPS.find((r) => r.kind === 'hazard') || RAMPS[0];
+  const ramp = RAMPS.filter((r) => r.kind === 'hazard').sort((a, b) => b.z1 - a.z1)[0] || RAMPS[0];
   if (!ramp) return;
-  // 卷帘收在坡底落点上方。侧轨贴边，帘布不落到人的高度，不加 solid。
-  const z = ramp.z0 - 0.25;
-  const x0 = ramp.x0 + 0.45;
-  const x1 = ramp.x1 - 1.15;
+  // 卷帘位于第二段坡的南端上方，保留通行宽度且不登记碰撞。
+  const z = ramp.z1 + 0.18;
+  const x0 = ramp.x0 + 0.35;
+  const x1 = ramp.x1 - 0.35;
   if (x1 - x0 < 2) return;
   const doorH = 2.7;
   const rollY = B_Y + doorH;
@@ -266,6 +312,29 @@ function buildRampShutter(ctx) {
   roll.receiveShadow = true;
   group.add(roll);
   box(x1 - x0 - 0.12, 0.3, 0.04, kit.safetyYellow, (x0 + x1) / 2, rollY - 0.22, z);
+}
+
+function buildRampRails(ctx) {
+  const { box, kit } = ctx;
+  const ramps = RAMPS.filter((r) => r.kind === 'hazard').sort((a, b) => a.z0 - b.z0);
+  for (const ramp of ramps) {
+    const length = ramp.z1 - ramp.z0;
+    if (length < 2) continue;
+    const slope = Math.atan2(ramp.from - ramp.to, length);
+    const xEdges = [ramp.x0 + 0.12, ramp.x1 - 0.12];
+    const postStep = 2.6;
+    for (const x of xEdges) {
+      for (let z = ramp.z0 + 0.25; z < ramp.z1; z += postStep) {
+        const t = (z - ramp.z0) / length;
+        const surfaceY = ramp.from + (ramp.to - ramp.from) * t;
+        box(0.08, 0.86, 0.08, kit.safetyYellow, x, surfaceY + 0.43, z);
+      }
+      const t = 0.5;
+      const surfaceY = ramp.from + (ramp.to - ramp.from) * t;
+      const rail = box(0.08, 0.08, length, kit.safetyYellow, x, surfaceY + 0.82, (ramp.z0 + ramp.z1) / 2);
+      if (rail) rail.rotation.x = slope;
+    }
+  }
 }
 
 function buildLights(ctx) {
@@ -295,12 +364,12 @@ export function buildBSite(ctx) {
   buildWindow(ctx, site);
   if (site) {
     buildGreenWalls(ctx, site);
+    buildBWalkways(ctx, site);
     buildColumns(ctx, site);
     buildBigBox(ctx, site);
-    const east = edgeWalls(site, 'east', B_Y);
-    const door = largestGap(east, 2);
-    if (door) frameOpening(ctx, 'east', site.x1, door.from, door.to, 2.35);
+    buildBaseDoors(ctx, site);
   }
+  buildRampRails(ctx);
   buildRampShutter(ctx);
   buildLights(ctx);
 }
