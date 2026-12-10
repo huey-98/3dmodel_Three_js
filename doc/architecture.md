@@ -35,8 +35,10 @@ src/scenes/bazaar/
   operator.js              CT 玩家角色
 src/scenes/dust2/
   main.js / match.js       渲染、人物移动及镜头，5v5 回合、观战、接管与 HUD
+  match.css                对战 HUD、菜单和雷达面板样式
   matchLayout.js / radar.js 对战出生点及包点、全图地形和队员/炸弹图标
-  combat.js / navigation.js  机器人任务、枪击和多楼层寻路
+  combat.js / combatMath.js 机器人任务、枪击；圆柱命中盒的纯函数
+  navigation.js            多楼层寻路
   bomb.js / bombVisual.js  单炸弹规则、模型和爆炸视觉
   constants.js             步行、跳跃、半径等移动常数
   layout.js                楼板、楼梯、坡道、墙体、房间、出生点和区域数据
@@ -60,7 +62,7 @@ src/scenes/defuse-lab/
 
 场景各有独立的 HTML 页面和 `main.js`，互不导入。共享代码从 `@shared/...` 导入。
 
-`src/shared` 不导入任何场景，`combat/` 与 `weapons/` 也不互相导入：战斗与武器的接线由场景入口完成。地图只通过 `arena`（地面、移动、地图射线、重力、越界）和 `profile`（出生点与每波编排）进入战斗；武器只通过 `traceWorld` 或一个可选的 `onShot` 回调拿到命中结果。因此纯跑图页面不会加载战斗或武器模块。模块间的相对路径在 `src/shared` 内部直接写 `../xxx.js`，这样 Node 里跑 `node --test` 时不必解析 Vite 别名。
+`src/shared` 不导入任何场景，`combat/` 与 `weapons/` 也不互相导入：战斗与武器的接线由场景入口完成。地图只通过 `arena`（地面、移动、地图射线、重力、越界）和 `profile`（出生点与每波编排）进入战斗；武器只通过 `traceWorld` 或一个可选的 `onShot` 回调拿到命中结果。核子危机不加载战斗或武器。荒漠迷城自由跑图仍加载 `createCarbine`，只在 `?mode=game` 时动态导入波次战斗。炙热沙城入口始终静态导入 `match.js`（因而会带上武器和对战模块），但只有默认 5v5 / `?mode=5v5` 才会创建对战实例。模块间的相对路径在 `src/shared` 内部直接写 `../xxx.js`，这样 Node 里跑 `node --test` 时不必解析 Vite 别名。
 
 ## 构建
 
@@ -84,14 +86,14 @@ src/scenes/defuse-lab/
 | 方向键 | 固定世界方向（右 +X，下 +Z），优先于 WASD |
 | Shift | 加速。荒漠迷城基准步行 3.6、加速 7；炙热沙城与核子危机基准步行 3.8、加速 7.2 |
 | 空格 | 起跳。三个场景的起跳速度均为 8.6，重力加速度为 24 |
-| V | 在第一人称和第三人称之间切换 |
+| V | 自由跑图在第一人称和第三人称之间切换。炙热沙城 5v5 与信标测试场固定第一人称，按 V 无效 |
 | 鼠标拖拽 / 滚轮 | 第三人称旋转或缩放轨道相机 |
 
-方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°），以及「性能模式」（默认关，走完整画质 `min(devicePixelRatio, 2)`；打开后像素比上限 1，刷新后关掉 MSAA）。面板注明阴影贴图已关、不可开。第三人称视野不变。荒漠迷城和炙热沙城 5v5 对战提供音效开关，默认关闭。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。
+方向键和空格调用 `preventDefault`，窗口失焦时清空按键。右上角设置可把移动速度调到 50%–250%、第一人称鼠标灵敏度调到 25%–300%、第一人称视野调到 70°–110°（默认 90°），以及「性能模式」（默认关，走完整画质 `min(devicePixelRatio, 2)`；打开后像素比上限 1，刷新后关掉 MSAA）。面板注明阴影贴图已关、不可开。第三人称视野不变。荒漠迷城和炙热沙城 5v5 对战提供音效开关，默认关闭。三个跑图场景共用 `localStorage` 键 `3dmodel.playSettings`。
 
 第三人称每帧把轨道目标设到角色附近，相机跟着平移。荒漠迷城关闭轨道平移；炙热沙城与核子危机未关闭，但跟随逻辑会重新把目标设到角色附近。三个场景都只对已登记的房间执行第三人称相机裁剪，具体规则见各场景文档。
 
-第一人称由 `createFirstPersonView()` 实现：进入时隐藏角色、显示准星，请求指针锁定，并把相机置于眼位。按 Esc 只释放鼠标，点击画面可再次锁定；按 V 退出并恢复轨道镜头。角色身体跟随水平视线转向，包括跳跃时。荒漠迷城另有场景专属的控制和波次界面，见 [bazaar.md](./bazaar.md)。
+第一人称由 `createFirstPersonView()` 实现：进入时隐藏角色、显示准星，请求指针锁定，并把相机置于眼位。按 Esc 只释放鼠标，点击画面可再次锁定；自由跑图按 V 退出并恢复轨道镜头。角色身体跟随水平视线转向，包括跳跃时。炙热沙城 5v5 传入 `allowToggle: false` 与 `lockOnClick: false`，开局就进入第一人称，指针锁定由对战菜单处理。荒漠迷城另有场景专属的控制和波次界面，见 [bazaar.md](./bazaar.md)。
 
 ## 信标测试场
 
@@ -124,4 +126,4 @@ src/scenes/defuse-lab/
 
 ## 角色动画
 
-荒漠迷城的玩家使用场景内的 `createCtOperator()`。游戏模式的非玩家角色，以及炙热沙城和核子危机的玩家，共用 `createCsT()`。场景通过 `update(dt, moving)` 驱动待机或行走动画，见 [shared.md](./shared.md)。
+荒漠迷城的玩家使用场景内的 `createCtOperator()`。荒漠迷城游戏模式的非玩家角色、炙热沙城 5v5 的机器人，以及炙热沙城自由跑图和核子危机的玩家，共用 `createCsT()`。5v5 机器人和荒漠迷城敌人传入 `{ armed: true }`；5v5 玩家本体是空 Group，外观由阵容里的队员网格承担。场景通过 `update(dt, moving)` 驱动待机或行走动画，见 [shared.md](./shared.md)。
