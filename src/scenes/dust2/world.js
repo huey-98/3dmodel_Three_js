@@ -42,6 +42,7 @@ export function createDust2World() {
   buildDoors(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
+  ctx.commitBoxes();
   const baked = bakeStaticWorld(group, animated);
   bakePointLightsIntoAtlas(group);
 
