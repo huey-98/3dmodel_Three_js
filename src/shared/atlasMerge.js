@@ -280,8 +280,8 @@ varying vec3 vAtlasEmissive;`,
   float col = mod(layer, atlasTiles.x);
   float row = floor(layer / atlasTiles.x + 1e-4);
   vec2 uv = (vec2(col, row) + local) / atlasTiles;
-  // fract() 在每格边界会跳变，隐式导数在那里被放大到最粗 mip：接缝糊成一条，转动视角时整面闪烁。
-  // 改用未取模的 UV 求梯度交给 textureGrad，mip 选择才连续。
+  // fract() 在每格边界会跳变，隐式导数在那里被放大。
+  // 改用未取模的 UV 求梯度交给 textureGrad。
   vec2 duvScale = (1.0 - 2.0 * atlasInset) / atlasTiles;
   vec4 sampledDiffuseColor = textureGrad(map, uv, dFdx(vMapUv) * duvScale, dFdy(vMapUv) * duvScale);
   diffuseColor *= sampledDiffuseColor;
@@ -330,7 +330,7 @@ transformed = (boneMatrices[int(boneIndex + 0.5)] * vec4(transformed, 1.0)).xyz;
 function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = null } = {}) {
   const [kind, mode] = key.split('|');
   const isBasic = kind === 'basic';
-  const cutout = mode === 'cutout' || skinned;
+  const cutout = mode === 'cutout';
   const blend = mode === 'blend';
   const params = {
     color: 0xffffff,
@@ -799,7 +799,7 @@ export function atlasMergeStatic(root, {
   };
 }
 
-/** 角色：每个关节网格绑一根骨骼，整个人合成一张图集网格。 */
+/** 角色：每个关节网格绑一根骨骼，整个人合成一张不透明 FrontSide 图集网格。 */
 export function bakeRiggedCharacter(root) {
   if (!root) return null;
   const meshes = [];
@@ -810,7 +810,7 @@ export function bakeRiggedCharacter(root) {
   });
   if (!meshes.length) return null;
   const result = atlasMergeMeshes(root, meshes, {
-    forceKey: 'std|cutout',
+    forceKey: 'std|opaque',
     skinned: true,
     boneOf: (mesh) => mesh.parent || root,
     receiveShadow: false,

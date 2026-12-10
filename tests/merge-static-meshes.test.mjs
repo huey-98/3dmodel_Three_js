@@ -370,6 +370,10 @@ test('角色关节打成一张蒙皮图集网格', () => {
   assert.equal(meshCount(root), 1);
   assert.equal(skin.bones.length, 2);
   assert.ok(root.children.some((obj) => obj.isMesh && obj.customDepthMaterial));
+  assert.equal(skin.mesh.material.side, THREE.FrontSide);
+  assert.equal(skin.mesh.material.alphaTest, 0);
+  assert.equal(skin.mesh.material.isMeshStandardMaterial, true);
+  assert.ok(String(skin.mesh.name).startsWith('atlas:std|opaque'));
   chest.rotation.z = 0.4;
   skin.update();
 });
