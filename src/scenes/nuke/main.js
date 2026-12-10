@@ -6,6 +6,7 @@ import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
+import { cullOccludedAtlas } from '@shared/atlasOcclusion.js';
 import { createNukeWorld } from './world.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
@@ -324,6 +325,7 @@ function animate(now) {
     }
   }
 
+  cullOccludedAtlas(world.group, camera, world.solids);
   renderer.render(scene, camera);
   perf.endFrame(now);
 }

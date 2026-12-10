@@ -6,6 +6,7 @@ import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
+import { cullOccludedAtlas } from '@shared/atlasOcclusion.js';
 import { createDust2World } from './world.js';
 import { SPAWNS } from './layout.js';
 import { createDust2Match } from './match.js';
@@ -232,6 +233,7 @@ function animate(now) {
     radar.update({ position: p, yaw: person.group.rotation.y });
   }
   match?.applyRecoil();
+  cullOccludedAtlas(world.group, camera, world.solids);
   renderer.render(scene, camera);
   match?.renderWeapon();
   perf.endFrame(now);
