@@ -16,6 +16,7 @@ const BOT_DAMAGE = 12;
 const BOT_INTERVAL = 0.72;
 const BOT_REACTION = 0.36;
 const MAX_STEP = 0.05;
+const MAX_SENSE_PER_FRAME = 1;
 const CONTACT_SECONDS = 6;
 const ROTATION_SECONDS = 12;
 const VISION_COS = Math.cos(Math.PI / 3);
@@ -87,7 +88,9 @@ function makeActor(scene, side, slot, spawn, rng, createVisual) {
     pitch: 0, grounded: true, controlled: false, holding: false, role: '',
     order: null, path: null, nextWaypoint: 0, retryIn: 0, blockedFor: 0,
     reaction: BOT_REACTION + slot * 0.035, cooldown: slot * 0.14,
-    flash: 0, senseIn: rng() * 0.1, targetId: null, hitBearing: null, visual: body, group,
+    flash: 0, flashLit: false,
+    senseIn: rng() * 0.04 + (slot - 1) * 0.04 + (side === 'defense' ? 0.02 : 0),
+    targetId: null, hitBearing: null, visual: body, group,
   };
 }
 
@@ -102,11 +105,14 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   let elapsed = 0;
   let reinforcement = null;
   let disposed = false;
+  let senseCursor = 0;
   const contacts = { attack: new Map(), defense: new Map() };
   const tracers = [];
   const aimFrom = new THREE.Vector3();
   const aimTo = new THREE.Vector3();
   const aimDir = new THREE.Vector3();
+  const interactionScratch = [];
+  const aliveIds = [];
   const siteMap = Object.fromEntries(Object.entries(DUST2_SITES).map(([id, site]) => [id, sites[id] ?? site]));
   // Tactical lanes are scene-local; centers and bounds come from matchLayout.js.
   const tactical = {
@@ -161,6 +167,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     roundPlan = '';
     elapsed = 0;
     reinforcement = null;
+    senseCursor = 0;
     contacts.attack.clear();
     contacts.defense.clear();
     paintActors();
@@ -173,8 +180,11 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       actor.group.position.copy(actor.position);
       actor.group.rotation.y = actor.yaw;
       actor.group.visible = actor.alive && actor.id !== viewedId;
+      const lit = actor.flash > 0;
+      if (actor.flashLit === lit) continue;
+      actor.flashLit = lit;
       actor.visual.group.traverse((obj) => {
-        if (obj.isMesh && obj.material?.emissive) obj.material.emissiveIntensity = actor.flash > 0 ? 0.55 : 0;
+        if (obj.isMesh && obj.material?.emissive) obj.material.emissiveIntensity = lit ? 0.55 : 0;
       });
     }
   }
@@ -641,19 +651,29 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       return { eliminated: [] };
     }
     elapsed += step;
-    plan(state);
-    const before = new Set(actors.filter((actor) => actor.alive).map((actor) => actor.id));
+    aliveIds.length = 0;
     for (const actor of actors) {
+      if (actor.alive) aliveIds.push(actor.id);
       actor.flash = Math.max(0, actor.flash - step);
       actor.cooldown = Math.max(0, actor.cooldown - step);
+      if (actor.alive && actor.id !== controlledId) actor.senseIn -= step;
+    }
+    let sensed = 0;
+    const rosterSize = actors.length;
+    for (let offset = 0; offset < rosterSize && sensed < MAX_SENSE_PER_FRAME; offset++) {
+      const actor = actors[senseCursor];
+      senseCursor = rosterSize ? (senseCursor + 1) % rosterSize : 0;
       if (!actor.alive || actor.id === controlledId) continue;
-      actor.senseIn -= step;
       const previousId = actor.targetId;
-      if (actor.senseIn <= 0 || (previousId && !getActor(previousId)?.alive)) {
-        actor.targetId = targetFor(actor)?.id ?? null;
-        actor.senseIn = 0.18 + rng() * 0.08;
-        if (actor.targetId !== previousId) actor.reaction = BOT_REACTION;
-      }
+      if (!(actor.senseIn <= 0 || (previousId && !getActor(previousId)?.alive))) continue;
+      sensed += 1;
+      actor.targetId = targetFor(actor)?.id ?? null;
+      actor.senseIn = 0.18 + rng() * 0.08;
+      if (actor.targetId !== previousId) actor.reaction = BOT_REACTION;
+    }
+    plan(state);
+    for (const actor of actors) {
+      if (!actor.alive || actor.id === controlledId) continue;
       const target = getActor(actor.targetId);
       const ready = atObjective(actor, state);
       const urgentDefuse = actor.role === 'defuser' && state.phase === 'planted' && state.timeLeft < 8;
@@ -667,7 +687,8 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
         continue;
       }
       if (!target) {
-        if (!moving || actor.hitBearing?.until > elapsed) lookAround(actor, step);
+        const reacting = actor.hitBearing?.until > elapsed;
+        if ((reacting || actor.senseIn > 0) && (!moving || reacting)) lookAround(actor, step);
         continue;
       }
       const dx = target.position.x - actor.position.x; const dz = target.position.z - actor.position.z;
@@ -681,15 +702,34 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       }
     }
     paintActors();
-    const eliminated = actors.filter((actor) => before.has(actor.id) && !actor.alive).map((actor) => actor.id);
+    const eliminated = [];
+    for (const id of aliveIds) {
+      if (!getActor(id)?.alive) eliminated.push(id);
+    }
     return { eliminated };
   }
   function getInteractionInputs() {
-    return actors.filter((actor) => actor.alive).map((actor) => ({
-      id: actor.id, side: actor.side, role: actor.role, holding: actor.holding,
-      grounded: actor.grounded, hp: actor.hp,
-      position: { x: actor.position.x, y: actor.position.y, z: actor.position.z },
-    }));
+    let n = 0;
+    for (const actor of actors) {
+      if (!actor.alive) continue;
+      let row = interactionScratch[n];
+      if (!row) {
+        row = { id: '', side: '', role: '', holding: false, grounded: false, hp: 0, position: { x: 0, y: 0, z: 0 } };
+        interactionScratch[n] = row;
+      }
+      row.id = actor.id;
+      row.side = actor.side;
+      row.role = actor.role;
+      row.holding = actor.holding;
+      row.grounded = actor.grounded;
+      row.hp = actor.hp;
+      row.position.x = actor.position.x;
+      row.position.y = actor.position.y;
+      row.position.z = actor.position.z;
+      n += 1;
+    }
+    interactionScratch.length = n;
+    return interactionScratch;
   }
   function dispose() {
     if (disposed) return;
