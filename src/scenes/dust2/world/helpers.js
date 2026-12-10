@@ -1,12 +1,14 @@
 // 建造助手：几何缓存、碰撞登记、常用构件。由 createDust2World 挂到 ctx 上。
 import * as THREE from 'three';
 import { SLAB, VOID_Y } from '../layout.js';
+import { stripInternalBoxFaces } from './hideInternalFaces.js';
 
 // 贴图世界尺度：1 格纹理约 2.1 米，砖缝尺寸接近原图比例。
 const UV_PER_M = 0.48;
 
 export function createWorldHelpers(ctx) {
   const { kit, group, solids, platforms, geoCache } = ctx;
+  const pendingBoxes = [];
 
   function add(mesh) {
     mesh.castShadow = true;
@@ -36,7 +38,19 @@ export function createWorldHelpers(ctx) {
   }
 
   function box(w, h, d, mat, x, y, z) {
-    return add(new THREE.Mesh(makeBox(w, h, d), mat).translateX(x).translateY(y).translateZ(z));
+    const mesh = new THREE.Mesh(makeBox(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    pendingBoxes.push(mesh);
+    return mesh;
+  }
+
+  function commitBoxes() {
+    stripInternalBoxFaces(pendingBoxes);
+    for (const mesh of pendingBoxes) {
+      if (mesh.visible === false) continue;
+      add(mesh);
+    }
+    pendingBoxes.length = 0;
   }
 
   function volume(ax, bx, ay, by, az, bz, mat) {
@@ -226,6 +240,6 @@ export function createWorldHelpers(ctx) {
     volume(cx - w / 2, cx + w / 2, y0, y0 + h, cz - d / 2, cz + d / 2, kit.recess);
   }
 
-  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteBlueCrate, whiteCrate, archPane, archSpandrel, horseshoeSpandrel, rampMesh, archGate, darkOpening };
+  return { add, box, volume, solid, platform, block, crate, tarpCrate, whiteBlueCrate, whiteCrate, archPane, archSpandrel, horseshoeSpandrel, rampMesh, archGate, darkOpening, commitBoxes };
 }
 
