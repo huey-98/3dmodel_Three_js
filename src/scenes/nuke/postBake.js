@@ -1,6 +1,6 @@
-// 核子危机在 bakeStaticWorld 之后的本地后处理。不改共享合批。
-// 点光烘焙在 @shared/bakePointLights.js。这里只切开远景 basic| 图集，
-// 厂区 std|opaque（已是 MeshBasic）保持图集 24 米切块，阴影代理不切。
+// 核子危机在 bakeStaticWorld 之后可用的本地后处理。不改共享合批。
+// 点光烘焙在 @shared/bakePointLights.js。图集默认已把墙地按 48 米切开，
+// 远景 MeshBasic 合成一张以减少绘制；本文件仍提供按格子切开 atlas:basic| 的助手。
 import * as THREE from 'three';
 import { bakePointLightsIntoAtlas } from '../../shared/bakePointLights.js';
 
@@ -101,7 +101,7 @@ function splitOne(mesh, root, cellSize) {
   return bins.size;
 }
 
-/** 只切开远景 `atlas:basic|` 图集。厂区不透明已是 24 米 MeshBasic 切块，再按 48 米切没有收益。 */
+/** 只切开远景 `atlas:basic|` 图集。厂区 `std|opaque` 已按图集切块，默认世界组装不再二次切远景。 */
 export function chunkAtlasMeshes(root, cellSize = 48) {
   const meshes = atlasMeshes(root).filter((mesh) => (
     mesh.material

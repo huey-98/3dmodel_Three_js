@@ -21,6 +21,23 @@ const ROTATION_SECONDS = 12;
 const VISION_COS = Math.cos(Math.PI / 3);
 const TEAM_COLORS = { attack: 0xd78c50, defense: 0x6d9bd1 };
 const BEAM_AXIS = new THREE.Vector3(0, 0, 1);
+const TRACER_GEO = new THREE.BoxGeometry(0.025, 0.025, 1);
+const tracerPool = [];
+
+function acquireTracer(color) {
+  const mesh = tracerPool.pop() || new THREE.Mesh(
+    TRACER_GEO,
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false }),
+  );
+  mesh.material.color.setHex(color);
+  mesh.material.opacity = 0.72;
+  return mesh;
+}
+
+function releaseTracer(mesh) {
+  mesh.removeFromParent();
+  tracerPool.push(mesh);
+}
 
 function distance(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 function nearest(items, score) {
@@ -119,9 +136,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     return configured?.[index] ?? DUST2_TEAM_SPAWNS[side][index];
   }
   function clearTracers() {
-    for (const mesh of tracers) {
-      mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose();
-    }
+    for (const mesh of tracers) releaseTracer(mesh);
     tracers.length = 0;
   }
   function reset(playerSide = 'attack') {
@@ -573,9 +588,11 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   }
   function spawnTracer(origin, dir, length, color) {
     if (length <= 0.05) return;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, length), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.72, depthWrite: false }));
+    const mesh = acquireTracer(color);
+    mesh.scale.set(1, 1, length);
     mesh.position.copy(origin).addScaledVector(dir, length / 2);
     mesh.quaternion.setFromUnitVectors(BEAM_AXIS, dir);
+    mesh.userData.life = 0.085;
     scene.add(mesh); tracers.push(mesh);
   }
   function botFire(actor, target) {
@@ -617,7 +634,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       const mesh = tracers[i];
       mesh.userData.life = (mesh.userData.life ?? 0.085) - step;
       mesh.material.opacity = clamp01(mesh.userData.life / 0.085) * 0.72;
-      if (mesh.userData.life <= 0) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); tracers.splice(i, 1); }
+      if (mesh.userData.life <= 0) { releaseTracer(mesh); tracers.splice(i, 1); }
     }
     if (state.phase === 'ended' || state.matchOver) {
       paintActors();

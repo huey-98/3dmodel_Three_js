@@ -14,7 +14,6 @@ import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 import { bakePointLightsIntoAtlas } from '@shared/bakePointLights.js';
-import { chunkAtlasMeshes } from './postBake.js';
 import { indexWorld } from './physics.js';
 
 export function createNukeWorld() {
@@ -41,7 +40,6 @@ export function createNukeWorld() {
   buildBackdrop(ctx);
   bakeStaticWorld(group);
   bakePointLightsIntoAtlas(group);
-  chunkAtlasMeshes(group);
 
   const world = {
     group,
