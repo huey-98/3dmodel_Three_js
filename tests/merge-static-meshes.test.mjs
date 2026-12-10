@@ -318,6 +318,7 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.equal(merged.material.map.isDataArrayTexture, undefined);
   assert.equal(merged.material.map.anisotropy, 1);
   assert.equal(merged.material.isMeshBasicMaterial, true);
+  assert.equal(merged.material.toneMapped, false);
   assert.equal(merged.receiveShadow, false);
 });
 
@@ -342,8 +343,10 @@ test('大块静态不透明图集不收阴影，镂空小物件仍收', () => {
   const ct = meshes.find((mesh) => mesh.name.startsWith('atlas:std|cutout'));
   assert.equal(op.receiveShadow, false);
   assert.equal(op.material.isMeshBasicMaterial, true);
+  assert.equal(op.material.toneMapped, false);
   assert.equal(ct.receiveShadow, true);
   assert.equal(ct.material.isMeshStandardMaterial, true);
+  assert.equal(ct.material.toneMapped, true);
 });
 
 test('标准材质与 MeshBasic 远景分成两条管线', () => {
@@ -373,6 +376,7 @@ test('角色关节打成一张蒙皮图集网格', () => {
   assert.equal(skin.mesh.material.side, THREE.FrontSide);
   assert.equal(skin.mesh.material.alphaTest, 0);
   assert.equal(skin.mesh.material.isMeshStandardMaterial, true);
+  assert.equal(skin.mesh.material.toneMapped, true);
   assert.ok(String(skin.mesh.name).startsWith('atlas:std|opaque'));
   chest.rotation.z = 0.4;
   skin.update();

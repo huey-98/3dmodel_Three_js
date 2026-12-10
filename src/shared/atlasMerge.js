@@ -356,6 +356,9 @@ function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = 
       metalness: 0,
       emissive: 0x000000,
     });
+  // 世界 MeshBasic 的反照率已经在 0–1。ACES 片元几乎看不出差别，但 llvmpipe 上矩阵和
+  // RRT 除法按像素要钱。角色 / 镂空 / 半透明仍走 Standard 的 ACES。
+  if (material.isMeshBasicMaterial) material.toneMapped = false;
   if (skinned && boneUniform) material.userData.boneUniform = boneUniform;
   patchAtlas(material, atlasTex, { skinned });
   return material;

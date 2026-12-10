@@ -71,6 +71,7 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   const atlas = firstAtlas(root);
   assert.ok(atlas);
   assert.equal(atlas.material.isMeshBasicMaterial, true);
+  assert.equal(atlas.material.toneMapped, false);
   const em = atlas.geometry.getAttribute('atlasEmissive');
   assert.ok(em);
   assert.ok(em.getX(0) > 0.5);
