@@ -39,7 +39,7 @@ export function createNukeWorld() {
   buildProps(ctx);
   buildBackdrop(ctx);
   ctx.commitBoxes();
-  bakeStaticWorld(group);
+  bakeStaticWorld(group, undefined, { ySplitAt: 0 });
   bakePointLightsIntoAtlas(group);
 
   const world = {

@@ -42,3 +42,25 @@ test('转过的门扇不参与剥离，避免半开扇 AABB 误删', () => {
   assert.equal(triCount(door), before);
   assert.equal(triCount(wall), 12);
 });
+
+test('大地面压在楼底下的部分丢掉，四周露出来的边还在', () => {
+  const ground = boxMesh(20, 0.4, 20, 0, 0, 0);
+  const building = boxMesh(8, 8, 8, 0, 4.2, 0);
+  stripInternalBoxFaces([ground, building]);
+  assert.equal(ground.visible, true);
+  const pos = ground.geometry.getAttribute('position');
+  let topArea = 0;
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const y0 = pos.getY(i);
+    const y1 = pos.getY(i + 1);
+    const y2 = pos.getY(i + 2);
+    if (y0 < 0.1 || y1 < 0.1 || y2 < 0.1) continue;
+    const abx = pos.getX(i + 1) - pos.getX(i);
+    const abz = pos.getZ(i + 1) - pos.getZ(i);
+    const acx = pos.getX(i + 2) - pos.getX(i);
+    const acz = pos.getZ(i + 2) - pos.getZ(i);
+    topArea += Math.abs(abx * acz - acx * abz) / 2;
+  }
+  assert.ok(topArea < 400 - 30, `top area ${topArea} should drop tiles under the building`);
+  assert.ok(topArea > 180, `top area ${topArea} should keep the exposed rim`);
+});

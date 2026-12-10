@@ -512,6 +512,7 @@ export function atlasMergeMeshes(root, meshes, {
   boneOf = null,
   receiveShadow = true,
   chunkSize = 0,
+  ySplitAt = null,
 } = {}) {
   if (!meshes.length) return { meshes: [], ranges: [] };
 
@@ -543,10 +544,12 @@ export function atlasMergeMeshes(root, meshes, {
   }
 
   const _center = new THREE.Vector3();
-  function chunkFromBox(geometry, size) {
+  function chunkFromBox(geometry, size, ySplitAt) {
     geometry.computeBoundingBox();
     geometry.boundingBox.getCenter(_center);
-    return `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
+    const xz = `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
+    if (ySplitAt == null) return xz;
+    return `${xz}|${_center.y >= ySplitAt ? 'u' : 'd'}`;
   }
 
   const prepared = [];
@@ -571,10 +574,10 @@ export function atlasMergeMeshes(root, meshes, {
       cloned = tessellateXZ(cloned, chunkSize);
       const parts = splitGeometryByChunk(cloned, chunkSize);
       for (const part of parts) {
-        prepared.push({ pipe, chunk: chunkFromBox(part, chunkSize), cloned: part, source: mesh });
+        prepared.push({ pipe, chunk: chunkFromBox(part, chunkSize, ySplitAt), cloned: part, source: mesh });
       }
     } else {
-      prepared.push({ pipe, chunk: chunkFromBox(cloned, chunkSize), cloned, source: mesh });
+      prepared.push({ pipe, chunk: chunkFromBox(cloned, chunkSize, ySplitAt), cloned, source: mesh });
     }
   }
 
@@ -656,11 +659,11 @@ export function atlasMergeMeshes(root, meshes, {
   };
 }
 
-export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chunkSize = ATLAS_CHUNK } = {}) {
+export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chunkSize = ATLAS_CHUNK, ySplitAt = null } = {}) {
   if (!root) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
   const meshes = collectMeshes(root, skip);
   if (meshes.length < 1) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
-  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true, chunkSize });
+  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true, chunkSize, ySplitAt });
   return {
     sourceMeshes: result.sourceMeshes,
     mergedMeshes: result.meshes.length,

@@ -1,6 +1,6 @@
 # 核子危机
 
-对应代码：`src/scenes/nuke/`。页面是 `index.html`，循环在 `main.js`。世界由 `createNukeWorld()` 组装：轴对齐的 `box()` / `volume()` 先登记，远景之后调用 `commitBoxes()`，删掉完全埋进另一只盒子里的三角面（大面按 4 米切开再测，避免整面中心在楼里把露在外面的边一起删掉；带旋转的盒子不参与）。随后 `bakeStaticWorld()` 把静态网格打进 2D 图集并按 24 米切块（厂区不透明已是无光照 MeshBasic），再把室内点光烘焙进图集顶点自发光并从场景移除（MeshBasic 片元把该自发光加进漫反射）。`chunkAtlasMeshes()` 只按 48 米切开名字为 `atlas:basic|` 的远景网格，便于冷却塔等视锥裁剪；厂区 `std|opaque` 不再二次切开，阴影代理仍是一整块。出生点在 `layout.js` 的 `SPAWNS`。地面、碰撞、点位和房间射线在 `physics.js`：`indexWorld()` 按 8 米格子给 platform / solid 建索引，`groundAt` / `blockedAt` 只查落点附近格子；楼梯和爬梯仍全表扫描。碰撞仍用原来的 AABB 登记，不读这些网格。
+对应代码：`src/scenes/nuke/`。页面是 `index.html`，循环在 `main.js`。世界由 `createNukeWorld()` 组装：轴对齐的 `box()` / `volume()` 先登记，远景之后调用 `commitBoxes()`，删掉完全埋进另一只盒子里的三角面（大面按 4 米切开再测，避免整面中心在楼里把露在外面的边一起删掉；带旋转的盒子不参与）。算法在 `@shared/hideInternalFaces.js`。随后 `bakeStaticWorld()` 把静态网格打进 2D 图集并按 48 米切块（厂区不透明已是无光照 MeshBasic，墙地质心 Y 分成地面以上 / 以下两层；镜头在上层时，被楼体挡住的地下切块不画），再把室内点光烘焙进图集顶点自发光并从场景移除（MeshBasic 片元把该自发光加进漫反射）。`chunkAtlasMeshes()` 只按 48 米切开名字为 `atlas:basic|` 的远景网格，便于冷却塔等视锥裁剪；厂区 `std|opaque` 不再二次切开，阴影代理仍是一整块。出生点在 `layout.js` 的 `SPAWNS`。地面、碰撞、点位和房间射线在 `physics.js`：`indexWorld()` 按 8 米格子给 platform / solid 建索引，`groundAt` / `blockedAt` 只查落点附近格子；楼梯和爬梯仍全表扫描。碰撞仍用原来的 AABB 登记，不读这些网格。
 
 这是一张可跑图。没有下包、枪械或敌人。玩家用共享的 `createCsT()`，默认外观。
 

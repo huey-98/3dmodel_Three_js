@@ -50,6 +50,6 @@ test('Dust2 墙地按 48 米切块，MeshBasic 远景合成一张', async () => 
     if (obj.name.startsWith('atlas:std|opaque')) opaque.push(obj.name);
     if (obj.name.startsWith('atlas:basic|opaque')) basic.push(obj.name);
   });
-  assert.ok(opaque.length > 1 && opaque.length <= 16, `opaque chunks ${opaque.length}`);
+  assert.ok(opaque.length > 1 && opaque.length <= 32, `opaque chunks ${opaque.length}`);
   assert.equal(basic.length, 1);
 });

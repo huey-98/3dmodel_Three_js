@@ -11,6 +11,7 @@ import {
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
 import { ATLAS_CHUNK, atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
+import { cullOccludedAtlas } from '../src/shared/atlasOcclusion.js';
 import {
   ANTIALIAS_DEFAULT,
   PIXEL_RATIO_DEFAULT,
@@ -405,4 +406,43 @@ test('顶点动画网格合并后仍按区间改 Y', () => {
   const y0 = pos.getY(animated[0].offset);
   pos.setY(animated[0].offset, animated[0].base[1] + 0.5);
   assert.notEqual(pos.getY(animated[0].offset), y0);
+});
+
+test('ySplitAt 把地面上下拆成不同图集切块', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  const up = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  up.position.set(0, 4, 0);
+  const down = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  down.position.set(0, -4, 0);
+  root.add(up, down);
+  const stats = atlasMergeStatic(root, { ySplitAt: 0 });
+  assert.equal(stats.mergedMeshes, 2);
+  const names = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.userData.atlasMesh) names.push(obj.name);
+  });
+  assert.ok(names.some((n) => n.endsWith('|u')), names.join(','));
+  assert.ok(names.some((n) => n.endsWith('|d')), names.join(','));
+});
+
+test('挡住的地下切块会关掉，看得见的上层还在', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  const up = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  up.position.set(0, 4, 0);
+  const down = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  down.position.set(0, -4, 0);
+  root.add(up, down);
+  atlasMergeStatic(root, { ySplitAt: 0 });
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 4, 12);
+  const wall = { minX: -8, maxX: 8, minZ: -1, maxZ: 1, bottom: -8, top: 1 };
+  cullOccludedAtlas(root, camera, [wall]);
+  const vis = {};
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.userData.atlasMesh) vis[obj.name.slice(-1)] = obj.visible;
+  });
+  assert.equal(vis.u, true);
+  assert.equal(vis.d, false);
 });
