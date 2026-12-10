@@ -16,12 +16,15 @@ function shouldSkip(mesh, skip) {
 /** 2D 图集单格边长。源 Canvas 更大时缩小，凭 mipmap 和顶点色保外观。 */
 export const ATLAS_TILE = 256;
 /** 静态不透明图集按根节点局部 XZ 切块，让视锥能裁掉屏幕外的块。 */
-export const ATLAS_CHUNK = 24;
+export const ATLAS_CHUNK = 48;
 const MAX_BONES = 16;
 const WHITE = '__white__';
 
+const _rel = new THREE.Matrix4();
+const _invRoot = new THREE.Matrix4();
+
 function relativeMatrix(mesh, root) {
-  return new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+  return _rel.copy(_invRoot.copy(root.matrixWorld).invert()).multiply(mesh.matrixWorld);
 }
 
 function fill1(count, value) {
@@ -357,8 +360,9 @@ function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = 
   return material;
 }
 
+/** 只切开会挡住近景的墙地。远景 MeshBasic 合成一张，避免再按格子拆出十几次绘制。 */
 function chunkablePipeline(pipeKey) {
-  return pipeKey === 'std|opaque' || pipeKey === 'basic|opaque';
+  return pipeKey === 'std|opaque';
 }
 
 function readVert(geometry, index) {

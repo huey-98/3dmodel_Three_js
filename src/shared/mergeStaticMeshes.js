@@ -54,9 +54,11 @@ function batchKey(mesh) {
   ].join('::');
 }
 
+const _rel = new THREE.Matrix4();
+const _invRoot = new THREE.Matrix4();
+
 function relativeMatrix(mesh, root) {
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  return inv.multiply(mesh.matrixWorld);
+  return _rel.copy(_invRoot.copy(root.matrixWorld).invert()).multiply(mesh.matrixWorld);
 }
 
 function cloneForMerge(mesh, root) {
@@ -266,11 +268,14 @@ export function freezeStaticMatrices(root) {
 }
 
 /** 世界组装完成后调用：阴影代理、纹理数组合批、树冠/角色外的顶点动画合批、冻结矩阵。 */
-export function bakeStaticWorld(root, animated) {
+export function bakeStaticWorld(root, animated, { chunkSize } = {}) {
   const skip = skipFromAnimated(animated);
   // 先做阴影代理，才能按「原来会不会投影」取样。树冠和篷布按静止姿态打进代理，彩色 pass 里再单独处理动画。
   const shadow = buildShadowProxy(root, { skip: new Set() });
-  const merge = atlasMergeStatic(root, { skip });
+  const merge = atlasMergeStatic(root, {
+    skip,
+    ...(chunkSize !== undefined ? { chunkSize } : {}),
+  });
   const palms = bakePalmBones(root, animated);
   const waving = bakeVertexAnimated(root, animated);
   freezeStaticMatrices(root);

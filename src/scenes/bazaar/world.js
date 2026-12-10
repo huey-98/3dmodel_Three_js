@@ -59,7 +59,8 @@ export function createBazaar() {
     obj.receiveShadow = !obj.userData.noReceive;
   });
 
-  bakeStaticWorld(group, animated);
+  // 本图用东西切开视锥，不再叠一层 48 米 XZ 切块。
+  bakeStaticWorld(group, animated, { chunkSize: 0 });
   chunkBakedWorld(group, animated);
 
   function update(t) {

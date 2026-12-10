@@ -10,7 +10,7 @@ import {
   freezeStaticMatrices,
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
-import { atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
+import { ATLAS_CHUNK, atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
 import {
   ANTIALIAS_DEFAULT,
   PIXEL_RATIO_DEFAULT,
@@ -232,6 +232,38 @@ test('相距超过图集切块的同管线箱子分成两块，近处仍合在�
   assert.ok(spheres.every((r) => r < 8), `chunk spheres should stay tight, got ${spheres}`);
 });
 
+test('默认切块是 48 米；MeshBasic 远景不按格子拆开', () => {
+  assert.equal(ATLAS_CHUNK, 48);
+  const root = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: 0xb99a66 });
+  for (const x of [0, 2, 80, 82]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    mesh.position.set(x, 0, 0);
+    root.add(mesh);
+  }
+  const stats = atlasMergeStatic(root);
+  assert.equal(stats.mergedMeshes, 1);
+  assert.equal(meshCount(root), 1);
+});
+
+test('bakeStaticWorld 可关掉 XZ 切块，留给场景自己裁', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  for (const x of [0, 80]) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+    mesh.position.set(x, 0, 0);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  bakeStaticWorld(root, [], { chunkSize: 0 });
+  const opaque = [];
+  root.traverse((obj) => {
+    if (obj.isMesh && String(obj.name).startsWith('atlas:std|opaque')) opaque.push(obj);
+  });
+  assert.equal(opaque.length, 1);
+});
+
 test('超大切块的地面盒子会细分成紧包围球的多块', () => {
   const root = new THREE.Group();
   const ground = new THREE.Mesh(
@@ -245,7 +277,7 @@ test('超大切块的地面盒子会细分成紧包围球的多块', () => {
   root.traverse((obj) => {
     if (!obj.isMesh || !obj.userData.atlasMesh) return;
     obj.geometry.computeBoundingSphere();
-    assert.ok(obj.geometry.boundingSphere.radius < 30, obj.geometry.boundingSphere.radius);
+    assert.ok(obj.geometry.boundingSphere.radius < 45, obj.geometry.boundingSphere.radius);
   });
 });
 
