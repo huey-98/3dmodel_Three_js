@@ -10,7 +10,7 @@ import {
   freezeStaticMatrices,
   mergeStaticMeshes,
 } from '../src/shared/mergeStaticMeshes.js';
-import { ATLAS_CHUNK, atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk } from '../src/shared/atlasMerge.js';
+import { ATLAS_CHUNK, atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated, splitGeometryByChunk, splitGeometryByYPlane } from '../src/shared/atlasMerge.js';
 import { cullOccludedAtlas } from '../src/shared/atlasOcclusion.js';
 import {
   ANTIALIAS_DEFAULT,
@@ -445,4 +445,65 @@ test('挡住的地下切块会关掉，看得见的上层还在', () => {
   });
   assert.equal(vis.u, true);
   assert.equal(vis.d, false);
+});
+
+test('跨过 y=0 的墙按平面切开，不是按质心整块归类', () => {
+  const geo = new THREE.BoxGeometry(2, 10, 2).toNonIndexed();
+  const { below, above } = splitGeometryByYPlane(geo, 0);
+  assert.ok(below);
+  assert.ok(above);
+  below.computeBoundingBox();
+  above.computeBoundingBox();
+  assert.ok(below.boundingBox.max.y <= 1e-4, below.boundingBox.max.y);
+  assert.ok(above.boundingBox.min.y >= -1e-4, above.boundingBox.min.y);
+});
+
+test('顶点数很多的大地面仍按质心进 XZ 格，不会整块粘在中心格', () => {
+  const root = new THREE.Group();
+  const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(80, 0.4, 80, 20, 1, 20),
+    new THREE.MeshStandardMaterial({ color: 0xc8ab77 }),
+  );
+  root.add(ground);
+  const stats = atlasMergeStatic(root, { chunkSize: 16, ySplitPlane: true });
+  assert.ok(stats.mergedMeshes >= 8, `expected many 16m chunks, got ${stats.mergedMeshes}`);
+});
+
+test('挡住的上层切块会关掉；整块埋进实心的上层外墙保留', () => {
+  const root = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc8ab77 });
+  const near = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  near.position.set(0, 4, 0);
+  const far = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  far.position.set(0, 4, -20);
+  root.add(near, far);
+  atlasMergeStatic(root, { ySplitAt: 0, chunkSize: 16, ySplitPlane: true });
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 4, 12);
+  const wall = { minX: -8, maxX: 8, minZ: -8, maxZ: -4, bottom: 0, top: 8 };
+  cullOccludedAtlas(root, camera, [wall], { includeUp: true });
+  const vis = {};
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.userData.atlasMesh && obj.name.includes('|u')) {
+      vis[obj.name] = obj.visible;
+    }
+  });
+  const names = Object.keys(vis);
+  assert.ok(names.some((n) => vis[n] === true), names.join(','));
+  assert.ok(names.some((n) => vis[n] === false), names.join(','));
+
+  const buried = new THREE.Group();
+  const inside = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat.clone());
+  inside.position.set(0, 4, 0);
+  buried.add(inside);
+  atlasMergeStatic(buried, { ySplitAt: 0 });
+  const volume = { minX: -8, maxX: 8, minZ: -8, maxZ: 8, bottom: 0, top: 8 };
+  const cam2 = new THREE.PerspectiveCamera();
+  cam2.position.set(20, 4, 20);
+  cullOccludedAtlas(buried, cam2, [volume], { includeUp: true });
+  let kept = false;
+  buried.traverse((obj) => {
+    if (obj.isMesh && obj.userData.atlasMesh && obj.name.includes('|u')) kept = obj.visible;
+  });
+  assert.equal(kept, true);
 });

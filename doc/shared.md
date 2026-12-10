@@ -12,11 +12,11 @@
 
 ## 地下切块遮挡 `atlasOcclusion.js`
 
-`cullOccludedAtlas(root, camera, solids)` 只关掉名字带 `|d` 的地下墙地图集切块。八个角和中心只要有一点能看见就保留；镜头在切块包围盒里也保留。炙热沙城和核子危机每帧在 `render` 前调用。荒漠迷城和信标测试场不走这套切块。
+`cullOccludedAtlas(root, camera, solids, { includeUp } = {})` 默认关掉名字带 `|d` 的地下墙地图集切块。八个角和中心只要有一点能看见就保留；镜头在切块包围盒里也保留。`|d` 的采样点若全在实心里也关掉。炙热沙城传入 `includeUp: true` 时也处理 `|u`：射线全部被挡住才关掉，采样点全在实心里则保留，避免把看得见的外墙当体积内部删掉。核子危机只关 `|d`。荒漠迷城和信标测试场不走这套切块。
 
 ## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 
-`bakeStaticWorld(root, animated, { chunkSize, ySplitAt } = {})` 在三个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地按质心 Y 分成地面以上 `|u` 和以下 `|d`。顺序：
+`bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane } = {})` 在三个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地标成地面以上 `|u` 和以下 `|d`。核子危机按包围盒质心 Y 归类、48 米 XZ 切块。炙热沙城传入 `chunkSize: 16` 与 `ySplitPlane: true`：沿 y=0 切开三角形（跨面切开），已经按 4 米切过的大地面顶点数会超过 72，不再细分，但仍按三角形质心进 16 米格。顺序：
 
 1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
 2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**贴图用 `textureGrad` 采样，梯度取自未取模的 `vMapUv`**：`fract` 在每格边界会跳变，隐式导数在那里被放大到最粗 mip，接缝会糊成一条、转动视角时整面闪烁。图集贴图开 `anisotropy = 8`，否则掠射角的墙和地面沿视线方向被糊成条纹。同一管线的切块共用一份材质。

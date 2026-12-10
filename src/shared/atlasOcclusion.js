@@ -81,9 +81,12 @@ function pointInSolid(x, y, z, solids) {
 
 /**
  * 把完全被 solids 挡住的图集切块关掉。八个角和中心只要有一点能看见就保留。
- * 只处理名字带 |d 的地下墙地切块，远景、角色和地面以上切块不动。
+ * 默认只处理名字带 |d 的地下墙地切块。`includeUp` 时也处理 |u。
+ * 远景、镂空、半透明不动。镜头在切块包围盒里则保留。
+ * |d：采样点全在实心里也关掉（地下室埋在楼体里）。
+ * |u：采样点全在实心里则保留，避免把看得见的外墙当体积内部删掉。
  */
-export function cullOccludedAtlas(root, camera, solids) {
+export function cullOccludedAtlas(root, camera, solids, { includeUp = false } = {}) {
   if (!root || !camera || !solids?.length) return 0;
   const ox = camera.position.x;
   const oy = camera.position.y;
@@ -92,7 +95,9 @@ export function cullOccludedAtlas(root, camera, solids) {
   root.traverse((obj) => {
     if (!obj.isMesh || !obj.userData.atlasMesh) return;
     const name = obj.name || '';
-    if (!name.includes('|d')) return;
+    const isDown = name.includes('|d');
+    const isUp = name.includes('|u');
+    if (!isDown && !(includeUp && isUp)) return;
     const bb = obj.geometry.boundingBox;
     if (!bb) return;
     if (ox >= bb.min.x && ox <= bb.max.x && oy >= bb.min.y && oy <= bb.max.y && oz >= bb.min.z && oz <= bb.max.z) {
@@ -112,14 +117,17 @@ export function cullOccludedAtlas(root, camera, solids) {
     _corners[7] = [bb.max.x, bb.max.y, bb.max.z];
     _corners[8] = [cx, cy, cz];
     let occluded = true;
+    let tested = 0;
     for (let i = 0; i < 9; i += 1) {
       const p = _corners[i];
       if (pointInSolid(p[0], p[1], p[2], solids)) continue;
+      tested += 1;
       if (!blockedRay(ox, oy, oz, p[0], p[1], p[2], solids)) {
         occluded = false;
         break;
       }
     }
+    if (!isDown && tested === 0) occluded = false;
     obj.visible = !occluded;
     if (occluded) hidden += 1;
   });

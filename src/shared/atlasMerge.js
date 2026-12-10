@@ -480,6 +480,87 @@ export function splitGeometryByChunk(geometry, size) {
   return parts;
 }
 
+function geometryFromTris(template, tris) {
+  const names = Object.keys(template.attributes);
+  const rebuilt = new THREE.BufferGeometry();
+  for (const name of names) {
+    const item = template.getAttribute(name).itemSize;
+    const data = [];
+    for (const tri of tris) {
+      for (const vert of tri) data.push(...vert[name]);
+    }
+    rebuilt.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(data), item));
+  }
+  return rebuilt;
+}
+
+function intersectAtY(p, q, y) {
+  const dy = q.position[1] - p.position[1];
+  const t = Math.abs(dy) < 1e-8 ? 0 : (y - p.position[1]) / dy;
+  return lerpVert(p, q, Math.min(1, Math.max(0, t)));
+}
+
+function clipTriAtY(a, b, c, y) {
+  const sa = a.position[1] >= y;
+  const sb = b.position[1] >= y;
+  const sc = c.position[1] >= y;
+  const n = (sa ? 1 : 0) + (sb ? 1 : 0) + (sc ? 1 : 0);
+  if (n === 3) return { above: [[a, b, c]], below: [] };
+  if (n === 0) return { above: [], below: [[a, b, c]] };
+  const verts = [a, b, c];
+  const sides = [sa, sb, sc];
+  if (n === 1) {
+    const i = sides[0] ? 0 : sides[1] ? 1 : 2;
+    const A = verts[i];
+    const B = verts[(i + 1) % 3];
+    const C = verts[(i + 2) % 3];
+    const ab = intersectAtY(A, B, y);
+    const ac = intersectAtY(A, C, y);
+    return { above: [[A, ab, ac]], below: [[ab, B, C], [ab, C, ac]] };
+  }
+  const i = sides[0] ? (sides[1] ? 2 : 1) : 0;
+  const A = verts[i];
+  const B = verts[(i + 1) % 3];
+  const C = verts[(i + 2) % 3];
+  const ab = intersectAtY(A, B, y);
+  const ac = intersectAtY(A, C, y);
+  return { below: [[A, ab, ac]], above: [[ab, B, C], [ab, C, ac]] };
+}
+
+/**
+ * 沿 y 平面切开三角形：全部在平面下的进 below，跨面的切开。
+ * 这样 |d 切块的包围盒不会戳到地面以上，遮挡测试才能把地下室整块关掉。
+ */
+export function splitGeometryByYPlane(geometry, y) {
+  const pos = geometry.getAttribute('position');
+  if (!pos || pos.count < 3) return { below: null, above: geometry };
+  let anyAbove = false;
+  let anyBelow = false;
+  for (let i = 0; i < pos.count; i += 1) {
+    if (pos.getY(i) >= y) anyAbove = true;
+    else anyBelow = true;
+  }
+  if (!anyAbove) return { below: geometry, above: null };
+  if (!anyBelow) return { below: null, above: geometry };
+
+  const above = [];
+  const below = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const clipped = clipTriAtY(
+      readVert(geometry, i),
+      readVert(geometry, i + 1),
+      readVert(geometry, i + 2),
+      y,
+    );
+    above.push(...clipped.above);
+    below.push(...clipped.below);
+  }
+  const outBelow = below.length ? geometryFromTris(geometry, below) : null;
+  const outAbove = above.length ? geometryFromTris(geometry, above) : null;
+  geometry.dispose();
+  return { below: outBelow, above: outAbove };
+}
+
 function makeMergedMesh(merged, material, { receiveShadow, skinned = false, boneUniform = null }) {
   merged.computeBoundingSphere();
   merged.computeBoundingBox();
@@ -513,6 +594,7 @@ export function atlasMergeMeshes(root, meshes, {
   receiveShadow = true,
   chunkSize = 0,
   ySplitAt = null,
+  ySplitPlane = false,
 } = {}) {
   if (!meshes.length) return { meshes: [], ranges: [] };
 
@@ -544,12 +626,15 @@ export function atlasMergeMeshes(root, meshes, {
   }
 
   const _center = new THREE.Vector3();
-  function chunkFromBox(geometry, size, ySplitAt) {
+  function chunkXZ(geometry, size) {
     geometry.computeBoundingBox();
     geometry.boundingBox.getCenter(_center);
-    const xz = `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
-    if (ySplitAt == null) return xz;
-    return `${xz}|${_center.y >= ySplitAt ? 'u' : 'd'}`;
+    return `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
+  }
+  function chunkFromBox(geometry, size, splitY) {
+    const xz = chunkXZ(geometry, size);
+    if (splitY == null) return xz;
+    return `${xz}|${_center.y >= splitY ? 'u' : 'd'}`;
   }
 
   const prepared = [];
@@ -568,8 +653,38 @@ export function atlasMergeMeshes(root, meshes, {
     cloned.computeBoundingBox();
     const bb = cloned.boundingBox;
     const span = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-    // 只细分标准不透明的大面。MeshBasic 台地按包围盒中心进格，避免切成上百块。
     const canTessellate = pipe === 'std|opaque' && span > chunkSize && cloned.getAttribute('position').count <= 72;
+    if (ySplitPlane) {
+      // 炙热沙城：大面仍只在顶点数 ≤72 时细分；已经 4 米切过的地面按三角形质心进格，
+      // 再沿 y 平面切开，避免整块粘在中心格、地下包围盒戳到地面以上。
+      if (canTessellate) cloned = tessellateXZ(cloned, chunkSize);
+      const xzParts = splitGeometryByChunk(cloned, chunkSize);
+      for (const part of xzParts) {
+        if (ySplitAt == null) {
+          prepared.push({ pipe, chunk: chunkXZ(part, chunkSize), cloned: part, source: mesh });
+          continue;
+        }
+        const { below, above } = splitGeometryByYPlane(part, ySplitAt);
+        if (below) {
+          prepared.push({
+            pipe,
+            chunk: `${chunkXZ(below, chunkSize)}|d`,
+            cloned: below,
+            source: mesh,
+          });
+        }
+        if (above) {
+          prepared.push({
+            pipe,
+            chunk: `${chunkXZ(above, chunkSize)}|u`,
+            cloned: above,
+            source: mesh,
+          });
+        }
+      }
+      continue;
+    }
+    // 只细分标准不透明的大面。MeshBasic 台地按包围盒中心进格，避免切成上百块。
     if (canTessellate) {
       cloned = tessellateXZ(cloned, chunkSize);
       const parts = splitGeometryByChunk(cloned, chunkSize);
@@ -659,11 +774,23 @@ export function atlasMergeMeshes(root, meshes, {
   };
 }
 
-export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chunkSize = ATLAS_CHUNK, ySplitAt = null } = {}) {
+export function atlasMergeStatic(root, {
+  skip = new Set(),
+  forceKey = null,
+  chunkSize = ATLAS_CHUNK,
+  ySplitAt = null,
+  ySplitPlane = false,
+} = {}) {
   if (!root) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
   const meshes = collectMeshes(root, skip);
   if (meshes.length < 1) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
-  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true, chunkSize, ySplitAt });
+  const result = atlasMergeMeshes(root, meshes, {
+    forceKey,
+    receiveShadow: true,
+    chunkSize,
+    ySplitAt,
+    ySplitPlane,
+  });
   return {
     sourceMeshes: result.sourceMeshes,
     mergedMeshes: result.meshes.length,
