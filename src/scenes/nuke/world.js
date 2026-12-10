@@ -38,6 +38,7 @@ export function createNukeWorld() {
   buildBSite(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
+  ctx.commitBoxes();
   bakeStaticWorld(group);
   bakePointLightsIntoAtlas(group);
 

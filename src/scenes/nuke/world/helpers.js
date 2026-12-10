@@ -1,12 +1,11 @@
 // 建造助手：几何缓存、碰撞登记、斜坡楔体。由 createNukeWorld 挂到 ctx 上。
 import * as THREE from 'three';
 import { SLAB, VOID_Y, WALLS } from '../layout.js';
-
-// 贴图按米缩放：约 2 米重复一格。
-const UV_PER_M = 0.5;
+import { stripInternalBoxFaces, UV_PER_M } from './hideInternalFaces.js';
 
 export function createWorldHelpers(ctx) {
   const { kit, group, solids, platforms, geoCache } = ctx;
+  const pendingBoxes = [];
 
   function add(mesh) {
     mesh.castShadow = true;
@@ -36,7 +35,21 @@ export function createWorldHelpers(ctx) {
   }
 
   function box(w, h, d, mat, x, y, z) {
-    return add(new THREE.Mesh(makeBox(w, h, d), mat).translateX(x).translateY(y).translateZ(z));
+    const mesh = new THREE.Mesh(makeBox(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    pendingBoxes.push(mesh);
+    return mesh;
+  }
+
+  function commitBoxes() {
+    stripInternalBoxFaces(pendingBoxes);
+    for (const mesh of pendingBoxes) {
+      if (mesh.visible === false) continue;
+      group.add(mesh);
+    }
+    pendingBoxes.length = 0;
   }
 
   function volume(ax, bx, ay, by, az, bz, mat) {
@@ -140,7 +153,7 @@ export function createWorldHelpers(ctx) {
     return mesh;
   }
 
-  return { add, box, volume, solid, platform, crate, rampMesh };
+  return { add, box, volume, solid, platform, crate, rampMesh, commitBoxes };
 }
 
 // 矩形某一条边上、脚底高度能挡住人的墙段。用于把门框和玻璃让开门洞。
