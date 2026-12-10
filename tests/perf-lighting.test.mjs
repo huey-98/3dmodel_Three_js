@@ -96,7 +96,7 @@ test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳
 
 test('图集贴图开各向异性，掠射角的墙和地面不会被糊成条纹', () => {
   const tex = buildAtlasTexture([null]);
-  assert.equal(tex.anisotropy, 16);
+  assert.equal(tex.anisotropy, 8);
   assert.equal(tex.minFilter, THREE.LinearMipmapLinearFilter);
   assert.equal(tex.generateMipmaps, true);
 });

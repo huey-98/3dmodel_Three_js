@@ -130,8 +130,9 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
-  // 掠射角下的墙/地面全靠各向异性过滤，否则沿视线方向会被糊成条纹。Three 上传时会按设备上限夹住。
-  tex.anisotropy = 16;
+  // 掠射角下的墙/地面全靠各向异性过滤，否则沿视线方向会被糊成条纹。
+  // 8 与 canvasTex 一致；再高会在 llvmpipe 上多采好几次，Three 仍会按设备上限夹住。
+  tex.anisotropy = 8;
   tex.flipY = false;
   tex.needsUpdate = true;
   tex.userData.atlasLayout = { cols, rows, tileSize, count };

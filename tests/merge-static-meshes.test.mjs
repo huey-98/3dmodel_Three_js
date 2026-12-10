@@ -316,6 +316,7 @@ test('纹理数组合并把不同颜色的标准材质打进一个网格', () =>
   assert.ok(merged.geometry.getAttribute('matProps'));
   assert.equal(merged.material.map.isDataTexture, true);
   assert.equal(merged.material.map.isDataArrayTexture, undefined);
+  assert.equal(merged.material.map.anisotropy, 8);
   assert.equal(merged.material.isMeshBasicMaterial, true);
   assert.equal(merged.receiveShadow, false);
 });
