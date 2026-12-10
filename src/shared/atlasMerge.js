@@ -128,12 +128,11 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.magFilter = THREE.LinearFilter;
-  // 各向异性仍开；mip 之间不三线性混合，掠射采样次数大约少一半，静态视角几乎看不出接缝。
-  tex.minFilter = THREE.LinearMipmapNearestFilter;
-  tex.generateMipmaps = true;
-  // 掠射角下的墙/地面全靠各向异性过滤，否则沿视线方向会被糊成条纹。
-  // 8 与 canvasTex 一致；再高会在 llvmpipe 上多采好几次，Three 仍会按设备上限夹住。
-  tex.anisotropy = 8;
+  // 不生成 mip：minFilter 只做 2×2 线性。llvmpipe 上 mip+各向异性比这贵一截，
+  // 画布贴图对比度低，关掉后墙地格线仍清楚。textureGrad 仍用未取模 UV。
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 1;
   tex.flipY = false;
   tex.needsUpdate = true;
   tex.userData.atlasLayout = { cols, rows, tileSize, count };

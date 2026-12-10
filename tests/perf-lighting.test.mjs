@@ -94,11 +94,11 @@ test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳
   assert.match(shader.fragmentShader, /fract\(vMapUv\)/);
 });
 
-test('图集贴图开各向异性，掠射角的墙和地面不会被糊成条纹', () => {
+test('图集贴图不生成 mip，minFilter 只做线性', () => {
   const tex = buildAtlasTexture([null]);
-  assert.equal(tex.anisotropy, 8);
-  assert.equal(tex.minFilter, THREE.LinearMipmapNearestFilter);
-  assert.equal(tex.generateMipmaps, true);
+  assert.equal(tex.anisotropy, 1);
+  assert.equal(tex.minFilter, THREE.LinearFilter);
+  assert.equal(tex.generateMipmaps, false);
 });
 
 test('镂空 Standard 图集仍把 atlasEmissive 写进 totalEmissiveRadiance', () => {
