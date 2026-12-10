@@ -1,10 +1,10 @@
 # 共享模块
 
-`src/shared` 中的模块不依赖场景。炙热沙城、核子危机的玩家角色，以及荒漠迷城游戏模式中的非玩家角色，使用共享的 CS T 方；荒漠迷城的玩家使用场景内的 CT 干员。
+`src/shared` 中的模块不依赖场景。炙热沙城自由跑图和核子危机的玩家、炙热沙城 5v5 的机器人，以及荒漠迷城游戏模式中的非玩家角色，使用共享的 CS T 方；荒漠迷城的玩家使用场景内的 CT 干员。
 
 ## 共用贴图助手 `canvasTex.js`
 
-`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`，以及核子危机的 `materials.js` 与 `world/props.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
+`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`，以及核子危机的 `materials.js`、`world/props.js` 与 `world/outside.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
 
 ## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 
@@ -19,7 +19,7 @@
 
 ## CS T 方 `csT.js`
 
-`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城与核子危机使用默认外观，荒漠迷城的非玩家角色传入 `{ armed: true }` 取得场景所用的造型。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城自由跑图与核子危机使用默认外观；炙热沙城 5v5 机器人和荒漠迷城的非玩家角色传入 `{ armed: true }` 取得持枪造型（多余字段如 `side` / `slot` 会被忽略）。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
 
 ## 地图射线 `worldTrace.js`
 
@@ -61,7 +61,7 @@
 
 ## 武器 `weapons/`
 
-`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城和信标测试场的 3v3。
+`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（含 3v3）。
 
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
@@ -70,17 +70,17 @@
 
 ## 第一人称 `firstPerson.js`
 
-四个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1，`getFov` 缺省时保持相机视野。默认监听 V，并忽略按住连发以及 Ctrl / Alt / Meta 组合键。信标测试场通过 `allowToggle: false` 固定第一人称。它通过 `setFacingYaw(yaw, pitch = 0)` 在开局和接管队友时设置视线。
+四个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1，`getFov` 缺省时保持相机视野。默认监听 V，并忽略按住连发以及 Ctrl / Alt / Meta 组合键。信标测试场通过 `allowToggle: false` 固定第一人称。炙热沙城 5v5 同样 `allowToggle: false`，并设 `lockOnClick: false`，指针锁定改由对战菜单和点击画布处理。它通过 `setFacingYaw(yaw, pitch = 0)` 在开局和接管队友时设置视线。
 
 - 进入时保存相机相对轨道目标的偏移（过短时用 `(3.5, 2.2, 5)`）。有 `subject` 时按它的世界朝向设水平角，俯仰归零；否则从轨道偏移计算角度。随后关闭轨道控制、隐藏角色、显示准星并请求指针锁定。
 - 锁定时用 `movementX/Y`；未锁定时只接收画布上的鼠标位移。基础灵敏度是 `0.0026` 弧度/像素，再乘 `getLookScale()`。俯仰限制为 `±(π/2 - 0.02)`。锁定变化附近丢弃约 90 毫秒内的鼠标事件，切换移动来源时重建坐标基准；单轴锁定位移夹到 110 像素，未锁定且任一轴跳变超过该值时丢弃事件。
 - `apply(eyeWorld)` 设置相机世界坐标及视线方向。未处于第一人称时直接返回 `false`。`facingYaw()` 返回水平视线对应的角色 Y 轴旋转角。
-- `setCrosshairSpread(px)` 将绿色准星四条线向外推，最多 40 像素，中心圆点不动。荒漠迷城调用它，炙热沙城与核子危机的准星保持合拢。
+- `setCrosshairSpread(px)` 将绿色准星四条线向外推，最多 40 像素，中心圆点不动。荒漠迷城和炙热沙城 5v5 调用它；炙热沙城自由跑图与核子危机的准星保持合拢。
 - Esc 只释放指针锁定，不退出第一人称；点击画布可再次请求锁定。按 V 退出时，恢复轨道视野与相对目标的偏移，恢复角色可见性并隐藏准星。
 
 ## 游玩设置 `playSettings.js`
 
-`createPlaySettings({ withSound = true } = {})` 在「返回目录」旁添加「设置」按钮。打开面板时会释放指针锁定。炙热沙城和核子危机传 `withSound: false`，设置面板不显示音效。荒漠迷城使用默认值。音效本身默认关闭。
+`createPlaySettings({ withSound = true } = {})` 在「返回目录」旁添加「设置」按钮。打开面板时会释放指针锁定。核子危机和炙热沙城自由跑图传 `withSound: false`，设置面板不显示音效。炙热沙城 5v5 传 `withSound: true`。荒漠迷城使用默认值。音效本身默认关闭。信标测试场不创建这块面板。
 
 | 设置 | 范围 | 默认 | 步进 |
 | --- | --- | --- | --- |
@@ -92,11 +92,11 @@
 
 默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
 
-返回 `{ moveScale, lookScale, fov, sound, performance }`，各属性都是读取当前值的函数。三个场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `performance: true` 才打开对应项（旧版本存过的 `highDpr` 不再读取，默认就是完整画质）。存储写入失败不影响当前页操作。
+返回 `{ moveScale, lookScale, fov, sound, performance }`，各属性都是读取当前值的函数。三个跑图场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `performance: true` 才打开对应项（旧版本存过的 `highDpr` 不再读取，默认就是完整画质）。存储写入失败不影响当前页操作。
 
 ## 性能面板 `perfStats.js`
 
-`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free` 或 `bazaar-game`。无论是否带 `?stats`，都会先给渲染器挂上默认像素比上限（2）并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
+`createPerfStats({ renderer, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free`、`bazaar-game` 或 `defuse-lab`。无论是否带 `?stats`，都会先给渲染器挂上默认像素比上限（2）并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
 
 开启时把 `renderer.info.autoReset` 设为 `false`。`beginFrame()` 重置渲染统计并记下 JS 起点，`endFrame(now)` 记录 JS 耗时与帧间隔；同帧多次 `render` 的绘制统计会累加。
 

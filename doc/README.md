@@ -6,7 +6,7 @@
 
 | 文档 | 作用 |
 | --- | --- |
-| [overview.md](./overview.md) | 项目概述、运行方式、三个场景的差异、坐标与朝向 |
+| [overview.md](./overview.md) | 项目概述、运行方式、四个场景的差异、坐标与朝向 |
 | [architecture.md](./architecture.md) | 目录、Vite 多页入口、渲染器默认档（MSAA 开、像素比上限 2、阴影贴图关）、图集合批、键位、碰撞和角色动画接口 |
 | [shared.md](./shared.md) | 共享角色、贴图助手、第一人称、游玩设置与性能面板 |
 | [bazaar.md](./bazaar.md) | 荒漠迷城：场地布局、材质、碰撞、棚内镜头、CT 干员和武器 |
