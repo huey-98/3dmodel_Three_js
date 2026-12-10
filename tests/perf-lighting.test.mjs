@@ -86,7 +86,7 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   assert.equal(shader.fragmentShader.includes('totalEmissiveRadiance = vAtlasEmissive'), false);
 });
 
-test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳 mip', () => {
+test('图集片元用 texture 采样，格号在顶点取整', () => {
   const root = new THREE.Group();
   root.add(new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
@@ -94,10 +94,11 @@ test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳
   ));
   atlasMergeStatic(root);
   const shader = compile(firstAtlas(root).material, 'basic');
-  // fract() 会在格边跳变；用隐式导数会让 mip 炸到最粗一级，接缝糊成一条并随视角闪烁。
-  assert.match(shader.fragmentShader, /textureGrad\(map, uv, dFdx\(vMapUv\)/);
-  assert.equal(shader.fragmentShader.includes('texture2D(map, uv)'), false);
+  // 已关 mip，LinearFilter 不靠梯度选 lod。textureGrad + dFdx 在 llvmpipe 上多一截。
+  assert.match(shader.fragmentShader, /texture\(map, uv\)/);
+  assert.equal(shader.fragmentShader.includes('textureGrad'), false);
   assert.match(shader.fragmentShader, /fract\(vMapUv\)/);
+  assert.match(shader.vertexShader, /vAtlasBase/);
 });
 
 test('图集贴图不生成 mip，minFilter 只做线性', () => {

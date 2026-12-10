@@ -129,7 +129,7 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.magFilter = THREE.LinearFilter;
   // 不生成 mip：minFilter 只做 2×2 线性。llvmpipe 上 mip+各向异性比这贵一截，
-  // 画布贴图对比度低，关掉后墙地格线仍清楚。textureGrad 仍用未取模 UV。
+  // 画布贴图对比度低，关掉后墙地格线仍清楚。片元用 texture()，不再求梯度。
   tex.minFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.anisotropy = 1;
@@ -205,7 +205,7 @@ function cloneForAtlas(mesh, root, layer, boneIndex) {
 
 function patchAtlas(material, atlasTex, { skinned = false } = {}) {
   const layout = atlasTex.userData.atlasLayout || { cols: 1, rows: 1, tileSize: ATLAS_TILE };
-  const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}`;
+  const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}-tex`;
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.atlasTiles = { value: new THREE.Vector2(layout.cols, layout.rows) };
@@ -218,11 +218,12 @@ function patchAtlas(material, atlasTex, { skinned = false } = {}) {
     vertex = vertex.replace(
       '#include <common>',
       `#include <common>
+uniform vec2 atlasTiles;
 attribute float texLayer;
 attribute float texWrap;
 attribute vec4 matProps;
 attribute vec3 atlasEmissive;
-varying float vTexLayer;
+varying vec2 vAtlasBase;
 varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;
@@ -247,7 +248,10 @@ ${skinned ? `{
   int bi = int(boneIndex + 0.5);
   transformed = (boneMatrices[bi] * vec4(transformed, 1.0)).xyz;
 }` : ''}
-vTexLayer = texLayer;
+{
+  float layer = floor(texLayer + 0.5);
+  vAtlasBase = vec2(mod(layer, atlasTiles.x), floor(layer / atlasTiles.x + 1e-4)) / atlasTiles;
+}
 vTexWrap = texWrap;
 vMatProps = matProps;
 vAtlasEmissive = atlasEmissive;`,
@@ -260,7 +264,7 @@ vAtlasEmissive = atlasEmissive;`,
       `#include <common>
 uniform vec2 atlasTiles;
 uniform float atlasInset;
-varying float vTexLayer;
+varying vec2 vAtlasBase;
 varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;`,
@@ -274,16 +278,9 @@ varying vec3 vAtlasEmissive;`,
       `{
   vec2 atlasUv = mix(clamp(vMapUv, 0.0, 1.0), fract(vMapUv), vTexWrap);
   vec2 local = atlasUv * (1.0 - 2.0 * atlasInset) + atlasInset;
-  // 格号是 varying，插值会带 1e-7 级误差。不取整的话 mod/floor 会在格边抖到隔壁格，
-  // 整面出现细碎错色。先四舍五入回整数再用。
-  float layer = floor(vTexLayer + 0.5);
-  float col = mod(layer, atlasTiles.x);
-  float row = floor(layer / atlasTiles.x + 1e-4);
-  vec2 uv = (vec2(col, row) + local) / atlasTiles;
-  // fract() 在每格边界会跳变，隐式导数在那里被放大。
-  // 改用未取模的 UV 求梯度交给 textureGrad。
-  vec2 duvScale = (1.0 - 2.0 * atlasInset) / atlasTiles;
-  vec4 sampledDiffuseColor = textureGrad(map, uv, dFdx(vMapUv) * duvScale, dFdy(vMapUv) * duvScale);
+  // 格号在顶点取整。图集已关 mip，minFilter 只做线性，不必再按梯度取样。
+  vec2 uv = vAtlasBase + local / atlasTiles;
+  vec4 sampledDiffuseColor = texture(map, uv);
   diffuseColor *= sampledDiffuseColor;
   diffuseColor.a *= vMatProps.z;
 ${unlitEmissive}}`,
