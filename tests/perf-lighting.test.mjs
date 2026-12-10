@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ShaderLib } from 'three';
+import { ShaderLib, ShaderChunk } from 'three';
 import { atlasMergeStatic, buildAtlasTexture } from '../src/shared/atlasMerge.js';
 import { bakePointLightsIntoAtlas } from '../src/shared/bakePointLights.js';
 import {
@@ -39,6 +39,11 @@ function compile(material, libKey) {
   material.onBeforeCompile(shader);
   return shader;
 }
+
+test('输出 sRGB 编码用三次 sqrt 逼近，不再对每个像素 pow', () => {
+  assert.match(ShaderChunk.colorspace_pars_fragment, /0\.662002687/);
+  assert.equal(ShaderChunk.colorspace_pars_fragment.includes('0.41666'), false);
+});
 
 test('默认按设备像素比渲染（上限 2）并开 MSAA；性能档上限 1 且关 MSAA', () => {
   assert.equal(PIXEL_RATIO_DEFAULT, 2);

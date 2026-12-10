@@ -98,7 +98,7 @@
 | 性能模式 | 关 / 开 | 关（完整画质，`min(devicePixelRatio, 2)`） | — |
 | 阴影贴图 | 说明文字 | 关（不可开） | — |
 
-默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
+模块加载时 `fastOutputEncode.js` 把 `sRGBTransferOETF` 换成 Chilliant 三次 sqrt 逼近，避开片元 `pow(rgb, 1/2.4)`。默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
 
 返回 `{ moveScale, lookScale, fov, sound, performance }`，各属性都是读取当前值的函数。三个跑图场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `performance: true` 才打开对应项（旧版本存过的 `highDpr` 不再读取，默认就是完整画质）。存储写入失败不影响当前页操作。
 
