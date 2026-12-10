@@ -281,3 +281,26 @@ test('two fresh sightings rotate the CT reserve while both sites keep a guard', 
     assert.equal(reserve.role, 'guard-mid');
   } finally { combat.dispose(); }
 });
+
+test('only one bot runs a vision scan each frame', () => {
+  const { world, navigation } = flatFixture();
+  let traces = 0;
+  const combat = makeCombat({
+    world, navigation,
+    traceWorld: () => { traces += 1; return null; },
+    teamSpawns: spawns(
+      [{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 2, z: 0 }, { x: 3, z: 0 }, { x: 4, z: 0 }],
+      [{ x: 0, z: 8 }, { x: 1, z: 8 }, { x: 2, z: 8 }, { x: 3, z: 8 }, { x: 4, z: 8 }],
+    ),
+  });
+  try {
+    for (const actor of combat.actors) {
+      actor.senseIn = 0;
+      actor.yaw = actor.side === 'attack' ? 0 : Math.PI;
+    }
+    combat.update(0.016, { round: 1, phase: 'live', bomb: { status: 'carried' } });
+    assert.ok(traces > 0 && traces <= 5, `expected one bot's enemy traces, got ${traces}`);
+    const scanned = combat.actors.filter((actor) => actor.id !== combat.controlledId && actor.senseIn > 0);
+    assert.equal(scanned.length, 1);
+  } finally { combat.dispose(); }
+});

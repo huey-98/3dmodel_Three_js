@@ -7,6 +7,7 @@ import { createDust2Bomb } from './bomb.js';
 import { createDust2BombVisual } from './bombVisual.js';
 import { createDust2Combat } from './combat.js';
 import { DUST2_ROSTER, DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
+import { matchClockDelta, matchHoldInterrupted } from './matchClock.js';
 import { createDust2Navigation } from './navigation.js';
 import { blockedAt, groundAt } from './physics.js';
 
@@ -267,13 +268,22 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
       if (previous.phase !== 'ended') {
         markEliminated(combat.update(dt, previous).eliminated);
         const actors = combat.getInteractionInputs();
-        const completedFrame = frameTime <= 0.5;
+        const interruptHold = matchHoldInterrupted(frameTime);
         for (const current of actors) {
-          if (current.grounded) floorByActor.set(current.id, current.position);
+          if (current.grounded) {
+            const stored = floorByActor.get(current.id);
+            if (stored) {
+              stored.x = current.position.x;
+              stored.y = current.position.y;
+              stored.z = current.position.z;
+            } else {
+              floorByActor.set(current.id, { ...current.position });
+            }
+          }
           if (current.id === actor.id) current.holding = holdingE && canMove();
-          if (!completedFrame) current.holding = false;
+          if (interruptHold) current.holding = false;
         }
-        const { explosion } = rules.step(completedFrame ? frameTime : dt, { actors });
+        const { explosion } = rules.step(matchClockDelta(dt, frameTime), { actors });
         if (explosion) {
           for (const { id, amount } of explosion.damage) combat.damageActor(id, amount);
           visual.explode(explosion);
