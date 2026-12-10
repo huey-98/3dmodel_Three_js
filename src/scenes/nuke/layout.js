@@ -71,8 +71,9 @@ export const FLOORS = [
   ground(-16, 26, 44, 66, 'yard', true),
   ground(-16, -4, 2, 14, 'panel'),
   ground(-4, 5, 2, 14, 'panel'),
-  ground(5, 15, 2, 12, 'panel'),
+  ground(5, 16, 2, 12, 'panel'),
   ground(15, 22, 2, 8, 'concrete'),
+  ground(15, 22, 8, 12, 'concrete'),
   ground(22, 32, 2, 12, 'panel'),
   ground(-4, 6, 14, 22, 'panel'),
   ground(-4, 6, 22, 32, 'panel'),
@@ -81,11 +82,12 @@ export const FLOORS = [
   ground(6, 6.7, 30.2, 32, 'concrete'),
   ground(8.4, 13, 30.2, 32, 'concrete'),
   ground(16, 20, 12, 32, 'concrete'),
-  ground(16, 22, 8, 12, 'concrete'),
   ground(13, 16, 12, 32, 'concrete'),
   ground(6, 20, 32, 40, 'concrete'),
   // 厂房南侧地面，避免从屋顶南缘直接踏空到虚空
   ground(-4, 6, 32, 40, 'concrete'),
+  // Mini 西侧过道北缘，补 z[30,32] 以免从地下横廊抬头看见天空
+  ground(-4, 6, 30, 32, 'concrete'),
   ground(20, 22, 30, 32, 'concrete'),
   ground(20, 22, 32, 40, 'concrete'),
   ground(32, 40, 40, 42, 'concrete'),
@@ -265,8 +267,10 @@ function alongX(z, x0, x1, gaps, opt = {}) {
 
 const G = { bottom: 0, top: 4, kind: 'panel' };
 const LOW = { bottom: 0, top: HUT_Y, kind: 'panel' };
-const TALL = { bottom: 0, top: A_WALL_TOP, kind: 'concrete' };
+const TALL = { bottom: 0, top: A_ROOF, kind: 'concrete' };
+const PARAPET = { bottom: A_ROOF + SLAB, top: A_WALL_TOP, kind: 'concrete' };
 const A_DOOR = 3.2;
+const THIRD_TOP = 13.2;
 const U = { bottom: B_Y, top: -0.6, kind: 'concrete' };
 const RAIL = { bottom: MEZZ_Y, top: MEZZ_Y + 1.2, kind: 'metal', thick: 0.8 };
 const HEAVEN_RAIL = { bottom: MEZZ_Y, top: MEZZ_Y + 1.05, kind: 'rail', thick: 0.12 };
@@ -295,8 +299,8 @@ export const WALLS = [
   ...alongX(22, -4, 6, [], LOW),
   // A 厅西墙。门洞只到 3.2 米，铁皮屋顶上跨不进厅里
   ...alongZ(6, 12, 32, [[15.2, 18.4], [26, 29.4]], TALL),
-  { x0: 6, x1: 6.6, z0: 15.2, z1: 18.4, bottom: A_DOOR, top: A_WALL_TOP, kind: 'concrete' },
-  { x0: 6, x1: 6.6, z0: 26, z1: 29.4, bottom: A_DOOR, top: A_WALL_TOP, kind: 'concrete' },
+  { x0: 6, x1: 6.6, z0: 15.2, z1: 18.4, bottom: A_DOOR, top: A_ROOF, kind: 'concrete' },
+  { x0: 6, x1: 6.6, z0: 26, z1: 29.4, bottom: A_DOOR, top: A_ROOF, kind: 'concrete' },
   // 南侧铁皮有网格、原先没有碰撞，人能从屋里穿出去
   ...alongX(31.4, -4, 6, [], LOW),
   // 吱吱北侧封到 A 厅西墙，北面绕行进不了包点
@@ -308,29 +312,40 @@ export const WALLS = [
   ...alongZ(22, 2, 8, [[3.2, 6.6]], G),
   // A 厅北墙和东墙。东墙封住原来地狱进包点的门
   ...alongX(12, 5, 20, [], TALL),
-  // 行政北侧和东侧封住，外场不能绕到售货机再进大厅
-  ...alongX(12, 20, 32, [[24, 29]], G),
+  // 行政南墙与行政顶齐（4 米），其上才是三楼下北墙，避免和行政顶棚互吃三角面。
+  // 门洞只到 3.2 米，北通铁板。x[20,22] 没有行政顶，整段拉满。
+  ...alongX(12, 20, 22, [], { bottom: 0, top: THIRD_TOP, kind: 'concrete' }),
+  ...alongX(12, 22, 24, [], { bottom: 0, top: 4, kind: 'concrete' }),
+  ...alongX(12, 29, 32, [], { bottom: 0, top: 4, kind: 'concrete' }),
+  ...alongX(12, 22, 32, [], { bottom: 4.7, top: THIRD_TOP, kind: 'concrete' }),
+  { x0: 24, x1: 29, z0: 12, z1: 12.6, bottom: A_DOOR, top: 4, kind: 'concrete' },
   ...alongZ(32, 2, 12, [], G),
   // 东墙朝地狱开高窗。窗台以下、窗顶以上仍封死
   ...alongZ(19.4, 12, 32, [[HEAVEN_WIN.z0, HEAVEN_WIN.z1]], TALL),
   { x0: 19.4, x1: 20.0, z0: HEAVEN_WIN.z0, z1: HEAVEN_WIN.z1, bottom: 0, top: BRIDGE_Y - SLAB - 0.02, kind: 'concrete' },
-  { x0: 19.4, x1: 20.0, z0: HEAVEN_WIN.z0, z1: HEAVEN_WIN.z1, bottom: HEAVEN_HEAD, top: A_WALL_TOP, kind: 'concrete' },
-  // 三楼下：东门、南墙、北通铁板；梯子位于东门正前方。
-  ...alongZ(32, 12, 30, [[14.2, 17]], { bottom: 0, top: 13.2, kind: 'concrete' }),
-  ...alongX(30, 20, 32, [], { bottom: 0, top: 13.2, kind: 'concrete' }),
-  { x0: 20, x1: 32, z0: 12, z1: 30, bottom: 13.2, top: 13.8, kind: 'concrete' },
+  { x0: 19.4, x1: 20.0, z0: HEAVEN_WIN.z0, z1: HEAVEN_WIN.z1, bottom: HEAVEN_HEAD, top: A_ROOF, kind: 'concrete' },
+  // 三楼下：东门、南墙、北通铁板；梯子位于东门正前方。东门洞上方补过梁。
+  ...alongZ(32, 12, 30, [[14.2, 17]], { bottom: 0, top: THIRD_TOP, kind: 'concrete' }),
+  { x0: 32, x1: 32.6, z0: 14.2, z1: 17, bottom: A_DOOR, top: THIRD_TOP, kind: 'concrete' },
+  ...alongX(30, 20, 32, [], { bottom: 0, top: THIRD_TOP, kind: 'concrete' }),
+  { x0: 20, x1: 32, z0: 12, z1: 30, bottom: THIRD_TOP, top: THIRD_TOP + SLAB, kind: 'concrete' },
   // A 厅南墙的单个 Mini 正门
   ...alongX(32, 6, 20, [[10.5, 15.5]], TALL),
-  { x0: 10.5, x1: 15.5, z0: 32, z1: 32.6, bottom: A_DOOR, top: A_WALL_TOP, kind: 'concrete' },
-  // 顶棚。只挡头顶，不是可站屋面
+  { x0: 10.5, x1: 15.5, z0: 32, z1: 32.6, bottom: A_DOOR, top: A_ROOF, kind: 'concrete' },
+  // 顶棚。只挡头顶，不是可站屋面。墙停在板底，女儿墙在板顶之上，避免和顶棚盒子互吃三角面。
   { x0: 6.55, x1: 19.45, z0: 12.55, z1: 32.05, bottom: A_ROOF, top: A_ROOF + SLAB, kind: 'concrete' },
+  ...alongX(12, 6, 20, [], PARAPET),
+  ...alongX(32, 6, 20, [], PARAPET),
+  ...alongZ(6, 12, 32, [], PARAPET),
+  ...alongZ(19.4, 12, 32, [], PARAPET),
   // 大厅、过道南侧。墙顶贴着屋顶下皮，屋顶上仍可走到南缘
   ...alongX(39.15, -16, 6, [], { bottom: 0, top: 3.95, kind: 'concrete', thick: 0.47 }),
   // Mini 南侧没有屋顶，墙要高过从外场的起跳
   ...alongX(39.15, 6, 20.6, [[10.5, 15.5]], { bottom: 0, top: 5, kind: 'concrete', thick: 0.47 }),
   { x0: 10.5, x1: 15.5, z0: 39.15, z1: 39.62, bottom: 3.2, top: 5, kind: 'concrete' },
-  // Mini 东墙封死，连廊已拆
+  // Mini 东墙封死，连廊已拆；西墙同样封上，只留南北门洞
   ...alongZ(20, 32, 39.15, [], { bottom: 0, top: 5, kind: 'concrete' }),
+  ...alongZ(6, 32, 39.15, [], { bottom: 0, top: 5, kind: 'concrete' }),
   ...alongZ(26, 44, 56, [[46, 54]], { ...G, kind: 'concrete' }),
   ...alongX(44, 26.6, 38, [], { ...G, kind: 'concrete' }),
   ...alongX(55.4, 26.6, 38, [], { ...G, kind: 'concrete' }),
@@ -339,17 +354,25 @@ export const WALLS = [
   ...alongZ(30.2, 56, 65, [[57.2, 61.8]], { bottom: B_Y, top: 3.4, kind: 'concrete' }),
   { x0: 30.2, x1: 30.8, z0: 57.2, z1: 61.8, bottom: 2.8, top: 3.4, kind: 'concrete' },
   ...alongZ(37.6, 59.4, 65, [[59.4, 62.2]], { bottom: B_Y, top: 3.4, kind: 'concrete' }),
+  { x0: 37.6, x1: 38.2, z0: 59.4, z1: 62.2, bottom: LOWER_H + 2.8, top: 3.4, kind: 'concrete' },
   ...alongX(64.9, 30.2, 37.8, [], { bottom: B_Y, top: 3.4, kind: 'concrete' }),
-  ...alongZ(27.4, -22, 2, [], { bottom: B_Y, top: 1.2, kind: 'concrete' }),
-  ...alongZ(8, -22, 8, [], U),
-  ...alongX(-22, 8, 28, [], U),
+  // 铁板北端壕沟封成室内斜坡间：墙升到一层，顶棚盖住。z=2 的控制室门、三楼下门和 B 北口仍开着。
+  ...alongZ(8, -22, 2, [], { bottom: B_Y, top: 4, kind: 'concrete' }),
+  ...alongZ(8, 2, 8, [], U),
+  ...alongZ(27.4, -22, 2, [], { bottom: B_Y, top: 4, kind: 'concrete' }),
+  ...alongX(-22, 8, 28, [], { bottom: B_Y, top: 4, kind: 'concrete' }),
+  { x0: 8, x1: 28, z0: -22, z1: 2, bottom: 4, top: 4.6, kind: 'concrete' },
   ...alongZ(2, 8, 36, [], U),
   ...alongX(20, 2, 8, [[2, 6]], U),
+  // 消毒北墙：地下室在 z=14 收口，不让人看见虚空
+  ...alongX(14, 2, 8, [], U),
 
 
 
   ...alongZ(8, 8, 30, [[14.5, 16.3]], U),
   ...alongX(8, 2.6, 22, [[16, 21]], U),
+  // 玻璃房北墙接 B 北墙东缘，朝向铁板的立面不再开敞
+  ...alongX(8, 22, 30, [], { bottom: LOWER_H, top: -0.6, kind: 'concrete' }),
   ...alongX(23, 8, 22, [], U),
   ...alongZ(22, 8, 28, [[17.1, 20.3], [9.2, 11.6]], U),
   { x0: 22, x1: 22.6, z0: 9.2, z1: 11.6, bottom: LOWER_H, top: LOWER_H + 1.15, kind: 'concrete' },
@@ -361,6 +384,11 @@ export const WALLS = [
 
 
   ...alongX(12, 26, 44, [[26, 30]], U),
+  // 南侧横廊：北墙只封 B 层，顶到 h 层板底，回环仍能从 z=30 通过。南墙封到 K1 西缘。
+  ...alongX(30, 2, 6.7, [], { bottom: B_Y, top: LOWER_H - SLAB, kind: 'concrete' }),
+  ...alongX(30, 8.4, 13, [], { bottom: B_Y, top: LOWER_H - SLAB, kind: 'concrete' }),
+  ...alongX(30, 20, 42.2, [], { bottom: B_Y, top: LOWER_H - SLAB, kind: 'concrete' }),
+  ...alongX(36, 2, 34, [], U),
 
   // 回环高处临空边缘设栏，双门坡道和南侧通道留出口。
   ...alongZ(34, 20.3, 30.2, [], { bottom: LOWER_H, top: LOWER_H + 1.05, kind: 'rail', thick: 0.12 }),
