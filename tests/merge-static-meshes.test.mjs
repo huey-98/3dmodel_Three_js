@@ -14,6 +14,7 @@ import { ATLAS_CHUNK, atlasMergeStatic, bakeRiggedCharacter, bakeVertexAnimated,
 import { cullOccludedAtlas } from '../src/shared/atlasOcclusion.js';
 import {
   ANTIALIAS_DEFAULT,
+  INTERNAL_PIXEL_SCALE,
   PIXEL_RATIO_DEFAULT,
   PIXEL_RATIO_PERFORMANCE,
   SHADOW_MAP_DEFAULT,
@@ -160,11 +161,12 @@ test('direct 只合批直接子网格，不吃掉嵌套组', () => {
 test('默认像素比上限是 2、开 MSAA，性能档上限是 1，阴影贴图默认关', () => {
   assert.equal(PIXEL_RATIO_DEFAULT, 2);
   assert.equal(PIXEL_RATIO_PERFORMANCE, 1);
+  assert.equal(INTERNAL_PIXEL_SCALE, 0.78);
   assert.equal(ANTIALIAS_DEFAULT, true);
   assert.equal(SHADOW_MAP_DEFAULT, false);
 });
 
-test('attachPixelRatioCap 包住实例方法，按画质档夹住像素比', () => {
+test('attachPixelRatioCap 包住实例方法，先夹上限再乘内部缩放，性能档不叠乘', () => {
   let stored = 1.5;
   const renderer = {
     shadowMap: { enabled: true },
@@ -173,17 +175,22 @@ test('attachPixelRatioCap 包住实例方法，按画质档夹住像素比', () 
   };
   attachPixelRatioCap(renderer);
   assert.equal(renderer.shadowMap.enabled, false);
-  assert.equal(stored, 1.5);
+  // 默认档：min(请求值, 2) 之后还要乘内部缩放 0.78
+  assert.equal(stored, 1.5 * INTERNAL_PIXEL_SCALE);
   renderer.setPixelRatio(3);
-  assert.equal(stored, PIXEL_RATIO_DEFAULT);
+  assert.equal(stored, PIXEL_RATIO_DEFAULT * INTERNAL_PIXEL_SCALE);
+  // 性能档：上限 1，不再叠乘内部缩放
   setPixelRatioCap(PIXEL_RATIO_PERFORMANCE);
   assert.equal(stored, PIXEL_RATIO_PERFORMANCE);
   renderer.setPixelRatio(0.5);
   assert.equal(stored, 0.5);
+  renderer.setPixelRatio(2);
+  assert.equal(stored, PIXEL_RATIO_PERFORMANCE);
+  // 切回默认档按当前 devicePixelRatio 重设，同样乘内部缩放
   setPixelRatioCap(PIXEL_RATIO_DEFAULT);
-  assert.equal(stored, PIXEL_RATIO_DEFAULT);
+  assert.equal(stored, PIXEL_RATIO_DEFAULT * INTERNAL_PIXEL_SCALE);
   renderer.setPixelRatio(1.5);
-  assert.equal(stored, 1.5);
+  assert.equal(stored, 1.5 * INTERNAL_PIXEL_SCALE);
 });
 
 test('enableShadowProxyOn 缩小阴影贴图并收紧正交相机', () => {
