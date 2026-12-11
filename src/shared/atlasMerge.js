@@ -128,10 +128,11 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  // 掠射角下的墙/地面全靠各向异性过滤，否则沿视线方向会被糊成条纹。Three 上传时会按设备上限夹住。
-  tex.anisotropy = 16;
+  // 不生成 mip：minFilter 只做 2×2 线性。llvmpipe 上 mip+各向异性比这贵一截，
+  // 画布贴图对比度低，关掉后墙地格线仍清楚。片元用 texture()，不再求梯度。
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 1;
   tex.flipY = false;
   tex.needsUpdate = true;
   tex.userData.atlasLayout = { cols, rows, tileSize, count };
@@ -204,7 +205,7 @@ function cloneForAtlas(mesh, root, layer, boneIndex) {
 
 function patchAtlas(material, atlasTex, { skinned = false } = {}) {
   const layout = atlasTex.userData.atlasLayout || { cols: 1, rows: 1, tileSize: ATLAS_TILE };
-  const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}`;
+  const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}-tex`;
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.atlasTiles = { value: new THREE.Vector2(layout.cols, layout.rows) };
@@ -217,11 +218,12 @@ function patchAtlas(material, atlasTex, { skinned = false } = {}) {
     vertex = vertex.replace(
       '#include <common>',
       `#include <common>
+uniform vec2 atlasTiles;
 attribute float texLayer;
 attribute float texWrap;
 attribute vec4 matProps;
 attribute vec3 atlasEmissive;
-varying float vTexLayer;
+varying vec2 vAtlasBase;
 varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;
@@ -246,7 +248,10 @@ ${skinned ? `{
   int bi = int(boneIndex + 0.5);
   transformed = (boneMatrices[bi] * vec4(transformed, 1.0)).xyz;
 }` : ''}
-vTexLayer = texLayer;
+{
+  float layer = floor(texLayer + 0.5);
+  vAtlasBase = vec2(mod(layer, atlasTiles.x), floor(layer / atlasTiles.x + 1e-4)) / atlasTiles;
+}
 vTexWrap = texWrap;
 vMatProps = matProps;
 vAtlasEmissive = atlasEmissive;`,
@@ -259,7 +264,7 @@ vAtlasEmissive = atlasEmissive;`,
       `#include <common>
 uniform vec2 atlasTiles;
 uniform float atlasInset;
-varying float vTexLayer;
+varying vec2 vAtlasBase;
 varying float vTexWrap;
 varying vec4 vMatProps;
 varying vec3 vAtlasEmissive;`,
@@ -273,16 +278,9 @@ varying vec3 vAtlasEmissive;`,
       `{
   vec2 atlasUv = mix(clamp(vMapUv, 0.0, 1.0), fract(vMapUv), vTexWrap);
   vec2 local = atlasUv * (1.0 - 2.0 * atlasInset) + atlasInset;
-  // 格号是 varying，插值会带 1e-7 级误差。不取整的话 mod/floor 会在格边抖到隔壁格，
-  // 整面出现细碎错色。先四舍五入回整数再用。
-  float layer = floor(vTexLayer + 0.5);
-  float col = mod(layer, atlasTiles.x);
-  float row = floor(layer / atlasTiles.x + 1e-4);
-  vec2 uv = (vec2(col, row) + local) / atlasTiles;
-  // fract() 在每格边界会跳变，隐式导数在那里被放大到最粗 mip：接缝糊成一条，转动视角时整面闪烁。
-  // 改用未取模的 UV 求梯度交给 textureGrad，mip 选择才连续。
-  vec2 duvScale = (1.0 - 2.0 * atlasInset) / atlasTiles;
-  vec4 sampledDiffuseColor = textureGrad(map, uv, dFdx(vMapUv) * duvScale, dFdy(vMapUv) * duvScale);
+  // 格号在顶点取整。图集已关 mip，minFilter 只做线性，不必再按梯度取样。
+  vec2 uv = vAtlasBase + local / atlasTiles;
+  vec4 sampledDiffuseColor = texture(map, uv);
   diffuseColor *= sampledDiffuseColor;
   diffuseColor.a *= vMatProps.z;
 ${unlitEmissive}}`,
@@ -329,7 +327,7 @@ transformed = (boneMatrices[int(boneIndex + 0.5)] * vec4(transformed, 1.0)).xyz;
 function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = null } = {}) {
   const [kind, mode] = key.split('|');
   const isBasic = kind === 'basic';
-  const cutout = mode === 'cutout' || skinned;
+  const cutout = mode === 'cutout';
   const blend = mode === 'blend';
   const params = {
     color: 0xffffff,
@@ -355,6 +353,9 @@ function createPipelineMaterial(key, atlasTex, { skinned = false, boneUniform = 
       metalness: 0,
       emissive: 0x000000,
     });
+  // 世界 MeshBasic 的反照率已经在 0–1。ACES 片元几乎看不出差别，但 llvmpipe 上矩阵和
+  // RRT 除法按像素要钱。角色 / 镂空 / 半透明仍走 Standard 的 ACES。
+  if (material.isMeshBasicMaterial) material.toneMapped = false;
   if (skinned && boneUniform) material.userData.boneUniform = boneUniform;
   patchAtlas(material, atlasTex, { skinned });
   return material;
@@ -480,6 +481,87 @@ export function splitGeometryByChunk(geometry, size) {
   return parts;
 }
 
+function geometryFromTris(template, tris) {
+  const names = Object.keys(template.attributes);
+  const rebuilt = new THREE.BufferGeometry();
+  for (const name of names) {
+    const item = template.getAttribute(name).itemSize;
+    const data = [];
+    for (const tri of tris) {
+      for (const vert of tri) data.push(...vert[name]);
+    }
+    rebuilt.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(data), item));
+  }
+  return rebuilt;
+}
+
+function intersectAtY(p, q, y) {
+  const dy = q.position[1] - p.position[1];
+  const t = Math.abs(dy) < 1e-8 ? 0 : (y - p.position[1]) / dy;
+  return lerpVert(p, q, Math.min(1, Math.max(0, t)));
+}
+
+function clipTriAtY(a, b, c, y) {
+  const sa = a.position[1] >= y;
+  const sb = b.position[1] >= y;
+  const sc = c.position[1] >= y;
+  const n = (sa ? 1 : 0) + (sb ? 1 : 0) + (sc ? 1 : 0);
+  if (n === 3) return { above: [[a, b, c]], below: [] };
+  if (n === 0) return { above: [], below: [[a, b, c]] };
+  const verts = [a, b, c];
+  const sides = [sa, sb, sc];
+  if (n === 1) {
+    const i = sides[0] ? 0 : sides[1] ? 1 : 2;
+    const A = verts[i];
+    const B = verts[(i + 1) % 3];
+    const C = verts[(i + 2) % 3];
+    const ab = intersectAtY(A, B, y);
+    const ac = intersectAtY(A, C, y);
+    return { above: [[A, ab, ac]], below: [[ab, B, C], [ab, C, ac]] };
+  }
+  const i = sides[0] ? (sides[1] ? 2 : 1) : 0;
+  const A = verts[i];
+  const B = verts[(i + 1) % 3];
+  const C = verts[(i + 2) % 3];
+  const ab = intersectAtY(A, B, y);
+  const ac = intersectAtY(A, C, y);
+  return { below: [[A, ab, ac]], above: [[ab, B, C], [ab, C, ac]] };
+}
+
+/**
+ * 沿 y 平面切开三角形：全部在平面下的进 below，跨面的切开。
+ * 这样 |d 切块的包围盒不会戳到地面以上，遮挡测试才能把地下室整块关掉。
+ */
+export function splitGeometryByYPlane(geometry, y) {
+  const pos = geometry.getAttribute('position');
+  if (!pos || pos.count < 3) return { below: null, above: geometry };
+  let anyAbove = false;
+  let anyBelow = false;
+  for (let i = 0; i < pos.count; i += 1) {
+    if (pos.getY(i) >= y) anyAbove = true;
+    else anyBelow = true;
+  }
+  if (!anyAbove) return { below: geometry, above: null };
+  if (!anyBelow) return { below: null, above: geometry };
+
+  const above = [];
+  const below = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const clipped = clipTriAtY(
+      readVert(geometry, i),
+      readVert(geometry, i + 1),
+      readVert(geometry, i + 2),
+      y,
+    );
+    above.push(...clipped.above);
+    below.push(...clipped.below);
+  }
+  const outBelow = below.length ? geometryFromTris(geometry, below) : null;
+  const outAbove = above.length ? geometryFromTris(geometry, above) : null;
+  geometry.dispose();
+  return { below: outBelow, above: outAbove };
+}
+
 function makeMergedMesh(merged, material, { receiveShadow, skinned = false, boneUniform = null }) {
   merged.computeBoundingSphere();
   merged.computeBoundingBox();
@@ -513,6 +595,7 @@ export function atlasMergeMeshes(root, meshes, {
   receiveShadow = true,
   chunkSize = 0,
   ySplitAt = null,
+  ySplitPlane = false,
 } = {}) {
   if (!meshes.length) return { meshes: [], ranges: [] };
 
@@ -544,12 +627,15 @@ export function atlasMergeMeshes(root, meshes, {
   }
 
   const _center = new THREE.Vector3();
-  function chunkFromBox(geometry, size, ySplitAt) {
+  function chunkXZ(geometry, size) {
     geometry.computeBoundingBox();
     geometry.boundingBox.getCenter(_center);
-    const xz = `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
-    if (ySplitAt == null) return xz;
-    return `${xz}|${_center.y >= ySplitAt ? 'u' : 'd'}`;
+    return `${Math.floor(_center.x / size)}|${Math.floor(_center.z / size)}`;
+  }
+  function chunkFromBox(geometry, size, splitY) {
+    const xz = chunkXZ(geometry, size);
+    if (splitY == null) return xz;
+    return `${xz}|${_center.y >= splitY ? 'u' : 'd'}`;
   }
 
   const prepared = [];
@@ -568,8 +654,38 @@ export function atlasMergeMeshes(root, meshes, {
     cloned.computeBoundingBox();
     const bb = cloned.boundingBox;
     const span = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
-    // 只细分标准不透明的大面。MeshBasic 台地按包围盒中心进格，避免切成上百块。
     const canTessellate = pipe === 'std|opaque' && span > chunkSize && cloned.getAttribute('position').count <= 72;
+    if (ySplitPlane) {
+      // 炙热沙城：大面仍只在顶点数 ≤72 时细分；已经 4 米切过的地面按三角形质心进格，
+      // 再沿 y 平面切开，避免整块粘在中心格、地下包围盒戳到地面以上。
+      if (canTessellate) cloned = tessellateXZ(cloned, chunkSize);
+      const xzParts = splitGeometryByChunk(cloned, chunkSize);
+      for (const part of xzParts) {
+        if (ySplitAt == null) {
+          prepared.push({ pipe, chunk: chunkXZ(part, chunkSize), cloned: part, source: mesh });
+          continue;
+        }
+        const { below, above } = splitGeometryByYPlane(part, ySplitAt);
+        if (below) {
+          prepared.push({
+            pipe,
+            chunk: `${chunkXZ(below, chunkSize)}|d`,
+            cloned: below,
+            source: mesh,
+          });
+        }
+        if (above) {
+          prepared.push({
+            pipe,
+            chunk: `${chunkXZ(above, chunkSize)}|u`,
+            cloned: above,
+            source: mesh,
+          });
+        }
+      }
+      continue;
+    }
+    // 只细分标准不透明的大面。MeshBasic 台地按包围盒中心进格，避免切成上百块。
     if (canTessellate) {
       cloned = tessellateXZ(cloned, chunkSize);
       const parts = splitGeometryByChunk(cloned, chunkSize);
@@ -659,11 +775,23 @@ export function atlasMergeMeshes(root, meshes, {
   };
 }
 
-export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chunkSize = ATLAS_CHUNK, ySplitAt = null } = {}) {
+export function atlasMergeStatic(root, {
+  skip = new Set(),
+  forceKey = null,
+  chunkSize = ATLAS_CHUNK,
+  ySplitAt = null,
+  ySplitPlane = false,
+} = {}) {
   if (!root) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
   const meshes = collectMeshes(root, skip);
   if (meshes.length < 1) return { sourceMeshes: 0, mergedMeshes: 0, batches: 0 };
-  const result = atlasMergeMeshes(root, meshes, { forceKey, receiveShadow: true, chunkSize, ySplitAt });
+  const result = atlasMergeMeshes(root, meshes, {
+    forceKey,
+    receiveShadow: true,
+    chunkSize,
+    ySplitAt,
+    ySplitPlane,
+  });
   return {
     sourceMeshes: result.sourceMeshes,
     mergedMeshes: result.meshes.length,
@@ -671,7 +799,7 @@ export function atlasMergeStatic(root, { skip = new Set(), forceKey = null, chun
   };
 }
 
-/** 角色：每个关节网格绑一根骨骼，整个人合成一张图集网格。 */
+/** 角色：每个关节网格绑一根骨骼，整个人合成一张不透明 FrontSide 图集网格。 */
 export function bakeRiggedCharacter(root) {
   if (!root) return null;
   const meshes = [];
@@ -682,7 +810,7 @@ export function bakeRiggedCharacter(root) {
   });
   if (!meshes.length) return null;
   const result = atlasMergeMeshes(root, meshes, {
-    forceKey: 'std|cutout',
+    forceKey: 'std|opaque',
     skinned: true,
     boneOf: (mesh) => mesh.parent || root,
     receiveShadow: false,

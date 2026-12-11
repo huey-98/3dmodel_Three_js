@@ -233,7 +233,7 @@ function animate(now) {
     radar.update({ position: p, yaw: person.group.rotation.y });
   }
   match?.applyRecoil();
-  cullOccludedAtlas(world.group, camera, world.solids);
+  cullOccludedAtlas(world.group, camera, world.solids, { includeUp: true });
   renderer.render(scene, camera);
   match?.renderWeapon();
   perf.endFrame(now);

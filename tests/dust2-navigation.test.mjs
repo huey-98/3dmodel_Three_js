@@ -41,7 +41,7 @@ test('Dust2 bot navigation connects every team spawn to both planting sites and 
   assert.equal(navigation.canWalk(lowerLane, slopeLip), false, 'the downhill shortcut must not allow stepping up the same lip');
 });
 
-test('Dust2 墙地按 48 米切块，MeshBasic 远景合成一张', async () => {
+test('Dust2 墙地按 16 米切块，MeshBasic 远景合成一张', async () => {
   const { world } = await loadDust2WorldForTest();
   const opaque = [];
   const basic = [];
@@ -50,6 +50,8 @@ test('Dust2 墙地按 48 米切块，MeshBasic 远景合成一张', async () => 
     if (obj.name.startsWith('atlas:std|opaque')) opaque.push(obj.name);
     if (obj.name.startsWith('atlas:basic|opaque')) basic.push(obj.name);
   });
-  assert.ok(opaque.length > 1 && opaque.length <= 32, `opaque chunks ${opaque.length}`);
+  assert.ok(opaque.length > 32 && opaque.length <= 200, `opaque chunks ${opaque.length}`);
+  assert.ok(opaque.some((name) => name.endsWith('|u')));
+  assert.ok(opaque.some((name) => name.endsWith('|d')));
   assert.equal(basic.length, 1);
 });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ShaderLib } from 'three';
+import { ShaderLib, ShaderChunk } from 'three';
 import { atlasMergeStatic, buildAtlasTexture } from '../src/shared/atlasMerge.js';
 import { bakePointLightsIntoAtlas } from '../src/shared/bakePointLights.js';
 import {
@@ -40,6 +40,11 @@ function compile(material, libKey) {
   return shader;
 }
 
+test('输出 sRGB 编码用三次 sqrt 逼近，不再对每个像素 pow', () => {
+  assert.match(ShaderChunk.colorspace_pars_fragment, /0\.662002687/);
+  assert.equal(ShaderChunk.colorspace_pars_fragment.includes('0.41666'), false);
+});
+
 test('默认按设备像素比渲染（上限 2）并开 MSAA；性能档上限 1 且关 MSAA', () => {
   assert.equal(PIXEL_RATIO_DEFAULT, 2);
   assert.equal(PIXEL_RATIO_PERFORMANCE, 1);
@@ -71,6 +76,7 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   const atlas = firstAtlas(root);
   assert.ok(atlas);
   assert.equal(atlas.material.isMeshBasicMaterial, true);
+  assert.equal(atlas.material.toneMapped, false);
   const em = atlas.geometry.getAttribute('atlasEmissive');
   assert.ok(em);
   assert.ok(em.getX(0) > 0.5);
@@ -80,7 +86,7 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   assert.equal(shader.fragmentShader.includes('totalEmissiveRadiance = vAtlasEmissive'), false);
 });
 
-test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳 mip', () => {
+test('图集片元用 texture 采样，格号在顶点取整', () => {
   const root = new THREE.Group();
   root.add(new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
@@ -88,17 +94,18 @@ test('图集片元用 textureGrad 取未取模 UV 的梯度，接缝处不再跳
   ));
   atlasMergeStatic(root);
   const shader = compile(firstAtlas(root).material, 'basic');
-  // fract() 会在格边跳变；用隐式导数会让 mip 炸到最粗一级，接缝糊成一条并随视角闪烁。
-  assert.match(shader.fragmentShader, /textureGrad\(map, uv, dFdx\(vMapUv\)/);
-  assert.equal(shader.fragmentShader.includes('texture2D(map, uv)'), false);
+  // 已关 mip，LinearFilter 不靠梯度选 lod。textureGrad + dFdx 在 llvmpipe 上多一截。
+  assert.match(shader.fragmentShader, /texture\(map, uv\)/);
+  assert.equal(shader.fragmentShader.includes('textureGrad'), false);
   assert.match(shader.fragmentShader, /fract\(vMapUv\)/);
+  assert.match(shader.vertexShader, /vAtlasBase/);
 });
 
-test('图集贴图开各向异性，掠射角的墙和地面不会被糊成条纹', () => {
+test('图集贴图不生成 mip，minFilter 只做线性', () => {
   const tex = buildAtlasTexture([null]);
-  assert.equal(tex.anisotropy, 16);
-  assert.equal(tex.minFilter, THREE.LinearMipmapLinearFilter);
-  assert.equal(tex.generateMipmaps, true);
+  assert.equal(tex.anisotropy, 1);
+  assert.equal(tex.minFilter, THREE.LinearFilter);
+  assert.equal(tex.generateMipmaps, false);
 });
 
 test('镂空 Standard 图集仍把 atlasEmissive 写进 totalEmissiveRadiance', () => {

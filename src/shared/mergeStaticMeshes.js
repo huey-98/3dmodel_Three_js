@@ -268,7 +268,7 @@ export function freezeStaticMatrices(root) {
 }
 
 /** 世界组装完成后调用：阴影代理、纹理数组合批、树冠/角色外的顶点动画合批、冻结矩阵。 */
-export function bakeStaticWorld(root, animated, { chunkSize, ySplitAt } = {}) {
+export function bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane } = {}) {
   const skip = skipFromAnimated(animated);
   // 先做阴影代理，才能按「原来会不会投影」取样。树冠和篷布按静止姿态打进代理，彩色 pass 里再单独处理动画。
   const shadow = buildShadowProxy(root, { skip: new Set() });
@@ -276,6 +276,7 @@ export function bakeStaticWorld(root, animated, { chunkSize, ySplitAt } = {}) {
     skip,
     ...(chunkSize !== undefined ? { chunkSize } : {}),
     ...(ySplitAt !== undefined ? { ySplitAt } : {}),
+    ...(ySplitPlane ? { ySplitPlane: true } : {}),
   });
   const palms = bakePalmBones(root, animated);
   const waving = bakeVertexAnimated(root, animated);

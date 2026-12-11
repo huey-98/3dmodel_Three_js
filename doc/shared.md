@@ -12,14 +12,14 @@
 
 ## 地下切块遮挡 `atlasOcclusion.js`
 
-`cullOccludedAtlas(root, camera, solids)` 只关掉名字带 `|d` 的地下墙地图集切块。八个角和中心只要有一点能看见就保留；镜头在切块包围盒里也保留。炙热沙城和核子危机每帧在 `render` 前调用。荒漠迷城和信标测试场不走这套切块。
+`cullOccludedAtlas(root, camera, solids, { includeUp } = {})` 默认关掉名字带 `|d` 的地下墙地图集切块。八个角和中心只要有一点能看见就保留；镜头在切块包围盒里也保留。`|d` 的采样点若全在实心里也关掉。炙热沙城传入 `includeUp: true` 时也处理 `|u`：射线全部被挡住才关掉，采样点全在实心里则保留，避免把看得见的外墙当体积内部删掉。核子危机只关 `|d`。荒漠迷城和信标测试场不走这套切块。
 
 ## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 
-`bakeStaticWorld(root, animated, { chunkSize, ySplitAt } = {})` 在三个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地按质心 Y 分成地面以上 `|u` 和以下 `|d`。顺序：
+`bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane } = {})` 在三个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地标成地面以上 `|u` 和以下 `|d`。核子危机按包围盒质心 Y 归类、48 米 XZ 切块。炙热沙城传入 `chunkSize: 16` 与 `ySplitPlane: true`：沿 y=0 切开三角形（跨面切开），已经按 4 米切过的大地面顶点数会超过 72，不再细分，但仍按三角形质心进 16 米格。顺序：
 
 1. 按「原来会不会投影」生成名为 `shadowProxy` 的网格并放到第 1 层。树冠和篷布按组装时的静止姿态打进代理，之后不再单独投影。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`）；镂空、半透明和蒙皮角色仍是 `MeshStandardMaterial`，可以收阴影。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**贴图用 `textureGrad` 采样，梯度取自未取模的 `vMapUv`**：`fract` 在每格边界会跳变，隐式导数在那里被放大到最粗 mip，接缝会糊成一条、转动视角时整面闪烁。图集贴图开 `anisotropy = 8`，否则掠射角的墙和地面沿视线方向被糊成条纹。同一管线的切块共用一份材质。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`，`toneMapped = false`：世界反照率已在 0–1，跳过 ACES 片元）；镂空、半透明仍是 `MeshStandardMaterial`，可以收阴影。蒙皮角色也走 `std|opaque`，但是 FrontSide 的 Standard（有光照、无 `alphaTest`、仍走 ACES），不再打进镂空双面管线。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（24 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景也按包围盒中心进格，但不大面细分，避免台地变成上百块。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**格号在顶点取整后写成 `vAtlasBase`，片元用 `texture(map, uv)` 采样**：图集已关 mip，`minFilter` 是 `LinearFilter`，不必再 `textureGrad`。`fract` / `clamp` 仍在片元里做，Repeat 贴图跨整数 UV 才不会插坏。`anisotropy = 1`：只做 2×2 线性。同一管线的切块共用一份材质。
 3. `bakePalmBones` 把带 `obj` 的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。炙热沙城的树冠走 `noMerge` 加顶点着色器，不进这一步。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。
 
@@ -27,7 +27,7 @@
 
 ## CS T 方 `csT.js`
 
-`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城自由跑图与核子危机使用默认外观；炙热沙城 5v5 机器人和荒漠迷城的非玩家角色传入 `{ armed: true }` 取得持枪造型（多余字段如 `side` / `slot` 会被忽略）。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城自由跑图与核子危机使用默认外观；炙热沙城 5v5 机器人和荒漠迷城的非玩家角色传入 `{ armed: true }` 取得持枪造型（多余字段如 `side` / `slot` 会被忽略）。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张 `std|opaque` FrontSide 图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
 
 ## 地图射线 `worldTrace.js`
 
@@ -98,7 +98,7 @@
 | 性能模式 | 关 / 开 | 关（完整画质，`min(devicePixelRatio, 2)`） | — |
 | 阴影贴图 | 说明文字 | 关（不可开） | — |
 
-默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
+模块加载时 `fastOutputEncode.js` 把 `sRGBTransferOETF` 换成 Chilliant 三次 sqrt 逼近，避开片元 `pow(rgb, 1/2.4)`。默认是完整画质：`createPerfStats()` 调用 `attachPixelRatioCap(renderer)`，包住实例上的 `setPixelRatio`（Three 在构造函数里赋实例方法，改原型无效），把上限夹到 2，所以场景里写的 `min(devicePixelRatio, 2)` 原样生效（1280×720 视口、DPR 1.5 时绘制缓冲 1920×1080）。打开「性能模式」后上限降到 1，并在下次刷新时关掉 MSAA。它同时把 `shadowMap.enabled` 关掉（场景入口仍写 `true`）：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，这个 pass 开着只有成本没有可见收益。`webglContextAttributes(attrs, performance)` 默认读同一份设置，决定 `antialias`；性能模式为 `false`，否则 `ANTIALIAS_DEFAULT`（当前为 `true`）。模块加载时拦截 `HTMLCanvasElement.getContext`，用这个函数覆盖场景入口写的 `antialias: true`。
 
 返回 `{ moveScale, lookScale, fov, sound, performance }`，各属性都是读取当前值的函数。三个跑图场景共用 `localStorage` 键 `3dmodel.playSettings`。无法读取或解析时用默认值；数值非有限用默认值，有限但越界则夹到边界。只有显式保存 `sound: true` 或 `performance: true` 才打开对应项（旧版本存过的 `highDpr` 不再读取，默认就是完整画质）。存储写入失败不影响当前页操作。
 
