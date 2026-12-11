@@ -18,7 +18,7 @@ export const PIXEL_RATIO_PERFORMANCE = 1;
  * CSS 画布仍按窗口铺满，测量视口下呈现仍是 1920×1080。
  * 性能模式不叠乘（已经降到 1 倍）。
  */
-export const INTERNAL_PIXEL_SCALE = 0.85;
+export const INTERNAL_PIXEL_SCALE = 0.78;
 /** 默认开 MSAA。场景入口仍写 antialias: true，性能档在 getContext 里覆盖成 false。 */
 export const ANTIALIAS_DEFAULT = true;
 /**
@@ -184,7 +184,7 @@ export function createPlaySettings({ withSound = true } = {}) {
     setPixelRatioCap(on ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
     save(state);
   });
-  addNote(panel, '默认可接受约 15% 画质：内部分辨率约为窗口像素的 85%，显示尺寸不变。');
+  addNote(panel, '默认可接受约 15% 画质：内部分辨率约为窗口像素的 78%，显示尺寸不变。');
   addNote(panel, '性能模式把分辨率降到 1 倍，刷新后同时关掉抗锯齿。');
   addNote(panel, '阴影贴图：关（静态世界已烘焙，开它没有可见收益）');
   setPixelRatioCap(state.performance ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
