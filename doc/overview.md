@@ -43,7 +43,7 @@ npm run preview
 
 未放置就超时，守方得分。放置后有 20 秒可解除，解除成功守方得分，倒计时结束攻方得分。放置前全队淘汰由另一方获胜。放置后守方全灭立即判攻方获胜，攻方全灭时继续信标倒计时。每回合手动开始下一回合，先得 3 分者获胜。解锁鼠标或切到后台会中断交互并冻结机器人行动，倒计时继续。操作需要支持鼠标锁定的桌面浏览器。
 
-任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。默认是完整画质：MSAA 开、彩色缓冲按 `min(devicePixelRatio, 2)`、阴影贴图 pass 关。三个跑图场景使用 MeshBasic 静态图集加烘焙自发光，并提供默认关闭的「性能模式」设置；测试场使用简单程序几何体及同一画质档，不单独提供该设置。已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
+任一场景地址后加 `?stats` 可开启性能面板，见 [architecture.md](./architecture.md)。默认画质：MSAA 开、彩色缓冲按 `min(devicePixelRatio, 2) * 0.85`、阴影贴图 pass 关。三个跑图场景使用 MeshBasic 静态图集加烘焙自发光，并提供默认关闭的「性能模式」设置；测试场使用简单程序几何体及同一画质档，不单独提供该设置。已记录的基线和性能对照见 [perf/baseline.md](../perf/baseline.md)。
 
 ## 单位与朝向
 
