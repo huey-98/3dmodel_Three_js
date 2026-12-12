@@ -5,7 +5,8 @@ import { createWorldHelpers } from '../src/scenes/nuke/world/helpers.js';
 import { buildFloors } from '../src/scenes/nuke/world/floors.js';
 import { buildWalls } from '../src/scenes/nuke/world/walls.js';
 import { buildBSite } from '../src/scenes/nuke/world/bsite.js';
-import { blockedAt, groundAt, indexWorld } from '../src/scenes/nuke/physics.js';
+import { SPAWNS } from '../src/scenes/nuke/layout.js';
+import { blockedAt, groundAt, indexWorld, zoneAt } from '../src/scenes/nuke/physics.js';
 
 const mat = new THREE.MeshBasicMaterial();
 const kit = new Proxy({}, { get: () => mat });
@@ -31,6 +32,26 @@ function walk(points) {
   }
   return y;
 }
+
+test('匪厅经售货机房、奖杯房和红廊双向走通铁板西门', () => {
+  const path = [[-11.4, 18], [-11.4, 11], [-0.2, 11], [-0.2, 5], [12, 5], [12, 2.8]];
+  assert.deepEqual(path.map(([x, z]) => zoneAt(x, z, 0)),
+    ['大厅', '售货机', '奖杯房', '铁板红廊', '铁板西门', '铁板西门']);
+  for (const route of [path, [...path].reverse()]) {
+    assert.equal(walk(route.map(([x, z]) => [x, z, 0])), 0);
+  }
+  assert.equal(walk([[7, 5, 0], [7, 10]]), 0, '控制室仍能进入');
+  const { x, y, z } = SPAWNS.rampWest;
+  assert.equal(walk([[12, 5, 0], [x, z]]), y);
+  assert.equal(walk([[x, z, y], [12, 5]]), 0);
+  assert.ok(blockedAt(world, 13.92, z, 0.34, y), '缓坡临空边应有护栏');
+});
+
+test('铁板红廊必须经转角通行，旧直线和绕过西门的路径已封闭', () => {
+  for (const [x, z] of [[-3.7, 5], [3, 8.3], [5.3, 11], [9.7, 7.3], [12, 8.3], [14.6, 2.3]]) {
+    assert.ok(blockedAt(world, x, z, 0.34, 0), `墙体缺失 (${x}, ${z})`);
+  }
+});
 
 test('三楼下入口经北向缓坡、汇合处和两段南向坡到 B', () => assert.ok(Math.abs(walk([[25.5, 15.6, 0], [25.5, 3], [25.5, -20], [18.5, -20], [18.5, -4.5], [18.5, 9]]) + 9.2) < 0.2));
 test('对面入口经北向缓坡汇入两段南向坡到 B', () => assert.ok(Math.abs(walk([[12, 4, 0], [12, -20], [18.5, -20], [18.5, -4.5], [18.5, 9]]) + 9.2) < 0.2));

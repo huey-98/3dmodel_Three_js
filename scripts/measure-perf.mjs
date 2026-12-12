@@ -1,16 +1,27 @@
 #!/usr/bin/env node
 // Headless Chrome sampler for ?stats scenes.
-// Captures vsync-capped rAF gaps plus uncapped renderer.render time:
+// Captures vsync-capped rAF gaps plus uncapped full-frame rendering time:
 // several draws inside one rAF, then a 1×1 readPixels GPU fence, divided by count.
 // gl.finish() on ANGLE/Chromium does not wait for GPU, so it is not used as the fence.
 // Viewport 1280×720, deviceScaleFactor 1.5（页面 devicePixelRatio 1.5）。
 // 默认渲染器上限是 2，再乘 INTERNAL_PIXEL_SCALE 0.78（本脚本视口下绘制缓冲约 1497×842）。
-// 想复现历史上的低分辨率基线，需要在页面设置里打开「性能模式」。
+// 每次采样使用干净的浏览器配置，默认档与历史低分辨率数据分开比较。
 
 import puppeteer from 'puppeteer-core';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 const BASE = process.env.PERF_BASE || 'http://127.0.0.1:4173';
-const CHROME = process.env.CHROME || '/usr/bin/google-chrome-stable';
+const CHROME = process.env.CHROME || [
+  ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
+    .filter(Boolean).flatMap((dir) => [
+      join(dir, 'Google/Chrome/Application/chrome.exe'),
+      join(dir, 'Microsoft/Edge/Application/msedge.exe'),
+    ]),
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium',
+].find((path) => existsSync(path));
+if (!CHROME) throw new Error('请将 CHROME 设为 Chrome 或 Edge 可执行文件的路径。');
 const VIEW = { width: 1280, height: 720, deviceScaleFactor: 1.5 };
 const STATIC_FRAMES = 150;
 const WARMUP = 40;
@@ -25,6 +36,7 @@ const PAGES = process.argv.slice(2).length
     '/src/scenes/dust2/?stats&spawn=t',
     '/src/scenes/nuke/?stats',
     '/src/scenes/bazaar/?stats&mode=free',
+    '/src/scenes/defuse-lab/?stats',
   ];
 
 function pct(sorted, p) {
@@ -46,16 +58,18 @@ function summarize(values) {
   };
 }
 
-async function samplePage(browser, path) {
-  const page = await browser.newPage();
+async function samplePage(page, path) {
   await page.setViewport(VIEW);
   page.setDefaultTimeout(120000);
   const url = `${BASE}${path}`;
   const errors = [];
   page.on('pageerror', (err) => errors.push(String(err)));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /WebGL|THREE|Shader Error/i.test(msg.text())) errors.push(msg.text());
+  });
   await page.goto(url, { waitUntil: 'networkidle0' });
   await page.waitForFunction(
-    () => window.__perf && window.__perfRenderer && window.__perfScene && window.__perfCamera,
+    () => window.__perf?.renderFrame && window.__perfScene && window.__perfCamera && window.__perf.snapshot().frames > 0,
     { timeout: 60000 },
   );
 
@@ -87,7 +101,7 @@ async function samplePage(browser, path) {
     const snap = window.__perf.snapshot();
     const renderer = window.__perfRenderer;
     const scene = window.__perfScene;
-    const camera = window.__perfCamera;
+    const renderFrame = window.__perf.renderFrame;
     const gl = renderer.getContext();
     const fence = new Uint8Array(4);
 
@@ -95,7 +109,7 @@ async function samplePage(browser, path) {
     for (let s = 0; s < renderWarmup + renderSamples; s += 1) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const t0 = performance.now();
-      for (let i = 0; i < inner; i += 1) renderer.render(scene, camera);
+      for (let i = 0; i < inner; i += 1) renderFrame();
       // Force GPU completion. Chromium ANGLE often returns from gl.finish()
       // before the draws land; a 1×1 readPixels is a real client-side fence.
       gl.flush();
@@ -154,7 +168,6 @@ async function samplePage(browser, path) {
     renderWarmup: RENDER_WARMUP,
   });
 
-  await page.close();
   const gap = summarize(result.gaps);
   const render = summarize(result.uncapped);
   return {
@@ -184,26 +197,27 @@ async function samplePage(browser, path) {
 
 const browser = await puppeteer.launch({
   executablePath: CHROME,
-  headless: 'new',
+  headless: true,
   args: [
-    '--no-sandbox',
     '--disable-dev-shm-usage',
-    '--ignore-gpu-blocklist',
-    '--use-gl=angle',
-    '--use-angle=gl',
     `--window-size=${VIEW.width},${VIEW.height}`,
   ],
 });
 
 const rows = [];
 for (const path of PAGES) {
+  const page = await browser.newPage();
   try {
-    const row = await samplePage(browser, path);
+    const row = await samplePage(page, path);
+    if (row.errors.length) process.exitCode = 1;
     rows.push(row);
     console.log(JSON.stringify(row, null, 2));
   } catch (err) {
+    process.exitCode = 1;
     console.error(`FAIL ${path}:`, err);
     rows.push({ path, error: String(err) });
+  } finally {
+    await page.close();
   }
 }
 
@@ -220,5 +234,5 @@ console.log(JSON.stringify(rows.map((r) => ({
   rafP95: r.raf?.p95,
   renderAvg: r.render?.avg,
   renderP95: r.render?.p95,
-  error: r.error,
+  error: r.error || r.errors?.join('\n') || undefined,
 })), null, 2));

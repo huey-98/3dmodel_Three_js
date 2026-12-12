@@ -3,10 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCsT } from '@shared/csT.js';
 import { createFirstPersonView } from '@shared/firstPerson.js';
-import { createPlaySettings } from '@shared/playSettings.js';
+import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
-import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
-import { cullOccludedAtlas } from '@shared/atlasOcclusion.js';
 import { createNukeWorld } from './world.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
@@ -18,32 +16,17 @@ scene.fog = new THREE.Fog(0xc5d0dc, 40, 160);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 320);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+const renderer = createSceneRenderer(1.08);
 document.body.appendChild(renderer.domElement);
-const perf = createPerfStats({ renderer, name: 'nuke' });
+const perf = createPerfStats({ renderer, scene, camera, renderFrame, name: 'nuke' });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
 
 // ---------- 光照：晴天冷色，地下点光由世界模块放进 group ----------
 scene.add(new THREE.HemisphereLight(0xe4eef8, 0x93a6b8, 0.88));
 const sun = new THREE.DirectionalLight(0xf4f8fc, 2.0);
 sun.position.set(-24, 64, 4);
 sun.target.position.set(6, 0, 34);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -60;
-sun.shadow.camera.right = 60;
-sun.shadow.camera.top = 60;
-sun.shadow.camera.bottom = -60;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 180;
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.05;
-enableShadowProxyOn(sun);
 scene.add(sun);
 scene.add(sun.target);
 
@@ -132,6 +115,10 @@ function tryMove(dx, dz) {
     moved = true;
   }
   return moved;
+}
+
+function renderFrame() {
+  renderer.render(scene, camera);
 }
 
 function animate(now) {
@@ -325,8 +312,7 @@ function animate(now) {
     }
   }
 
-  cullOccludedAtlas(world.group, camera, world.solids);
-  renderer.render(scene, camera);
+  renderFrame();
   perf.endFrame(now);
 }
 requestAnimationFrame(animate);
@@ -334,5 +320,6 @@ requestAnimationFrame(animate);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
 });

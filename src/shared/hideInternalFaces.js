@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
-/** 大面切成这么大的格子再测遮挡，避免整面中心在楼里就把露在外面的边也删掉。 */
+/** 大面按格子判断覆盖，保留露在建筑外面的边缘。 */
 export const FACE_TILE = 4;
 /** 沿法线探出一点，贴面相邻的盒子会把这张面吃掉。 */
 export const OCCLUDE_EPS = 0.08;
+const CONTACT_EPS = 1e-5;
 
 function applyBoxUv(geo, w, h, d, uvPerM) {
   const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -40,8 +41,10 @@ function sliceNonIndexed(geometry, verts) {
   return out;
 }
 
-function axisAligned(mesh) {
-  return Math.abs(mesh.rotation.x) < 1e-4
+function isPlainBox(mesh) {
+  return mesh?.geometry?.type === 'BoxGeometry'
+    && mesh.scale.x === 1 && mesh.scale.y === 1 && mesh.scale.z === 1
+    && Math.abs(mesh.rotation.x) < 1e-4
     && Math.abs(mesh.rotation.y) < 1e-4
     && Math.abs(mesh.rotation.z) < 1e-4;
 }
@@ -53,9 +56,10 @@ function axisAligned(mesh) {
 export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_EPS, uvPerM = 0.48 } = {}) {
   const occluders = [];
   for (const mesh of meshes) {
-    const params = mesh?.geometry?.parameters;
-    if (!params || !axisAligned(mesh)) continue;
-    const { width: w, height: h, depth: d } = params;
+    if (!isPlainBox(mesh) || !mesh.visible) continue;
+    const mat = mesh.material;
+    if (Array.isArray(mat) || !mat.visible || mat.transparent || mat.opacity < 1 || mat.alphaTest > 0) continue;
+    const { width: w, height: h, depth: d } = mesh.geometry.parameters;
     const x = mesh.position.x;
     const y = mesh.position.y;
     const z = mesh.position.z;
@@ -70,21 +74,32 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
     });
   }
 
-  function buried(x, y, z, self) {
+  const bounds = new THREE.Box3();
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  function fullyCoveredTriangle(self, pos, nrm, start) {
+    // 三个顶点和外移后的三个顶点必须由同一实体覆盖。只测中心会挖掉柱子旁的地板。
+    bounds.makeEmpty();
+    normal.fromBufferAttribute(nrm, start);
+    for (let j = 0; j < 3; j += 1) {
+      point.fromBufferAttribute(pos, start + j).add(self.position);
+      bounds.expandByPoint(point);
+      bounds.expandByPoint(point.addScaledVector(normal, eps));
+    }
+    const { min, max } = bounds;
     for (const box of occluders) {
       if (box.mesh === self) continue;
-      if (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY && z >= box.minZ && z <= box.maxZ) {
-        return true;
-      }
+      if (min.x >= box.minX - CONTACT_EPS && max.x <= box.maxX + CONTACT_EPS
+        && min.y >= box.minY - CONTACT_EPS && max.y <= box.maxY + CONTACT_EPS
+        && min.z >= box.minZ - CONTACT_EPS && max.z <= box.maxZ + CONTACT_EPS) return true;
     }
     return false;
   }
 
   for (const mesh of meshes) {
+    if (!isPlainBox(mesh)) continue;
     const geo = mesh.geometry;
-    const params = geo?.parameters;
-    if (!params || !axisAligned(mesh)) continue;
-    const { width: w, height: h, depth: d } = params;
+    const { width: w, height: h, depth: d } = geo.parameters;
     const sx = Math.max(1, Math.ceil(w / tile - 1e-6));
     const sy = Math.max(1, Math.ceil(h / tile - 1e-6));
     const sz = Math.max(1, Math.ceil(d / tile - 1e-6));
@@ -100,21 +115,8 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
     const pos = nonIndexed.getAttribute('position');
     const nrm = nonIndexed.getAttribute('normal');
     const keep = [];
-    const px = mesh.position.x;
-    const py = mesh.position.y;
-    const pz = mesh.position.z;
     for (let i = 0; i + 2 < pos.count; i += 3) {
-      const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-      const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-      const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
-      let nx = (nrm.getX(i) + nrm.getX(i + 1) + nrm.getX(i + 2)) / 3;
-      let ny = (nrm.getY(i) + nrm.getY(i + 1) + nrm.getY(i + 2)) / 3;
-      let nz = (nrm.getZ(i) + nrm.getZ(i + 1) + nrm.getZ(i + 2)) / 3;
-      const len = Math.hypot(nx, ny, nz) || 1;
-      nx /= len;
-      ny /= len;
-      nz /= len;
-      if (buried(px + cx + nx * eps, py + cy + ny * eps, pz + cz + nz * eps, mesh)) continue;
+      if (fullyCoveredTriangle(mesh, pos, nrm, i)) continue;
       keep.push(i, i + 1, i + 2);
     }
     if (keep.length === pos.count) {

@@ -4,6 +4,7 @@ import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB } from '../lay
 const KIND_MAT = {
   concrete: 'concrete',
   panel: 'panel',
+  hallTile: 'hallTile',
   metal: 'metal',
   hazard: 'hazard',
   yard: 'yard',

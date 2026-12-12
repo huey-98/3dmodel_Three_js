@@ -14,7 +14,7 @@ function summarize(ring) {
   values.sort((a, b) => a - b);
   let sum = 0;
   for (const v of values) sum += v;
-  const p95 = values[Math.min(values.length - 1, Math.floor(values.length * 0.95))];
+  const p95 = values[Math.ceil(values.length * 0.95) - 1];
   return { avg: sum / values.length, p95, max: values[values.length - 1] };
 }
 
@@ -24,7 +24,7 @@ function count(n) {
   return String(n);
 }
 
-export function createPerfStats({ renderer, name = '' }) {
+export function createPerfStats({ renderer, scene, camera, renderFrame, name = '' }) {
   attachPixelRatioCap(renderer);
   const enabled = new URLSearchParams(location.search).has('stats');
   if (!enabled) {
@@ -34,13 +34,9 @@ export function createPerfStats({ renderer, name = '' }) {
   // 每帧手动 reset，这样一帧里的多次 render（武器近景、透射 pass）都会累加进来
   renderer.info.autoReset = false;
 
-  // 调试用：把最后一次 render 的场景、相机和渲染器挂到 window，便于在控制台做 A/B 测量
-  const originalRender = renderer.render.bind(renderer);
-  renderer.render = (scene, camera) => {
-    window.__perfScene = scene;
-    window.__perfCamera = camera;
-    return originalRender(scene, camera);
-  };
+  // 始终公开主场景。近景使用独立相机，不能覆盖基准采样的主视点。
+  window.__perfScene = scene;
+  window.__perfCamera = camera;
   window.__perfRenderer = renderer;
 
   const box = document.createElement('div');
@@ -115,6 +111,7 @@ export function createPerfStats({ renderer, name = '' }) {
   }
 
   window.__perf = {
+    renderFrame,
     snapshot() {
       const frame = summarize(frameMs);
       const js = summarize(jsMs);

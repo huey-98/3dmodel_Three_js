@@ -2,11 +2,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCtOperator, CHAR_SCALE } from './operator.js';
 import { createFirstPersonView } from '@shared/firstPerson.js';
-import { createPlaySettings } from '@shared/playSettings.js';
+import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js';
 import { createBazaar, MAP_SCALE } from './world.js';
 import { createCarbine } from '@shared/weapons/createCarbine.js';
 import { createPerfStats } from '@shared/perfStats.js';
-import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
 import { missShot } from '@shared/shotResult.js';
 import { createBazaarCombatArena } from './combatAdapter.js';
 import {
@@ -26,34 +25,15 @@ scene.background = new THREE.Color(0xd2d8d4);
 scene.fog = new THREE.Fog(0xd5d6cc, 28 * MAP_SCALE, 82 * MAP_SCALE);
 
 const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 220 * MAP_SCALE);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+const renderer = createSceneRenderer(1.12);
 document.body.appendChild(renderer.domElement);
-const perf = createPerfStats({ renderer, name: `bazaar-${mode}` });
+const perf = createPerfStats({ renderer, scene, camera, renderFrame, name: `bazaar-${mode}` });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
 
 scene.add(new THREE.HemisphereLight(0xfff6ea, 0xc6aa84, 0.78));
 const sun = new THREE.DirectionalLight(0xfff1d2, 2.05);
 sun.position.set(-20 * MAP_SCALE, 32, 18 * MAP_SCALE);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -28 * MAP_SCALE;
-// 东侧空地伸到 X≈79，沿街房子北侧高台伸到 Z≈-53，阴影相机随扩。
-sun.shadow.camera.right = 48 * MAP_SCALE;
-sun.shadow.camera.top = 42 * MAP_SCALE;
-sun.shadow.camera.bottom = -36 * MAP_SCALE;
-sun.shadow.camera.near = 0.5;
-sun.shadow.camera.far = 110 * MAP_SCALE;
-sun.shadow.bias = -0.00025;
-sun.shadow.normalBias = 0.035;
-sun.shadow.camera.updateProjectionMatrix();
-enableShadowProxyOn(sun);
-renderer.shadowMap.autoUpdate = false;
-sun.shadow.needsUpdate = true;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffe6cc, 0.28);
 fill.position.set(16 * MAP_SCALE, 10, 6 * MAP_SCALE);
@@ -271,7 +251,11 @@ const camDir = new THREE.Vector3();
 const eye = new THREE.Vector3();
 let last = performance.now();
 let elapsed = 0;
-let shadowWarm = 0;
+
+function renderFrame() {
+  renderer.render(scene, camera);
+  gun.render(renderer);
+}
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -387,25 +371,13 @@ function animate(now) {
     }
   }
 
-  const liveCombat = combat && combat.playing();
-  if (moving || !grounded || liveCombat) {
-    sun.shadow.needsUpdate = true;
-    shadowWarm = 0;
-  } else if (shadowWarm < 3) {
-    sun.shadow.needsUpdate = true;
-    shadowWarm += 1;
-  } else {
-    sun.shadow.needsUpdate = false;
-  }
-
   const running = moving && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
   gun.update(dt, { moving, running, airborne: !grounded });
   const moveGap = view.isActive()
     ? (running ? 16 : moving ? 9 : 0) + (groundedNow ? 0 : 6) + gun.crosshairGap()
     : 0;
   view.setCrosshairSpread(moveGap);
-  renderer.render(scene, camera);
-  gun.render(renderer);
+  renderFrame();
   perf.endFrame(now);
 }
 requestAnimationFrame(animate);
@@ -413,6 +385,7 @@ requestAnimationFrame(animate);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
 });
 

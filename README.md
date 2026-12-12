@@ -31,6 +31,8 @@ npm run preview
 
 四个场景均可加 `?stats` 查看性能面板。已记录的基线、分辨率及阴影对照见 [perf/baseline.md](perf/baseline.md)。
 
+`npm test` 运行自动化测试。启动生产预览后，另开终端运行 `npm run perf` 可采样四个场景。浏览器未被自动识别时，用环境变量 `CHROME` 指定 Chrome 或 Edge 可执行文件。
+
 ## 目录
 
 ```text

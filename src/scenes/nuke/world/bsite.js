@@ -1,7 +1,7 @@
 // B 区：反应罐、毒桶、贴墙管道、消毒门框、观察窗、绿墙、黄柱、红大箱、斜坡底卷帘。
 // 罐顶和大箱顶可站，大箱和立柱挡人。墙板和卷帘只是视觉。
 import * as THREE from 'three';
-import { MARKS, ZONES, RAMPS, B_Y, FLOOR_Y, SLAB } from '../layout.js';
+import { MARKS, ZONES, RAMPS, WEST_RAMP, B_Y, FLOOR_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
 function zoneByName(name) {
@@ -315,7 +315,22 @@ function buildRampShutter(ctx) {
 }
 
 function buildRampRails(ctx) {
-  const { box, kit } = ctx;
+  const { box, solid, kit } = ctx;
+  // 铁板西门外，缓坡东缘临空。栏杆沿坡面升降，在北端汇合平台前结束。
+  const west = WEST_RAMP;
+  const span = west.z1 - west.z0;
+  const rise = west.from - west.to;
+  const x = west.x1 - 0.08;
+  solid(x - 0.05, x + 0.05, west.z0, west.z1, west.to, west.from + 2.05);
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    box(0.08, 1.05, 0.08, kit.safetyYellow, x, west.to + rise * t + 0.525, west.z0 + span * t);
+  }
+  for (const h of [0.5, 1.02]) {
+    const rail = box(0.08, 0.08, Math.hypot(span, rise), kit.safetyYellow,
+      x, west.to + rise / 2 + h, west.z0 + span / 2);
+    rail.rotation.x = -Math.atan2(rise, span);
+  }
   const ramps = RAMPS.filter((r) => r.kind === 'hazard').sort((a, b) => a.z0 - b.z0);
   for (const ramp of ramps) {
     const length = ramp.z1 - ramp.z0;

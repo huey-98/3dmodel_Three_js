@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSceneRenderer } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { createDefuseRound } from '@shared/defuse/createDefuseRound.js';
 import { createCarbine } from '@shared/weapons/createCarbine.js';
@@ -46,11 +47,9 @@ sun.position.set(-10, 20, 12);
 scene.add(sun);
 
 const camera = new THREE.PerspectiveCamera(74, 1, 0.05, 100);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const renderer = createSceneRenderer();
 ui.viewport.append(renderer.domElement);
-const perf = createPerfStats({ renderer, name: 'defuse-lab' });
+const perf = createPerfStats({ renderer, scene, camera, renderFrame, name: 'defuse-lab' });
 
 const arena = createLabArena(scene);
 const player = createLabPlayer({ camera, domElement: renderer.domElement, canOccupy: arena.canOccupy });
@@ -558,13 +557,18 @@ function resize() {
   const { clientWidth, clientHeight } = ui.viewport;
   camera.aspect = clientWidth / clientHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(clientWidth, clientHeight);
 }
 addEventListener('resize', resize);
 resize();
 resetRoundActors();
 updateHud(rules.getState());
+
+function renderFrame() {
+  renderer.render(scene, camera);
+  gun.render(renderer);
+}
 
 renderer.setAnimationLoop(() => {
   perf.beginFrame();
@@ -619,7 +623,6 @@ renderer.setAnimationLoop(() => {
     core.position.y = 0.37 + 0.06 * Math.sin(now / 220);
     core.rotation.y = now / 850;
   }
-  renderer.render(scene, camera);
-  gun.render(renderer);
+  renderFrame();
   perf.endFrame(now);
 });

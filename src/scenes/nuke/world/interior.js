@@ -1,6 +1,7 @@
-// 室内道具：两台售货机、奖杯柜、控制室 U 形台。都不登记碰撞。
+// 室内道具和铁板红廊装饰。门洞和墙体碰撞由 layout.js 统一登记。
 import * as THREE from 'three';
-import { ZONES, FLOOR_Y } from '../layout.js';
+import { canvasTex } from '@shared/canvasTex.js';
+import { ZONES, FLOOR_Y, RAMP_DOORS, RAMP_DOOR_HEIGHT } from '../layout.js';
 
 function zoneByName(name) {
   for (const z of ZONES) if (z.name === name) return z;
@@ -26,8 +27,8 @@ function buildVending(ctx) {
   const depth = 0.64;
   const width = 0.88;
   const height = 1.9;
-  const x = room.x0 + 0.22 + depth / 2;
-  const z0 = room.z0 + 0.28 + width / 2;
+  const x = room.x0 + 0.78 + depth / 2;
+  const z0 = room.z0 + 0.88 + width / 2;
   const z1 = z0 + width + 0.16;
   if (z1 + width / 2 > room.z1 - 0.3) return;
   box(depth, height, width, kit.panel, x, FLOOR_Y + height / 2, z0);
@@ -54,8 +55,8 @@ function buildTrophy(ctx) {
   const width = Math.min(1.6, room.x1 - room.x0 - 1.2);
   const height = 1.75;
   if (width < 0.9) return;
-  const z = room.z0 + 0.22 + depth / 2;
-  const x = room.x0 + 0.4 + width / 2;
+  const z = room.z0 + 0.78 + depth / 2;
+  const x = room.x1 - 1.2 - width / 2;
   box(width, height, depth, kit.panel, x, FLOOR_Y + height / 2, z);
   const glass = box(width - 0.18, height - 0.45, 0.03, kit.glass, x, FLOOR_Y + height / 2 + 0.05, z + depth / 2 + 0.02);
   if (glass) glass.castShadow = false;
@@ -106,7 +107,7 @@ function buildControl(ctx) {
   group.add(light);
 }
 
-// 控制室北墙上的监控屏，电视机房布置在既有控制室一侧。
+// 控制室南墙上的监控屏。
 function buildControlTv(ctx) {
   const { box, kit, group } = ctx;
   const x = 10;
@@ -123,7 +124,80 @@ function buildControlTv(ctx) {
   group.add(glow);
 }
 
+function buildRampHall(ctx) {
+  const { box, volume, kit, group } = ctx;
+
+  const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
+  const red = paint(0x96392d);
+  const frame = paint(0x476478);
+  const base = paint(0x333940);
+  const rail = paint(0x818a8e);
+  const light = new THREE.MeshStandardMaterial({ color: 0xfffdf4, emissive: 0xfff8d9 });
+
+  // 沿墙放置分色护墙、踢脚和防撞条。门套略盖过墙的切面，避免共面闪烁。
+  function strip(axis, lo, hi, wall, depth, y0, y1, mat) {
+    if (axis === 'x') volume(lo, hi, y0, y1, wall - depth / 2, wall + depth / 2, mat);
+    else volume(wall - depth / 2, wall + depth / 2, y0, y1, lo, hi, mat);
+  }
+  function panel(axis, lo, hi, wall, side) {
+    strip(axis, lo, hi, wall + side * 0.012, 0.025, 0.14, 2.4, red);
+    strip(axis, lo, hi, wall + side * 0.012, 0.025, 2.4, 4, kit.trim);
+    strip(axis, lo, hi, wall + side * 0.025, 0.052, 0, 0.15, base);
+    strip(axis, lo + 0.1, hi - 0.1, wall + side * 0.065, 0.085, 0.87, 1.04, rail);
+  }
+  for (const { axis, at, from, to, gap: [a, b] } of RAMP_DOORS) {
+    for (const side of [-1, 1]) {
+      const face = side < 0 ? at : at + 0.6;
+      panel(axis, from, a - 0.12, face, side);
+      panel(axis, b + 0.12, to, face, side);
+    }
+    strip(axis, a - 0.12, a + 0.018, at + 0.3, 0.74, 0, RAMP_DOOR_HEIGHT - 0.018, frame);
+    strip(axis, b - 0.018, b + 0.12, at + 0.3, 0.74, 0, RAMP_DOOR_HEIGHT - 0.018, frame);
+    strip(axis, a - 0.12, b + 0.12, at + 0.3, 0.74, RAMP_DOOR_HEIGHT - 0.018, RAMP_DOOR_HEIGHT + 0.14, frame);
+    strip(axis, a - 0.12, b + 0.12, at + 0.3, 0.66, RAMP_DOOR_HEIGHT + 0.14, 4, kit.trim);
+  }
+  panel('x', -15.4, 9.4, 2.6, 1);
+  panel('z', 2.6, 14, -15.4, 1);
+  panel('x', -3.4, 5, 14, -1);
+  panel('z', 8.6, 14, 5, -1);
+  // 铁板平台沿南墙摆放周转箱，西门和北向缓坡之间保持畅通。
+  volume(10, 15, 0, 2.35, 7.96, 8, kit.greenWall);
+  for (const x of [10.28, 14.72]) box(0.16, 4, 0.18, kit.columnYellow, x, 2, 7.86);
+  for (const [x, width, height, mat] of [[13.34, 2.26, 1.55, kit.redBox], [11.47, 1.28, 1, kit.blueBox]]) {
+    box(width, height, 1.1, mat, x, height / 2, 7.3);
+    ctx.platform(x - width / 2, x + width / 2, 6.75, 7.85, height, 0);
+  }
+  for (const [x, z] of [[-11, 10.8], [-7, 6], [-0.2, 11], [-0.2, 5.2], [4, 5.2], [8, 5.2], [12, 5.2]]) {
+    box(1.56, 0.08, 0.64, frame, x, 3.95, z);
+    box(1.4, 0.04, 0.5, light, x, 3.89, z);
+  }
+
+  const signMap = canvasTex(256, 112, (c) => {
+    c.fillStyle = '#b12421';
+    c.fillRect(0, 0, 256, 112);
+    c.strokeStyle = c.fillStyle = '#fff8ed';
+    c.lineWidth = 5;
+    c.strokeRect(4, 4, 248, 104);
+    c.font = 'bold 88px sans-serif';
+    c.fillText('B', 25, 87);
+    c.beginPath();
+    c.moveTo(115, 47); c.lineTo(183, 47); c.lineTo(183, 22);
+    c.lineTo(224, 56); c.lineTo(183, 90); c.lineTo(183, 65); c.lineTo(115, 65);
+    c.closePath(); c.fill();
+  });
+  const sign = new THREE.MeshStandardMaterial({ map: signMap });
+  // 朝东看到售货机房出口，朝北看到红廊向右转的指示。
+  const board = new THREE.PlaneGeometry(1.44, 0.63);
+  for (const [x, z, yaw] of [[-4.04, 8.55, -Math.PI / 2], [-0.2, 2.64, 0]]) {
+    const marker = new THREE.Mesh(board, sign);
+    marker.position.set(x, 1.77, z);
+    marker.rotation.y = yaw;
+    group.add(marker);
+  }
+}
+
 export function buildInterior(ctx) {
+  buildRampHall(ctx);
   buildVending(ctx);
   buildTrophy(ctx);
   buildControl(ctx);

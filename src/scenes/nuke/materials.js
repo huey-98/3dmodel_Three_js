@@ -296,6 +296,7 @@ export function createNukeKit() {
   const concreteMap = concreteTex();
   const kit = {
     concrete: std(concreteMap, 0.92, 0.02),
+    hallTile: std(concreteMap, 0.85, 0.04),
     panel: std(panelTex(), 0.74, 0.04),
     metal: std(metalTex(), 0.42, 0.58),
     hazard: std(hazardTex(), 0.52, 0.18),
@@ -330,6 +331,7 @@ export function createNukeKit() {
     beam: new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.38, metalness: 0.62 }),
   };
   kit.mass.color.set(0xb7c0c8);
+  kit.hallTile.color.set(0xbfc2c0);
   for (const mat of Object.values(kit)) {
     if (mat && mat.map) {
       mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;

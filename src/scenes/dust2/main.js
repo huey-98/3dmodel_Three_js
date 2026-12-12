@@ -3,10 +3,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createCsT } from '@shared/csT.js';
 import { createFirstPersonView } from '@shared/firstPerson.js';
-import { createPlaySettings } from '@shared/playSettings.js';
+import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
-import { enableShadowProxyOn } from '@shared/mergeStaticMeshes.js';
-import { cullOccludedAtlas } from '@shared/atlasOcclusion.js';
 import { createDust2World } from './world.js';
 import { SPAWNS } from './layout.js';
 import { createDust2Match } from './match.js';
@@ -23,31 +21,16 @@ scene.fog = new THREE.Fog(0xdcc494, 60, 210);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 320);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+const renderer = createSceneRenderer(1.08);
 document.body.appendChild(renderer.domElement);
-const perf = createPerfStats({ renderer, name: 'dust2' });
+const perf = createPerfStats({ renderer, scene, camera, renderFrame, name: 'dust2' });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
 
 // ---------- 光照：正午大漠 ----------
 scene.add(new THREE.HemisphereLight(0xfff3da, 0xc99d61, 0.82));
 const sun = new THREE.DirectionalLight(0xfff0cd, 2.0);
 sun.position.set(-40, 60, -30);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -98;
-sun.shadow.camera.right = 98;
-sun.shadow.camera.top = 98;
-sun.shadow.camera.bottom = -98;
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 220;
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.05;
-enableShadowProxyOn(sun);
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffe2b8, 0.22);
 fill.position.set(30, 18, 40);
@@ -170,6 +153,11 @@ function tryMove(dx, dz) {
   return moved;
 }
 
+function renderFrame() {
+  renderer.render(scene, camera);
+  match?.renderWeapon();
+}
+
 function animate(now) {
   requestAnimationFrame(animate);
   perf.beginFrame();
@@ -233,9 +221,7 @@ function animate(now) {
     radar.update({ position: p, yaw: person.group.rotation.y });
   }
   match?.applyRecoil();
-  cullOccludedAtlas(world.group, camera, world.solids, { includeUp: true });
-  renderer.render(scene, camera);
-  match?.renderWeapon();
+  renderFrame();
   perf.endFrame(now);
 }
 
@@ -302,5 +288,6 @@ requestAnimationFrame(animate);
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(innerWidth, innerHeight);
 });

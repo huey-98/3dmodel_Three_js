@@ -4,7 +4,7 @@ import { atlasMergeStatic, bakePalmBones, bakeVertexAnimated } from './atlasMerg
 
 /** 阴影代理所在层。主相机仍只看第 0 层，所以代理不会进入彩色 pass。 */
 export const SHADOW_PROXY_LAYER = 1;
-/** 运行时阴影贴图边长。场景里仍写 2048，enableShadowProxyOn 会压到这个值。 */
+/** 手动启用阴影代理时的贴图边长上限。 */
 export const SHADOW_MAP_SIZE = 512;
 /** 把场景给的正交阴影范围往里收，让 512 贴图盖在可玩区域而不是空白远景。 */
 const SHADOW_FRUSTUM_SCALE = 0.78;
@@ -267,11 +267,10 @@ export function freezeStaticMatrices(root) {
   });
 }
 
-/** 世界组装完成后调用：阴影代理、纹理数组合批、树冠/角色外的顶点动画合批、冻结矩阵。 */
-export function bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane } = {}) {
+/** 默认跳过阴影代理。需要阴影的调用方可在彩色合批前显式生成代理。 */
+export function bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane, shadowProxy = false } = {}) {
   const skip = skipFromAnimated(animated);
-  // 先做阴影代理，才能按「原来会不会投影」取样。树冠和篷布按静止姿态打进代理，彩色 pass 里再单独处理动画。
-  const shadow = buildShadowProxy(root, { skip: new Set() });
+  const shadow = shadowProxy ? buildShadowProxy(root) : null;
   const merge = atlasMergeStatic(root, {
     skip,
     ...(chunkSize !== undefined ? { chunkSize } : {}),

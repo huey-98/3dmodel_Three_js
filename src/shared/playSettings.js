@@ -1,4 +1,5 @@
 import './fastOutputEncode.js';
+import * as THREE from 'three';
 
 // 炙热沙城和荒漠迷城共用的移动速度、鼠标灵敏度和第一人称视野。数值记在 localStorage。
 const STORAGE_KEY = '3dmodel.playSettings';
@@ -19,15 +20,15 @@ export const PIXEL_RATIO_PERFORMANCE = 1;
  * 性能模式不叠乘（已经降到 1 倍）。
  */
 export const INTERNAL_PIXEL_SCALE = 0.78;
-/** 默认开 MSAA。场景入口仍写 antialias: true，性能档在 getContext 里覆盖成 false。 */
+/** 默认开 MSAA，性能档在创建渲染器时关掉。 */
 export const ANTIALIAS_DEFAULT = true;
 /**
  * 阴影贴图 pass 默认关：静态世界已合批成无光照 MeshBasic + 烘焙自发光，地面不接收阴影，
- * 开着只是多跑一遍阴影 pass，几乎看不到区别。场景入口仍写 shadowMap.enabled = true。
+ * 开着只是多跑一遍阴影 pass，几乎看不到区别。
  */
 export const SHADOW_MAP_DEFAULT = false;
 
-/** 性能模式存在同一份设置里，而 getContext 在设置面板创建前就要读，所以单独取一次。 */
+/** 渲染器在设置面板之前创建，先读取画质档。 */
 function storedPerformanceMode() {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}').performance === true;
@@ -36,19 +37,17 @@ function storedPerformanceMode() {
   }
 }
 
-/** 场景入口仍写 antialias: true，真正建上下文时按画质档决定要不要 MSAA。 */
+/** 创建上下文时按画质档决定要不要 MSAA。 */
 export function webglContextAttributes(attrs, performance = storedPerformanceMode()) {
   return { ...(attrs || {}), antialias: performance ? false : ANTIALIAS_DEFAULT };
 }
 
-if (typeof HTMLCanvasElement !== 'undefined') {
-  const originalGetContext = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function getContextByQuality(type, attrs) {
-    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
-      attrs = webglContextAttributes(attrs);
-    }
-    return originalGetContext.call(this, type, attrs);
-  };
+export function createSceneRenderer(exposure = 1) {
+  const renderer = new THREE.WebGLRenderer(webglContextAttributes());
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = exposure;
+  return renderer;
 }
 
 let pixelCap = storedPerformanceMode() ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT;
@@ -184,8 +183,8 @@ export function createPlaySettings({ withSound = true } = {}) {
     setPixelRatioCap(on ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
     save(state);
   });
-  addNote(panel, '默认可接受约 15% 画质：内部分辨率约为窗口像素的 78%，显示尺寸不变。');
-  addNote(panel, '性能模式把分辨率降到 1 倍，刷新后同时关掉抗锯齿。');
+  addNote(panel, '默认档将像素比限制在 2 以内，再按 78% 渲染，显示尺寸不变。');
+  addNote(panel, '性能模式的像素比上限为 1，刷新后关闭抗锯齿。');
   addNote(panel, '阴影贴图：关（静态世界已烘焙，开它没有可见收益）');
   setPixelRatioCap(state.performance ? PIXEL_RATIO_PERFORMANCE : PIXEL_RATIO_DEFAULT);
   if (withSound) {

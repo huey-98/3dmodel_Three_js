@@ -2,7 +2,7 @@
 
 `3dmodel` 是纯前端的 Three.js 场景项目。没有后端或外部模型文件，几何体、贴图和角色都在浏览器里生成。炙热沙城、核子危机、荒漠迷城和信标测试场共用 `three`，从根目录首页进入，各自可返回首页。
 
-版本 `0.1.0`，`"type": "module"`。运行时依赖是 `three`（`^0.187.0`），开发依赖是 `vite`（`^8.3.8`）。
+版本 `0.1.0`，`"type": "module"`。运行时依赖是 `three`（`^0.187.0`），开发依赖包括 `vite` 和用于浏览器性能采样的 `puppeteer-core`。
 
 ## 运行
 
@@ -20,12 +20,14 @@ npm run dev
 | 荒漠迷城 | `/src/scenes/bazaar/` | 旧街区，可选自由跑图或波次防守 |
 | 信标测试场 | `/src/scenes/defuse-lab/` | A、B 双包点灰盒，单人测试或 3v3 攻守对战 |
 
-生产构建与本地预览：
+运行 `npm test` 执行 Node 测试。生产构建与本地预览可依次运行以下命令。
 
 ```bash
 npm run build
 npm run preview
 ```
+
+预览启动后，在另一个终端运行 `npm run perf`。脚本默认访问本机 4173 端口并采样四个场景的五个静态视点。可用环境变量 `PERF_BASE` 指定预览服务地址，用 `CHROME` 指向 Chrome 或 Edge 可执行文件。采样口径见 [性能记录](../perf/baseline.md)。
 
 `vite.config.js` 自动发现 `src/scenes/<name>/index.html`。首页、三个跑图场景和信标测试场都是独立的构建入口。首页上的信标测试场卡片提供单人测试、3v3 攻方和 3v3 守方三个入口。
 

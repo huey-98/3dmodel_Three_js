@@ -61,6 +61,6 @@ test('大地面压在楼底下的部分丢掉，四周露出来的边还在', ()
     const acz = pos.getZ(i + 2) - pos.getZ(i);
     topArea += Math.abs(abx * acz - acx * abz) / 2;
   }
-  assert.ok(topArea < 400 - 30, `top area ${topArea} should drop tiles under the building`);
-  assert.ok(topArea > 180, `top area ${topArea} should keep the exposed rim`);
+  // 20 米地面切成 5×5 格；只有正中 4×4 格完整落在 8×8 楼体底面内。
+  assert.equal(topArea, 384);
 });

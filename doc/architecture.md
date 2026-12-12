@@ -18,7 +18,7 @@ src/shared/
   perfStats.js             ?stats 性能面板
   mergeStaticMeshes.js     静态网格合批与阴影代理
   hideInternalFaces.js     轴对齐盒子丢掉埋住的内面（炙热沙城与核子危机组装时调用）
-  atlasOcclusion.js        镜头被实心挡体挡住时关掉地下图集切块
+  atlasOcclusion.js        包围盒采样遮挡算法，仅用于对照测试
   atlasMerge.js            2D 图集合批、角色/树冠蒙皮
   bakePointLights.js       把 PointLight 打进图集顶点自发光后移除
   worldTrace.js            只查地图几何的射线助手
@@ -72,9 +72,9 @@ src/scenes/defuse-lab/
 
 ## 渲染约定
 
-三个跑图场景都使用 `WebGLRenderer`，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。输出 sRGB 编码（`sRGBTransferOETF`）改成 Chilliant 三次 sqrt 逼近，避开片元里的 `pow(rgb, 1/2.4)`；中灰误差小于 1e-4。主光是半球光加一盏投影定向光；炙热沙城和荒漠迷城另有一盏不投影的补光定向光。场景入口仍写 `antialias: true`、`shadowMap.enabled = true`、2048 阴影贴图和 `min(devicePixelRatio, 2)`；`playSettings.js` 默认保留 MSAA，`createPerfStats()` / `attachPixelRatioCap()` 把 `shadowMap.enabled` 关掉。`enableShadowProxyOn()` 仍把贴图收到 512×512 并收紧正交阴影相机（代理网格还在，pass 不画）。默认彩色缓冲上限 2，再乘 `INTERNAL_PIXEL_SCALE` 0.78，实际是 `min(devicePixelRatio, 2) * 0.78`（1280×720 视口、DPR 1.5 时绘制缓冲约 1497×842；CSS 画布仍按窗口铺满，呈现尺寸不变）。设置里的「性能模式」默认关，打开后上限降到 1（不再叠乘 0.78），并在下次刷新时关掉 MSAA。设置面板另有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
+四个场景共用 `createSceneRenderer()`，创建 `WebGLRenderer` 时显式传入 MSAA 设置，阴影类型为 `PCFShadowMap`，色调映射为 `ACESFilmicToneMapping`。输出 sRGB 编码采用 Chilliant 三次 sqrt 逼近。三个跑图场景使用半球光和定向光，炙热沙城和荒漠迷城另有一盏补光定向光。阴影贴图默认关闭，场景跳过阴影相机配置和静态代理生成。默认彩色缓冲上限 2，再乘 `INTERNAL_PIXEL_SCALE` 0.78，实际是 `min(devicePixelRatio, 2) * 0.78`（1280×720 视口、DPR 1.5 时绘制缓冲约 1497×842；CSS 画布仍按窗口铺满，呈现尺寸不变）。设置里的「性能模式」默认关，打开后上限降到 1（不再叠乘 0.78），并在下次刷新时关掉 MSAA。设置面板另有一条「阴影贴图：关」说明，没有开关。贴图运行时用 `CanvasTexture` 绘制，颜色贴图使用 `SRGBColorSpace`。帧间隔 `dt` 的上限为 0.05 秒；窗口 `resize` 时更新相机宽高比和渲染尺寸。
 
-世界组装完成后调用 `bakeStaticWorld()`：先把原来会投影的几何合成第 1 层上的阴影代理（树冠和篷布按静止姿态打进代理），再把不同贴图打进一张 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic，并关掉 `toneMapped`（反照率已在 0–1，ACES 几乎看不出差别，但片元矩阵和 RRT 除法在 llvmpipe 上按像素要钱）；镂空、半透明保持 Standard。蒙皮角色走 `std|opaque` FrontSide Standard，不再当镂空双面，避免背面和 `alphaTest` 多填一遍。角色仍走 ACES。MeshBasic 片元在采样图集后把 `atlasEmissive` 加进漫反射（Three 的 MeshBasic 没有 `emissiveMap`），所以灯具自发光和 `bakePointLightsIntoAtlas()` 打进去的室内补光能显示。图集格号在顶点取整，片元用 `texture()` 采样：已关 mip，不必再 `textureGrad` 和 `dFdx`。图集贴图不生成 mip，`minFilter` 是 `LinearFilter`，`anisotropy = 1`：只做 2×2 线性，避开 mip 链和各向异性在 llvmpipe 上的采样成本。标准材质仍走 `totalEmissiveRadiance = vAtlasEmissive`。核子危机和炙热沙城在合批后调用 `bakePointLightsIntoAtlas()`，把点光累加进顶点自发光再从场景移除；荒漠迷城用灯片顶点自发光，不再挂 `PointLight`。不透明管线（`std|opaque` 转成的 MeshBasic）默认再按 48 米 XZ 切块。炙热沙城改为 16 米，并沿 y=0 切开三角形（跨面切开），让视锥和遮挡能裁掉更小的墙地块；已经按 4 米切过的大地面仍按三角形质心进格。核子危机仍按包围盒质心 Y=0 分成地面以上 / 以下。每帧关掉被实心挡体挡住的 `|d` 地下切块；炙热沙城额外关掉射线全部被挡住的 `|u` 切块（采样点全在实心里的上层外墙保留）。核子危机随后只把远景 `atlas:basic|` 再按 48 米切开，厂区切块和阴影代理不再切。荒漠迷城再按未缩放局部 X=18 把静态图集网格和阴影代理切成东西两块（篷布/布帘不切）。炙热沙城的棕榈树冠标 `noMerge`，两棵合成一张网格后由顶点着色器摆动；共享的 `bakePalmBones` 仍会把未跳过的树冠打成蒙皮网格。篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机仍只看第 0 层；定向光的阴影相机同时看第 0 层（角色）和第 1 层（静态世界）。默认开 MSAA。彩色缓冲默认上限 2，再乘 `INTERNAL_PIXEL_SCALE` 0.78。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
+世界组装完成后调用 `bakeStaticWorld()`，将贴图打进保留透明度的 2D 图集，按管线合并彩色网格。静态不透明切块用无光照 MeshBasic，并关掉 `toneMapped`（反照率已在 0–1，ACES 几乎看不出差别，但片元矩阵和 RRT 除法在 llvmpipe 上按像素要钱）；镂空、半透明保持 Standard。蒙皮角色走 `std|opaque` FrontSide Standard，不再当镂空双面，避免背面和 `alphaTest` 多填一遍。角色仍走 ACES。MeshBasic 片元在采样图集后把 `atlasEmissive` 加进漫反射（Three 的 MeshBasic 没有 `emissiveMap`），所以灯具自发光和 `bakePointLightsIntoAtlas()` 打进去的室内补光能显示。图集格号在顶点取整，片元用 `texture()` 采样：已关 mip，不必再 `textureGrad` 和 `dFdx`。图集贴图不生成 mip，`minFilter` 是 `LinearFilter`，`anisotropy = 1`：只做 2×2 线性，避开 mip 链和各向异性在 llvmpipe 上的采样成本。标准材质仍走 `totalEmissiveRadiance = vAtlasEmissive`。核子危机和炙热沙城在合批后调用 `bakePointLightsIntoAtlas()`，把点光累加进顶点自发光再从场景移除；荒漠迷城用灯片顶点自发光，不再挂 `PointLight`。不透明管线（`std|opaque` 转成的 MeshBasic）默认再按 48 米 XZ 切块。炙热沙城改为 16 米，并沿 y=0 切开三角形（跨面切开），便于对较小的墙地块做视锥裁剪；已经按 4 米切过的大地面仍按三角形质心进格。核子危机仍按包围盒质心 Y=0 分成地面以上 / 以下。两个场景在首帧前完成地图组装，所有楼层的切块保持可见。Three.js 按视锥裁剪，墙地遮挡由深度测试处理。核子危机随后只把远景 `atlas:basic|` 再按 48 米切开，厂区切块不再切。荒漠迷城再按未缩放局部 X=18 把静态图集网格切成东西两块（篷布/布帘不切）。炙热沙城的棕榈树冠标 `noMerge`，两棵合成一张网格后由顶点着色器摆动；共享的 `bakePalmBones` 仍会把未跳过的树冠打成蒙皮网格。篷布和布帘仍逐顶点摆动，但打进同一张图集网格。主相机只看第 0 层。默认开 MSAA。彩色缓冲默认上限 2，再乘 `INTERNAL_PIXEL_SCALE` 0.78。阴影贴图 pass 默认关。碰撞仍用 AABB，不读这些合并后的网格。
 
 ## 性能面板
 

@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ShaderLib, ShaderChunk } from 'three';
-import { atlasMergeStatic, buildAtlasTexture } from '../src/shared/atlasMerge.js';
+import { atlasMergeMeshes, atlasMergeStatic, buildAtlasTexture } from '../src/shared/atlasMerge.js';
 import { bakePointLightsIntoAtlas } from '../src/shared/bakePointLights.js';
 import {
   ANTIALIAS_DEFAULT,
+  INTERNAL_PIXEL_SCALE,
   PIXEL_RATIO_DEFAULT,
   PIXEL_RATIO_PERFORMANCE,
   webglContextAttributes,
@@ -49,9 +50,9 @@ test('默认按设备像素比渲染（上限 2）并开 MSAA；性能档上限 
   assert.equal(PIXEL_RATIO_DEFAULT, 2);
   assert.equal(PIXEL_RATIO_PERFORMANCE, 1);
   assert.equal(ANTIALIAS_DEFAULT, true);
-  // 1280×720 视口、devicePixelRatio 1.5 时绘制缓冲是 1920×1080
-  assert.equal(Math.floor(1280 * Math.min(1.5, PIXEL_RATIO_DEFAULT)), 1920);
-  assert.equal(Math.floor(720 * Math.min(1.5, PIXEL_RATIO_DEFAULT)), 1080);
+  const ratio = Math.min(1.5, PIXEL_RATIO_DEFAULT) * INTERNAL_PIXEL_SCALE;
+  assert.equal(Math.floor(1280 * ratio), 1497);
+  assert.equal(Math.floor(720 * ratio), 842);
   assert.deepEqual(
     webglContextAttributes({ antialias: true, alpha: true }),
     { antialias: true, alpha: true },
@@ -106,6 +107,45 @@ test('图集贴图不生成 mip，minFilter 只做线性', () => {
   assert.equal(tex.anisotropy, 1);
   assert.equal(tex.minFilter, THREE.LinearFilter);
   assert.equal(tex.generateMipmaps, false);
+});
+
+test('图集保留透明和半透明像素，空贴图使用白格', (t) => {
+  const previous = globalThis.document;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
+  });
+  globalThis.document = {
+    createElement() {
+      let alpha = 0;
+      return { getContext: () => ({
+        translate() {}, scale() {}, save() {}, restore() {},
+        fillRect() { alpha = 255; },
+        drawImage(image) { alpha += (255 - alpha) * image.alpha / 255; },
+        getImageData() { return { data: new Uint8ClampedArray([20, 50, 90, alpha]) }; },
+      }) };
+    },
+  };
+  const atlas = buildAtlasTexture([null, { image: { alpha: 0 } }, { image: { alpha: 128 } }], 1);
+  assert.deepEqual([...atlas.image.data.slice(0, 4)], [255, 255, 255, 255]);
+  assert.equal(atlas.image.data[7], 0);
+  assert.equal(atlas.image.data[11], 128);
+});
+
+test('默认合批不保留源网格和顶点基准，显式采集时基准独立于合并结果', () => {
+  for (const collectRanges of [false, true]) {
+    const root = new THREE.Group();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    root.add(mesh);
+    const result = atlasMergeMeshes(root, [mesh], collectRanges ? { collectRanges } : {});
+    assert.equal(result.ranges.length, Number(collectRanges));
+    if (collectRanges) {
+      const base = result.ranges[0].base;
+      const initial = base[1];
+      result.meshes[0].geometry.attributes.position.setY(0, initial + 1);
+      assert.equal(base[1], initial);
+    }
+  }
 });
 
 test('镂空 Standard 图集仍把 atlasEmissive 写进 totalEmissiveRadiance', () => {

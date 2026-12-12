@@ -102,7 +102,19 @@ test('freezeStaticMatrices 跳过 dynamicTransform', () => {
   assert.equal(moving.matrixAutoUpdate, true);
 });
 
-test('阴影代理合并投射体并关掉原网格的 castShadow', () => {
+test('默认烘焙跳过阴影代理，保留彩色合批', () => {
+  const root = new THREE.Group();
+  for (let i = 0; i < 2; i++) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+    box.castShadow = true;
+    root.add(box);
+  }
+  assert.equal(bakeStaticWorld(root).shadow, null);
+  assert.equal(root.getObjectByName('shadowProxy'), undefined);
+  assert.equal(meshCount(root), 1);
+});
+
+test('显式开启的阴影代理合并投射体并关掉原网格的 castShadow', () => {
   const root = new THREE.Group();
   const red = new THREE.MeshStandardMaterial({ color: 0x883333 });
   const blue = new THREE.MeshStandardMaterial({ color: 0x334488 });
@@ -115,7 +127,7 @@ test('阴影代理合并投射体并关掉原网格的 castShadow', () => {
     b.castShadow = true;
     root.add(a, b);
   }
-  bakeStaticWorld(root);
+  bakeStaticWorld(root, undefined, { shadowProxy: true });
   const proxy = root.getObjectByName('shadowProxy');
   assert.ok(proxy);
   assert.equal(proxy.layers.mask, 1 << SHADOW_PROXY_LAYER);

@@ -41,6 +41,21 @@ test('Dust2 bot navigation connects every team spawn to both planting sites and 
   assert.equal(navigation.canWalk(lowerLane, slopeLip), false, 'the downhill shortcut must not allow stepping up the same lip');
 });
 
+test('Dust2 time-sliced navigation preserves routes and yields during construction', async () => {
+  const { world, createDust2Navigation, DUST2_TEAM_SPAWNS, DUST2_SITES } = await loadDust2WorldForTest();
+  const { createDust2NavigationAsync } = await import('../src/scenes/dust2/navigation.js');
+  const sync = createDust2Navigation(world);
+  let yields = 0;
+  const sliced = await createDust2NavigationAsync(world, { batchSize: 2, yieldToMain: async () => { yields++; } });
+  assert.ok(yields > 1, 'the async builder should yield between batches');
+  for (const spawn of Object.values(DUST2_TEAM_SPAWNS).flat()) {
+    for (const site of Object.values(DUST2_SITES)) {
+      assert.deepEqual(sliced.findPath(spawn, site.center), sync.findPath(spawn, site.center));
+    }
+  }
+  await assert.rejects(createDust2NavigationAsync(world, { batchSize: 0 }), RangeError);
+});
+
 test('Dust2 墙地按 16 米切块，MeshBasic 远景合成一张', async () => {
   const { world } = await loadDust2WorldForTest();
   const opaque = [];

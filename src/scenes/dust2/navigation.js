@@ -6,10 +6,11 @@ const RADIUS = PERSON_R;
 const MAX_NAV_STEP_UP = STEP_UP + 0.06;
 const MAX_NAV_STEP_DOWN = 0.58;
 const MAX_CACHE_ENTRIES = 512;
+const MAX_CANDIDATE_RANGES = 2048;
 const MAX_SMOOTH_DISTANCE = 8;
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-export function createDust2Navigation(world) {
+function* buildDust2Navigation(world) {
   const bounds = world.platforms.reduce((b, p) => ({
     minX: Math.min(b.minX, p.minX), maxX: Math.max(b.maxX, p.maxX),
     minZ: Math.min(b.minZ, p.minZ), maxZ: Math.max(b.maxZ, p.maxZ),
@@ -21,7 +22,9 @@ export function createDust2Navigation(world) {
   const nodes = new Map();
   const buckets = new Map();
   const pathCache = new Map();
-  const cellKey = (ix, iz) => `${ix},${iz}`;
+  // Navigation coordinates are bounded to the map, so a row-major integer is
+  // a safe, allocation-free key for every sampled cell.
+  const cellKey = (ix, iz) => ix < 0 || iz < 0 || ix >= nx || iz >= nz ? -1 : iz * nx + ix;
   const nodeKey = (ix, iz, y) => `${ix},${iz},${Math.round(y * 10)}`;
   // Align samples on half-meter coordinates so the real 1 m A-door leaf gap
   // has a center sample; a half-cell offset can miss that narrow passage.
@@ -31,21 +34,51 @@ export function createDust2Navigation(world) {
   // thousands of points, so index colliders in coarse spatial buckets once.
   const BIN = 4;
   const platformBins = new Map(); const solidBins = new Map();
+  const colliderBounds = world.platforms.concat(world.solids).reduce((b, item) => ({
+    minX: Math.min(b.minX, item.minX), maxX: Math.max(b.maxX, item.maxX),
+    minZ: Math.min(b.minZ, item.minZ), maxZ: Math.max(b.maxZ, item.maxZ),
+  }), { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
+  const binX0 = Math.floor(colliderBounds.minX / BIN); const binZ0 = Math.floor(colliderBounds.minZ / BIN);
+  const binWidth = Math.ceil(colliderBounds.maxX / BIN) - binX0 + 1;
+  const binHeight = Math.ceil(colliderBounds.maxZ / BIN) - binZ0 + 1;
+  const binKey = (bx, bz) => {
+    const ix = bx - binX0; const iz = bz - binZ0;
+    return ix < 0 || iz < 0 || ix >= binWidth || iz >= binHeight ? -1 : iz * binWidth + ix;
+  };
   const addToBins = (items, bins) => {
     for (const item of items) {
       const bx0 = Math.floor(item.minX / BIN); const bx1 = Math.floor(item.maxX / BIN);
       const bz0 = Math.floor(item.minZ / BIN); const bz1 = Math.floor(item.maxZ / BIN);
       for (let bz = bz0; bz <= bz1; bz++) for (let bx = bx0; bx <= bx1; bx++) {
-        const key = `${bx},${bz}`; if (!bins.has(key)) bins.set(key, []); bins.get(key).push(item);
+        const key = binKey(bx, bz); if (key < 0) continue;
+        if (!bins.has(key)) bins.set(key, []); bins.get(key).push(item);
       }
     }
   };
   addToBins(world.platforms, platformBins); addToBins(world.solids, solidBins);
+  const candidateRangeCache = new Map();
   const candidates = (bins, x, z, r) => {
+    const bx0 = Math.floor((x - r) / BIN); const bx1 = Math.floor((x + r) / BIN);
+    const bz0 = Math.floor((z - r) / BIN); const bz1 = Math.floor((z + r) / BIN);
+    const base = binKey(bx0, bz0);
+    const category = bins === platformBins ? 0 : 1;
+    // The fixed player radius spans at most two 4 m bins per axis. Encode the
+    // lower-left bin and the two crossing bits without allocating a string.
+    const cacheKey = base < 0 ? -1 : base * 8 + (bx1 - bx0) * 4 + (bz1 - bz0) * 2 + category;
+    const cached = cacheKey >= 0 ? candidateRangeCache.get(cacheKey) : undefined;
+    if (cached) return cached;
     const result = [];
-    for (let bz = Math.floor((z - r) / BIN); bz <= Math.floor((z + r) / BIN); bz++)
-      for (let bx = Math.floor((x - r) / BIN); bx <= Math.floor((x + r) / BIN); bx++)
-        result.push(...(bins.get(`${bx},${bz}`) || []));
+    for (let bz = bz0; bz <= bz1; bz++)
+      for (let bx = bx0; bx <= bx1; bx++) {
+        const key = binKey(bx, bz);
+        const list = key < 0 ? undefined : bins.get(key);
+        if (list) for (const item of list) result.push(item);
+      }
+    // FIFO bound: the map is local to one build and cannot grow with queries.
+    if (cacheKey >= 0) {
+      if (candidateRangeCache.size >= MAX_CANDIDATE_RANGES) candidateRangeCache.delete(candidateRangeCache.keys().next().value);
+      candidateRangeCache.set(cacheKey, result);
+    }
     return result;
   };
   const overlaps = (x, z, box, r) => x > box.minX - r && x < box.maxX + r && z > box.minZ - r && z < box.maxZ + r;
@@ -69,9 +102,11 @@ export function createDust2Navigation(world) {
     return false;
   };
 
+  let buildWork = 0;
   // Enumerate every distinct support height at a cell; this preserves bridges and
   // indoor floors that overlap in X/Z. Route edges still require physics clearance.
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
+    if (++buildWork % 256 === 0) yield;
     const { x, z } = xy(ix, iz);
     const tops = new Set();
     for (const p of candidates(platformBins, x, z, RADIUS)) {
@@ -111,6 +146,7 @@ export function createDust2Navigation(world) {
   };
 
   for (const node of nodes.values()) {
+    if (++buildWork % 256 === 0) yield;
     for (const [dx, dz] of DIRECTIONS) {
       const list = buckets.get(cellKey(node.ix + dx, node.iz + dz));
       if (!list) continue;
@@ -287,4 +323,27 @@ export function createDust2Navigation(world) {
   }
 
   return { findPath, canWalk, pathCost, groundPosition };
+}
+
+// Keep the existing eager API for callers that need an immediate graph.
+export function createDust2Navigation(world) {
+  const build = buildDust2Navigation(world);
+  let step = build.next();
+  while (!step.done) step = build.next();
+  return step.value;
+}
+
+// Async counterpart for browser startup. The graph is built in bounded batches
+// and yields to the event loop so the loading screen can paint and respond.
+export async function createDust2NavigationAsync(world, { batchSize = 4, yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0)) } = {}) {
+  if (!Number.isInteger(batchSize) || batchSize < 1) throw new RangeError('batchSize must be a positive integer');
+  const build = buildDust2Navigation(world);
+  let step;
+  do {
+    for (let i = 0; i < batchSize; i++) {
+      step = build.next();
+      if (step.done) return step.value;
+    }
+    await yieldToMain();
+  } while (true);
 }

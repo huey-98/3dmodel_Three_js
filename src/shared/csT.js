@@ -345,7 +345,7 @@ function createMaterials() {
   return materials;
 }
 
-export function createCsT({ armed = false } = {}) {
+export function createCsT({ armed = false, atlasCache = null } = {}) {
   const group = new THREE.Group();
   group.scale.setScalar(CHAR_SCALE);
   const rig = new THREE.Group();
@@ -371,7 +371,7 @@ export function createCsT({ armed = false } = {}) {
   let aimPitch = 0;
   let kick = 0;
 
-  const skin = bakeRiggedCharacter(group);
+  const skin = bakeRiggedCharacter(group, { atlasCache });
 
   function update(dt, moving = false) {
     time += dt;
@@ -406,6 +406,27 @@ export function createCsT({ armed = false } = {}) {
     aimPitch = THREE.MathUtils.clamp(value, -0.45, 0.5);
   }
 
+  function resetAnimation() {
+    phase = 0;
+    swing = 0;
+    time = 0;
+    aimPitch = 0;
+    kick = 0;
+    legL.hip.rotation.set(0, 0, 0);
+    legR.hip.rotation.set(0, 0, 0);
+    legL.knee.rotation.set(0, 0, 0);
+    legR.knee.rotation.set(0, 0, 0);
+    legL.ankle.rotation.set(0, 0, 0);
+    legR.ankle.rotation.set(0, 0, 0);
+    chest.position.y = 0;
+    chest.rotation.y = 0;
+    if (pistol) {
+      pistol.weapon.rotation.x = 0.28;
+      pistol.weapon.position.z = 0.28;
+    }
+    if (skin) skin.update();
+  }
+
   function recoil() {
     kick = 1;
   }
@@ -423,6 +444,7 @@ export function createCsT({ armed = false } = {}) {
   return {
     group,
     update,
+    resetAnimation,
     setAimPitch,
     recoil,
     muzzleWorld,
@@ -434,6 +456,7 @@ export function createCsT({ armed = false } = {}) {
     legR,
     arms,
     pistol,
+    skin,
   };
 }
 

@@ -8,7 +8,7 @@ import { createDust2BombVisual } from './bombVisual.js';
 import { createDust2Combat } from './combat.js';
 import { DUST2_ROSTER, DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
 import { matchClockDelta, matchHoldInterrupted } from './matchClock.js';
-import { createDust2Navigation } from './navigation.js';
+import { createDust2NavigationAsync } from './navigation.js';
 import { blockedAt, groundAt } from './physics.js';
 
 const SIDE_LABEL = { attack: '匪方', defense: '警方' };
@@ -57,6 +57,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   let radarWait = 0;
   let blastView = 0;
   let lastVitals = '';
+  let disposed = false;
 
   const rules = createDust2Bomb({
     sites: DUST2_SITES,
@@ -132,10 +133,10 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
     }
   }
 
-  function resetActors() {
+  function resetActors({ resetCombat = true } = {}) {
     clearInput();
     floorByActor.clear();
-    combat.reset(side);
+    if (resetCombat) combat.reset(side);
     viewedId = null;
     chooseView();
     repositionPlayer(player());
@@ -183,17 +184,19 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
     else takeOver();
   }
 
-  ui.attack.addEventListener('click', () => begin('attack'));
-  ui.defense.addEventListener('click', () => begin('defense'));
-  ui.primary.addEventListener('click', onPrimary);
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  ui.attack.addEventListener('click', () => begin('attack'), options);
+  ui.defense.addEventListener('click', () => begin('defense'), options);
+  ui.primary.addEventListener('click', onPrimary, options);
   domElement.addEventListener('click', () => {
     if (started && rules.getState().phase !== 'ended') requestControl();
-  });
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', (event) => { if (event.code === 'KeyE') holdingE = false; });
-  addEventListener('blur', clearInput);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
-  document.addEventListener('pointerlockchange', () => { if (!hasLock()) clearInput(); });
+  }, options);
+  addEventListener('keydown', onKeyDown, options);
+  addEventListener('keyup', (event) => { if (event.code === 'KeyE') holdingE = false; }, options);
+  addEventListener('blur', clearInput, options);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); }, options);
+  document.addEventListener('pointerlockchange', () => { if (!hasLock()) clearInput(); }, options);
 
   function objective(state) {
     if (!started) return '';
@@ -261,6 +264,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   }
 
   function update(dt, frameTime, motion) {
+    if (disposed) return;
     blastView = Math.max(0, blastView - dt);
     if (started && !document.hidden) {
       const previous = rules.getState();
@@ -318,15 +322,29 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   legend.hidden = false;
   ui.menu.hidden = false;
   // Provide a frame for the radar and loading message before building navigation.
-  requestAnimationFrame(() => setTimeout(() => {
-    const navigation = createDust2Navigation(world);
+  requestAnimationFrame(() => setTimeout(async () => {
+    if (disposed) return;
+    const navigation = await createDust2NavigationAsync(world);
+    if (disposed) return;
     combat = createDust2Combat({ world, navigation, scene, sites: DUST2_SITES, teamSpawns: DUST2_TEAM_SPAWNS, traceWorld });
-    resetActors();
+    resetActors({ resetCombat: false });
     ui.attack.disabled = ui.defense.disabled = false;
     if (new URLSearchParams(location.search).has('stats')) {
       window.__dust2Match = { combat, navigation, rules, world, camera, bombVisual: visual.group, getViewedId: () => viewedId };
     }
   }, 0));
 
-  return { update, syncPlayer, viewActor, player, canMove, applyRecoil: gun.kick, renderWeapon: () => gun.render(renderer) };
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    combat?.dispose();
+    gun.dispose();
+    visual.dispose?.();
+    listeners.abort();
+  }
+  addEventListener('pagehide', (event) => {
+    if (!event.persisted) dispose();
+  }, options);
+
+  return { update, syncPlayer, viewActor, player, canMove, applyRecoil: gun.kick, renderWeapon: () => gun.render(renderer), dispose };
 }

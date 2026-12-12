@@ -69,9 +69,11 @@ export const FLOORS = [
   ground(-16, -8, 40, 44, 'yard', true),
   ground(-8, 22, 40, 44, 'yard', true),
   ground(-16, 26, 44, 66, 'yard', true),
-  ground(-16, -4, 2, 14, 'panel'),
-  ground(-4, 5, 2, 14, 'panel'),
-  ground(5, 15, 2, 12, 'panel'),
+  ground(-16, -4, 2, 14, 'hallTile'),
+  ground(-4, 5, 2, 14, 'hallTile'),
+  ground(5, 10, 2, 8, 'hallTile'),
+  ground(5, 15, 8, 12, 'hallTile'),
+  ground(10, 15, 2, 8, 'concrete'),
   ground(15, 22, 2, 8, 'concrete'),
   ground(22, 32, 2, 12, 'panel'),
   ground(-4, 6, 14, 22, 'panel'),
@@ -133,10 +135,9 @@ export const FLOORS = [
   deck(-16, -8, 14, 24, MEZZ_Y, 'concrete', 4),
   deck(-15, -8, 24, 26, MEZZ_Y, 'concrete', 4),
   deck(-8, -4, 14, 19, MEZZ_Y, 'concrete', 4),
-  deck(-16, -4, 2, 14, MEZZ_Y, 'panel', 4),
-  deck(-4, 4, 2, 14, MEZZ_Y, 'panel', 4),
-  deck(4, 5, 2, 12, MEZZ_Y, 'panel', 4),
-  deck(5, 15, 2, 8, MEZZ_Y, 'panel', 4),
+  deck(-16, 4, 2, 14, MEZZ_Y, 'hallTile', 4),
+  deck(4, 8, 2, 12, MEZZ_Y, 'hallTile', 4),
+  deck(8, 15, 2, 8, MEZZ_Y, 'hallTile', 4),
   // 匪家楼梯顶端接到屋顶西缘，北侧用这块板接上，不再对着虚空
   deck(-23, -15, 24, 26, MEZZ_Y, 'metal', 4),
   deck(SILO_X0, SILO_X1, SILO_Z0, SILO_Z1, MEZZ_Y, 'metal', 4),
@@ -222,9 +223,11 @@ export const LADDERS = [
   { x: 42, z: 16.85, x0: 40.9, x1: 43.1, z0: 15.35, z1: 17.21, bottom: FLOOR_Y, top: MEZZ_Y, exitX: 42, exitZ: 15.05, yaw: Math.PI },
 ];
 
+export const WEST_RAMP = { x0: 10, x1: 14, z0: -18, z1: 2, from: FLOOR_Y, to: RAMP_ENTRY_Y, dir: '-z', kind: 'concrete', base: B_Y };
+
 export const RAMPS = [
-  // 三楼下和对面控制室各沿北向缓坡到汇合处。
-  { x0: 10, x1: 14, z0: -18, z1: 2, from: FLOOR_Y, to: RAMP_ENTRY_Y, dir: '-z', kind: 'concrete', base: B_Y },
+  // 三楼下和对面铁板西门各沿北向缓坡到汇合处。
+  WEST_RAMP,
   { x0: 24, x1: 27, z0: -18, z1: 2, from: FLOOR_Y, to: RAMP_ENTRY_Y, dir: '-z', kind: 'concrete', base: B_Y },
   // 两段主坡都向南下降，中间有三米长的 h 平台。
   { x0: 16, x1: 21, z0: -18, z1: -6, from: RAMP_ENTRY_Y, to: LOWER_H, dir: 'z', kind: 'hazard', base: B_Y },
@@ -273,6 +276,24 @@ const HEAVEN_RAIL = { bottom: MEZZ_Y, top: MEZZ_Y + 1.05, kind: 'rail', thick: 0
 const BRIDGE_RAIL = { bottom: BRIDGE_Y, top: BRIDGE_Y + 1.05, kind: 'rail', thick: 0.12 };
 const SKIN = { bottom: VOID_Y, top: 8, kind: 'concrete', thick: 0.7 };
 
+// 面向东，从售货机房穿门进奖杯房，左转向北进红廊，右转向东出铁板西门。
+// 门洞、门楣、装饰共用同一组边界。axis 表示墙体延伸方向。
+export const RAMP_DOORS = [
+  { axis: 'x', at: 14, from: -16, to: -4, gap: [-13.2, -9.6] },
+  { axis: 'z', at: -4, from: 2.6, to: 14, gap: [9.6, 12.4] },
+  { axis: 'x', at: 8, from: -3.4, to: 5.6, gap: [-1.6, 1.2] },
+  { axis: 'z', at: 9.4, from: 2.6, to: 8, gap: [3.6, 6.4] },
+];
+export const RAMP_DOOR_HEIGHT = 2.8;
+
+function rampDoorWall({ axis, at, from, to, gap }) {
+  const wall = axis === 'x' ? alongX : alongZ;
+  return [
+    ...wall(at, from, to, [gap], G),
+    ...wall(at, gap[0], gap[1], [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
+  ];
+}
+
 export const WALLS = [
   ...alongZ(-38, 26, 66, [], SKIN),
   ...alongZ(49.3, 2, 66, [], SKIN),
@@ -300,10 +321,14 @@ export const WALLS = [
   // 南侧铁皮有网格、原先没有碰撞，人能从屋里穿出去
   ...alongX(31.4, -4, 6, [], LOW),
   // 吱吱北侧封到 A 厅西墙，北面绕行进不了包点
-  ...alongX(14, -16, -4, [[-13.2, -9.6]], G),
+  ...RAMP_DOORS.flatMap(rampDoorWall),
   ...alongX(14, -4, 6, [], LOW),
-  ...alongZ(-4, 2, 14, [[4, 7.4]], G),
-  ...alongZ(5, 2, 12, [[3.2, 6.6]], G),
+  // 奖杯房东墙封到吱吱，控制台退到红廊南侧凹室，不能横穿到铁板。
+  ...alongZ(5, 8.6, 14, [], G),
+  ...alongX(8, 9.4, 15, [], G),
+  ...alongZ(15, 8, 12, [], G),
+  // 从北向南看，右手西墙一直延伸到红廊出口。
+  ...alongZ(9.4, -22, 2, [], { bottom: RAMP_ENTRY_Y, top: 4, kind: 'panel' }),
   ...alongZ(15, 2, 8, [[3.2, 6.6]], G),
   ...alongZ(22, 2, 8, [[3.2, 6.6]], G),
   // A 厅北墙和东墙。东墙封住原来地狱进包点的门
@@ -414,7 +439,11 @@ export const ROOMS = [
   { x0: -4, x1: 6, z0: 22, z1: 32, y0: 0, y1: 4.0 },
   { x0: -4, x1: 6, z0: 14, z1: 22, y0: 0, y1: 4.0 },
   { x0: 26, x1: 38, z0: 44, z1: 56, y0: 0, y1: 4 },
-  { x0: 5, x1: 15, z0: 2, z1: 12, y0: 0, y1: 4 },
+  { x0: -15.4, x1: -4, z0: 2.6, z1: 14.6, y0: 0, y1: 4 },
+  { x0: -4, x1: 5, z0: 8, z1: 14, y0: 0, y1: 4 },
+  { x0: -3.4, x1: 10, z0: 2.6, z1: 8.6, y0: 0, y1: 4 },
+  { x0: 5.6, x1: 15, z0: 8, z1: 12, y0: 0, y1: 4 },
+  { x0: 9.4, x1: 15, z0: 2, z1: 8, y0: 0, y1: 4 },
   { x0: 20.1, x1: 31.9, z0: 12.1, z1: 29.9, y0: 0, y1: 13.2 },
   { x0: 8, x1: 22, z0: 8, z1: 23, y0: B_Y, y1: -0.6 },
   { x0: 2, x1: 8, z0: 20, z1: 30, y0: B_Y, y1: -0.6 },
@@ -431,6 +460,9 @@ export const SPAWNS = {
   garage: { x: 32, y: 0, z: 50, yaw: -Math.PI / 2, label: '车库' },
   secret: { x: 28.8, y: 0, z: 59.5, yaw: Math.PI / 2, label: '密道' },
   lobby: { x: -10, y: 0, z: 34, yaw: Math.PI / 2, label: '大厅' },
+  vending: { x: -9, y: 0, z: 11, yaw: Math.PI / 2, label: '售货机' },
+  trophy: { x: -0.2, y: 0, z: 11, yaw: Math.PI, label: '奖杯房' },
+  rampWest: { x: 12, y: -0.12, z: -2, yaw: 0, label: '铁板西门' },
   a: { x: 12, y: 0, z: 23, yaw: Math.PI, label: 'A 包点' },
   ct: { x: 43.2, y: 0, z: 25.8, yaw: -Math.PI / 2, label: '警家' },
   ramp: { x: 18.5, y: -3.93, z: -8, yaw: 0, label: '斜坡' },
@@ -454,8 +486,10 @@ export const ZONES = [
   { name: '吱吱', x0: -4, x1: 6, z0: 14, z1: 22, y0: -0.5, y1: 1.6 },
   { name: 'Mini', x0: 6, x1: 20, z0: 32, z1: 39, y0: -0.5, y1: 2.4 },
   { name: '售货机', x0: -16, x1: -4, z0: 2, z1: 14, y0: -0.5, y1: 1.6 },
-  { name: '奖杯房', x0: -4, x1: 5, z0: 2, z1: 14, y0: -0.5, y1: 1.6 },
-  { name: '控制室', x0: 5, x1: 15, z0: 2, z1: 12, y0: -0.5, y1: 1.6 },
+  { name: '奖杯房', x0: -4, x1: 5.6, z0: 8, z1: 14, y0: -0.5, y1: 1.6 },
+  { name: '铁板红廊', x0: -4, x1: 9.4, z0: 2, z1: 8, y0: -0.5, y1: 1.6 },
+  { name: '控制室', x0: 5.6, x1: 15, z0: 8, z1: 12, y0: -0.5, y1: 1.6 },
+  { name: '铁板西门', x0: 9.4, x1: 15, z0: -18, z1: 8, y0: -1, y1: 1.6 },
   { name: '斜坡', x0: 16, x1: 28, z0: -18, z1: 2, y0: -9.6, y1: 0.3 },
   { name: '行政', x0: 22, x1: 32, z0: 2, z1: 12, y0: -0.5, y1: 1.6 },
   { name: '三楼下', x0: 20, x1: 32, z0: 12, z1: 30, y0: -0.5, y1: 1.6 },

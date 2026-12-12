@@ -13,7 +13,7 @@ function shouldSkip(mesh, skip) {
   return false;
 }
 
-/** 2D 图集单格边长。源 Canvas 更大时缩小，凭 mipmap 和顶点色保外观。 */
+/** 2D 图集单格边长。源 Canvas 更大时缩小。 */
 export const ATLAS_TILE = 256;
 /** 静态不透明图集按根节点局部 XZ 切块，让视锥能裁掉屏幕外的块。 */
 export const ATLAS_CHUNK = 48;
@@ -76,29 +76,22 @@ function collectMeshes(root, skip, extraFilter) {
 }
 
 function copyLayer(tex, size) {
-  const data = new Uint8Array(size * size * 4);
-  data.fill(255);
-  if (!tex || !tex.image || typeof document === 'undefined') return data;
+  if (!tex?.image || typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return data;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, size, size);
-  ctx.save();
+  if (!ctx) return null;
+  // 新画布保持透明。先填白会把镂空和半透明像素合成不透明背景。
   // DataTexture.flipY 为 false；CanvasTexture 上传时会翻 Y。这里预先翻过来对齐 UV。
   ctx.translate(0, size);
   ctx.scale(1, -1);
   try {
     ctx.drawImage(tex.image, 0, 0, size, size);
   } catch {
-    ctx.restore();
-    return data;
+    return null;
   }
-  ctx.restore();
-  data.set(ctx.getImageData(0, 0, size, size).data);
-  return data;
+  return ctx.getImageData(0, 0, size, size).data;
 }
 
 /** 把多张贴图打进一张 2D DataTexture。llvmpipe 上 sampler2D 比纹理数组便宜。 */
@@ -113,6 +106,7 @@ export function buildAtlasTexture(textures, tileSize = ATLAS_TILE) {
   data.fill(255);
   for (let i = 0; i < count; i += 1) {
     const tile = copyLayer(list[i], tileSize);
+    if (!tile) continue; // 无贴图或无法读取时沿用白格，让顶点颜色生效。
     const col = i % cols;
     const row = Math.floor(i / cols);
     for (let y = 0; y < tileSize; y += 1) {
@@ -530,7 +524,7 @@ function clipTriAtY(a, b, c, y) {
 
 /**
  * 沿 y 平面切开三角形：全部在平面下的进 below，跨面的切开。
- * 这样 |d 切块的包围盒不会戳到地面以上，遮挡测试才能把地下室整块关掉。
+ * 让上下层各自有紧凑的包围盒，便于视锥裁剪。
  */
 export function splitGeometryByYPlane(geometry, y) {
   const pos = geometry.getAttribute('position');
@@ -596,12 +590,20 @@ export function atlasMergeMeshes(root, meshes, {
   chunkSize = 0,
   ySplitAt = null,
   ySplitPlane = false,
+  collectRanges = false,
+  atlasCache,
 } = {}) {
   if (!meshes.length) return { meshes: [], ranges: [] };
 
   root.updateMatrixWorld(true);
   const { textures, indexOf } = collectMaps(meshes);
-  const atlasTex = buildAtlasTexture(textures);
+  // 格号由贴图顺序决定。相同角色共享像素数据，骨骼 uniform 仍由每个实例独立创建。
+  const cacheKey = atlasCache && [...indexOf.keys()].join('|');
+  let atlasTex = atlasCache?.get(cacheKey);
+  if (!atlasTex) {
+    atlasTex = buildAtlasTexture(textures);
+    atlasCache?.set(cacheKey, atlasTex);
+  }
 
   const bones = [];
   const boneIndexOf = new Map();
@@ -725,14 +727,12 @@ export function atlasMergeMeshes(root, meshes, {
     let start = 0;
     const clones = [];
     for (const item of bucket.items) {
-      ranges.push({
-        source: item.source,
-        key: bucket.key,
-        start,
-        count: item.cloned.getAttribute('position').count,
-        base: Float32Array.from(item.cloned.getAttribute('position').array),
-      });
-      start += item.cloned.getAttribute('position').count;
+      if (collectRanges) {
+        const position = item.cloned.getAttribute('position');
+        // mergeGeometries 会生成独立缓冲，原位置数组正好可作为动画基准。
+        ranges.push({ source: item.source, key: bucket.key, start, count: position.count, base: position.array });
+        start += position.count;
+      }
       clones.push(item.cloned);
     }
     const merged = mergeGeometries(clones, false);
@@ -800,7 +800,7 @@ export function atlasMergeStatic(root, {
 }
 
 /** 角色：每个关节网格绑一根骨骼，整个人合成一张不透明 FrontSide 图集网格。 */
-export function bakeRiggedCharacter(root) {
+export function bakeRiggedCharacter(root, { atlasCache } = {}) {
   if (!root) return null;
   const meshes = [];
   root.traverse((obj) => {
@@ -814,6 +814,7 @@ export function bakeRiggedCharacter(root) {
     skinned: true,
     boneOf: (mesh) => mesh.parent || root,
     receiveShadow: false,
+    atlasCache,
   });
   return result.update ? { update: result.update, mesh: result.meshes[0], bones: result.bones } : null;
 }
@@ -881,6 +882,7 @@ export function bakeVertexAnimated(root, animated) {
   const result = atlasMergeMeshes(root, meshes, {
     forceKey: 'std|cutout',
     receiveShadow: true,
+    collectRanges: true,
   });
   const bySource = new Map(result.ranges.map((range) => [range.source, range]));
   for (const entry of expanded) {

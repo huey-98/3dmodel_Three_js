@@ -60,37 +60,16 @@ function approachSite({ x, y, z }) {
   return null;
 }
 
-function actorMaterialTint(group, side) {
-  const tint = new THREE.Color(TEAM_COLORS[side]);
-  const replacements = new Map();
-  group.traverse((obj) => {
-    if (!obj.isMesh || !obj.material?.color) return;
-    const original = obj.material;
-    if (!replacements.has(original)) {
-      const replacement = original.clone();
-      replacement.color.lerp(tint, 0.16);
-      replacements.set(original, replacement);
-      original.dispose();
-    }
-    obj.material = replacements.get(original);
-  });
-}
-
-function makeActor(scene, side, slot, spawn, rng, createVisual) {
+function makeActor(scene, side, slot, createVisual, atlasCache) {
   const id = `${side}-${slot}`;
-  const body = createVisual({ armed: true, side, slot });
+  const body = createVisual({ armed: true, side, slot, atlasCache });
   const group = body.group;
-  actorMaterialTint(group, side);
+  const tint = new THREE.Color(TEAM_COLORS[side]);
+  const skinMaterial = body.skin?.mesh?.material;
+  if (skinMaterial?.color) skinMaterial.color.lerp(tint, 0.16);
   scene.add(group);
   return {
-    id, side, slot, hp: MAX_HP, maxHp: MAX_HP, alive: true,
-    position: new THREE.Vector3(spawn.x, spawn.y ?? 0, spawn.z), yaw: spawn.yaw ?? 0,
-    pitch: 0, grounded: true, controlled: false, holding: false, role: '',
-    order: null, path: null, nextWaypoint: 0, retryIn: 0, blockedFor: 0,
-    reaction: BOT_REACTION + slot * 0.035, cooldown: slot * 0.14,
-    flash: 0, flashLit: false,
-    senseIn: rng() * 0.04 + (slot - 1) * 0.04 + (side === 'defense' ? 0.02 : 0),
-    targetId: null, hitBearing: null, visual: body, group,
+    id, side, slot, position: new THREE.Vector3(), visual: body, group,
   };
 }
 
@@ -113,6 +92,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   const aimDir = new THREE.Vector3();
   const interactionScratch = [];
   const aliveIds = [];
+  const atlasCache = new Map();
   const siteMap = Object.fromEntries(Object.entries(DUST2_SITES).map(([id, site]) => [id, sites[id] ?? site]));
   // Tactical lanes are scene-local; centers and bounds come from matchLayout.js.
   const tactical = {
@@ -146,20 +126,38 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     tracers.length = 0;
   }
   function reset(playerSide = 'attack') {
-    for (const actor of actors) {
-      actor.group.removeFromParent();
-      actor.group.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.geometry?.dispose();
-          if (Array.isArray(obj.material)) obj.material.forEach((material) => material.dispose());
-          else obj.material?.dispose();
-        }
-      });
-    }
-    actors.length = 0;
+    if (disposed) return actors;
     clearTracers();
-    for (const side of ['attack', 'defense']) {
-      for (let index = 0; index < 5; index++) actors.push(makeActor(scene, side, index + 1, spawnFor(side, index), rng, createActorVisual));
+    if (!actors.length) {
+      for (const side of ['attack', 'defense']) {
+        for (let slot = 1; slot <= 5; slot++) actors.push(makeActor(scene, side, slot, createActorVisual, atlasCache));
+      }
+    }
+    for (const actor of actors) {
+      const { side, slot } = actor;
+      const spawn = spawnFor(side, slot - 1);
+      actor.hp = actor.maxHp = MAX_HP;
+      actor.alive = true;
+      actor.position.set(spawn.x, spawn.y ?? 0, spawn.z);
+      actor.yaw = spawn.yaw ?? 0;
+      actor.pitch = 0;
+      actor.grounded = true;
+      actor.controlled = false;
+      actor.holding = false;
+      actor.role = '';
+      actor.order = null;
+      actor.path = null;
+      actor.nextWaypoint = 0;
+      actor.retryIn = 0;
+      actor.blockedFor = 0;
+      actor.reaction = BOT_REACTION + slot * 0.035;
+      actor.cooldown = slot * 0.14;
+      actor.flash = 0;
+      actor.flashLit = true; // paintActors 将同步清除上一回合残留的发光状态。
+      actor.senseIn = rng() * 0.04 + (slot - 1) * 0.04 + (side === 'defense' ? 0.02 : 0);
+      actor.targetId = null;
+      actor.hitBearing = null;
+      actor.visual.resetAnimation?.();
     }
     controlledId = `${playerSide === 'defense' ? 'defense' : 'attack'}-1`;
     viewedId = controlledId;
@@ -736,8 +734,16 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     disposed = true;
     for (const actor of actors) {
       actor.group.removeFromParent();
-      actor.group.traverse((obj) => { if (obj.isMesh) { obj.geometry?.dispose(); if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose()); else obj.material?.dispose(); } });
+      actor.group.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.geometry?.dispose();
+        obj.customDepthMaterial?.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach((material) => material.dispose());
+        else obj.material?.dispose();
+      });
     }
+    for (const texture of atlasCache.values()) texture.dispose();
+    atlasCache.clear();
     actors.length = 0; clearTracers();
   }
   reset();
