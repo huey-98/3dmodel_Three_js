@@ -93,10 +93,8 @@ export function buildProps(ctx) {
     const spot = clearOfTank(a.x, a.z, MARKS.aCanisters, 2.4, 3.4);
     putDecal(group, 'A', spot.x, a.y ?? FLOOR_Y, spot.z, 3.4, '#f4f7fa');
   }
-  if (b) {
-    const spot = clearOfTank(b.x, b.z, MARKS.bCanister, 1.45, 4.2);
-    putDecal(group, 'B', spot.x, b.y ?? B_Y, spot.z, 4.2, '#f0f3c8');
-  }
+  // B 字标贴在新格栅西侧空地，避开中心反应罐与出生点视线。
+  if (b) putDecal(group, 'B', 9.55, b.y ?? B_Y, 18.15, 1.45, '#e2f4ff');
 
   const lobby = zoneByName('大厅');
   const roof = MARKS.lobbyRoof;
@@ -138,13 +136,4 @@ export function buildProps(ctx) {
   aPlaque.position.set(10.35, FLOOR_Y + 1.7, 18.2);
   aPlaque.castShadow = true;
   group.add(aPlaque);
-
-  const bSite = zoneByName('B 包点');
-  if (bSite) {
-    const bMat = new THREE.MeshStandardMaterial({ map: plaqueTex('B'), roughness: 0.5, metalness: 0.16 });
-    const bPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.08), bMat);
-    bPlaque.position.set((bSite.x0 + bSite.x1) / 2, B_Y + 1.85, bSite.z0 + 0.7);
-    bPlaque.castShadow = true;
-    group.add(bPlaque);
-  }
 }

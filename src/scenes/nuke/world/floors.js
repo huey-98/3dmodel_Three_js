@@ -6,6 +6,9 @@ const KIND_MAT = {
   panel: 'panel',
   hallTile: 'hallTile',
   metal: 'metal',
+  plate: 'plate',
+  service: 'service',
+  duct: 'duct',
   hazard: 'hazard',
   yard: 'yard',
   roof: 'roof',
@@ -53,6 +56,32 @@ export function buildFloors(ctx) {
       const z0 = along === 'z' ? (s.dir === 'z' ? s.z0 + i * stepD : s.z1 - (i + 1) * stepD) : s.z0;
       const z1 = along === 'z' ? z0 + stepD : s.z1;
       volume(x0, x1, base, t, z0, z1, mat);
+      // 踏面、立面分别贴边线，转角处也跟随真实踏步。
+      const begin = along === 'x' ? x0 : z0;
+      const edge = s.dir === along ? begin : begin + stepD;
+      const center = along === 'x' ? (z0 + z1) / 2 : (x0 + x1) / 2;
+      const width = along === 'x' ? z1 - z0 : x1 - x0;
+      // 用较深的立面和浅色踏鼻让上下楼时都能看清每一级。
+      const front = edge - Math.sign(stepH) * 0.006;
+      const midY = t - stepH / 2;
+      const lip = Math.max(t, t - stepH) - 0.022;
+      if (along === 'x') {
+        box(0.012, Math.abs(stepH), width, kit.stepFace, front, midY, center);
+        box(0.018, 0.035, width, kit.beam, front, lip, center);
+      } else {
+        box(width, Math.abs(stepH), 0.012, kit.stepFace, center, midY, front);
+        box(width, 0.035, 0.018, kit.beam, center, lip, front);
+      }
+      for (const side of [-1, 1]) {
+        const line = center + side * (width / 2 - 0.34);
+        if (along === 'x') {
+          box(stepD, 0.012, 0.075, kit.linePaint, begin + stepD / 2, t + 0.005, line);
+          box(0.024, Math.abs(stepH), 0.075, kit.linePaint, front, midY, line);
+        } else {
+          box(0.075, 0.012, stepD, kit.linePaint, line, t + 0.005, begin + stepD / 2);
+          box(0.075, Math.abs(stepH), 0.024, kit.linePaint, line, midY, front);
+        }
+      }
       // 楼梯踏面只提供落脚高度：半径会碰到前方第二级台阶，若参与水平阻挡会把人挤向侧面。
       platform(x0, x1, z0, z1, t, Math.max(base, t - SLAB), true, along);
     }
@@ -76,8 +105,7 @@ export function buildFloors(ctx) {
       const z1 = along === 'z' ? z0 + stepD : r.z1;
       platform(x0, x1, z0, z1, t, base);
     }
-    const mat = r.kind === 'concrete' ? kit.concrete : kit.hazard;
-    group.add(rampMesh(r, mat));
+    group.add(rampMesh(r, matFor(r.kind)));
   }
 
   for (const c of CEILS) {

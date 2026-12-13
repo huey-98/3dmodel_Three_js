@@ -2,7 +2,7 @@
 // 碰撞有筒身环、红箱顶面、蓝箱箱体和顶面。路缘线不挡人。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { MARKS, FLOORS, CEILS, STAIRS, FLOOR_Y, MEZZ_Y, SLAB } from '../layout.js';
+import { MARKS, FLOORS, CEILS, FLOOR_Y, MEZZ_Y, SLAB } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 
 function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
@@ -299,22 +299,6 @@ function buildYard(ctx) {
   }
 }
 
-function buildSecretRails(ctx) {
-  const { box, kit } = ctx;
-  for (const stair of STAIRS) {
-    if (stair.x0 < 30 || stair.x0 > 38) continue;
-    const rise = stair.to - stair.from;
-    const alongX = stair.dir.includes('x');
-    for (let i = 1; i <= 4; i++) {
-      const t = i / 5;
-      const x = alongX ? stair.x0 + (stair.x1 - stair.x0) * t : stair.x0 + 0.28;
-      const z = alongX ? stair.z1 - 0.28 : stair.z0 + (stair.z1 - stair.z0) * t;
-      const y = stair.from + rise * t;
-      box(0.06, 0.85, 0.06, kit.safetyYellow, x, y + 0.42, z);
-    }
-  }
-}
-
 export function buildOutside(ctx) {
   buildSilo(ctx);
   buildRedBoxes(ctx);
@@ -323,5 +307,4 @@ export function buildOutside(ctx) {
   buildCurbLines(ctx);
   buildGarage(ctx);
   buildYard(ctx);
-  buildSecretRails(ctx);
 }

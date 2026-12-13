@@ -6,7 +6,7 @@ import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
-import { SPAWNS } from './layout.js';
+import { DUCT_TOP, SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
 import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside, ladderAt, stairAt } from './physics.js';
 
@@ -251,6 +251,12 @@ function animate(now) {
     if (!grounded) {
       jumpVel -= GRAVITY * dt;
       feetY += jumpVel * dt;
+      // 风管只留站立净高，竖井本身仍可向上爬。
+      if (jumpVel > 0 && roomAt(world, p.x, p.z, p.y)?.maxY === DUCT_TOP
+          && feetY + EYE_HEIGHT > DUCT_TOP - 0.18) {
+        feetY = DUCT_TOP - EYE_HEIGHT - 0.18;
+        jumpVel = 0;
+      }
       if (jumpVel <= 0 && feetY <= floorY) {
         feetY = floorY;
         jumpVel = 0;

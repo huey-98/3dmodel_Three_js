@@ -124,7 +124,7 @@ function buildControlTv(ctx) {
   group.add(glow);
 }
 
-function buildRampHall(ctx) {
+function buildRedCorridor(ctx) {
   const { box, volume, kit, group } = ctx;
 
   const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
@@ -147,6 +147,8 @@ function buildRampHall(ctx) {
   }
   for (const { axis, at, from, to, gap: [a, b] } of RAMP_DOORS) {
     for (const side of [-1, 1]) {
+      // 西门外侧由铁板大厅的绿墙收口。
+      if (axis === 'z' && at === 9.4 && side > 0) continue;
       const face = side < 0 ? at : at + 0.6;
       panel(axis, from, a - 0.12, face, side);
       panel(axis, b + 0.12, to, face, side);
@@ -160,13 +162,6 @@ function buildRampHall(ctx) {
   panel('z', 2.6, 14, -15.4, 1);
   panel('x', -3.4, 5, 14, -1);
   panel('z', 8.6, 14, 5, -1);
-  // 铁板平台沿南墙摆放周转箱，西门和北向缓坡之间保持畅通。
-  volume(10, 15, 0, 2.35, 7.96, 8, kit.greenWall);
-  for (const x of [10.28, 14.72]) box(0.16, 4, 0.18, kit.columnYellow, x, 2, 7.86);
-  for (const [x, width, height, mat] of [[13.34, 2.26, 1.55, kit.redBox], [11.47, 1.28, 1, kit.blueBox]]) {
-    box(width, height, 1.1, mat, x, height / 2, 7.3);
-    ctx.platform(x - width / 2, x + width / 2, 6.75, 7.85, height, 0);
-  }
   for (const [x, z] of [[-11, 10.8], [-7, 6], [-0.2, 11], [-0.2, 5.2], [4, 5.2], [8, 5.2], [12, 5.2]]) {
     box(1.56, 0.08, 0.64, frame, x, 3.95, z);
     box(1.4, 0.04, 0.5, light, x, 3.89, z);
@@ -197,7 +192,7 @@ function buildRampHall(ctx) {
 }
 
 export function buildInterior(ctx) {
-  buildRampHall(ctx);
+  buildRedCorridor(ctx);
   buildVending(ctx);
   buildTrophy(ctx);
   buildControl(ctx);

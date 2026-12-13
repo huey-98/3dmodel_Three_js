@@ -12,13 +12,14 @@ export function buildLadders(ctx) {
     const mid = y0 + h / 2;
     const alongZ = lad.axis === 'z';
     if (alongZ) {
+      const railX = lad.railX ?? lad.x;
       // 梯梁沿 Z 分开，横条也沿 Z，站在西侧平台时正对横条面。
-      box(0.055, h, 0.055, kit.metal, lad.x, mid, lad.z - half);
-      box(0.055, h, 0.055, kit.metal, lad.x, mid, lad.z + half);
-      box(0.07, 0.08, 0.07, kit.safetyYellow, lad.x, y1 - 0.04, lad.z - half);
-      box(0.07, 0.08, 0.07, kit.safetyYellow, lad.x, y1 - 0.04, lad.z + half);
+      box(0.055, h, 0.055, kit.metal, railX, mid, lad.z - half);
+      box(0.055, h, 0.055, kit.metal, railX, mid, lad.z + half);
+      box(0.07, 0.08, 0.07, kit.safetyYellow, railX, y1 - 0.04, lad.z - half);
+      box(0.07, 0.08, 0.07, kit.safetyYellow, railX, y1 - 0.04, lad.z + half);
       for (let y = y0 + 0.28; y <= lad.top + 0.04; y += 0.28) {
-        box(0.04, 0.03, half * 2, kit.metal, lad.x, y, lad.z);
+        box(0.04, 0.03, half * 2, kit.metal, railX, y, lad.z);
       }
     } else {
       box(0.055, h, 0.055, kit.metal, lad.x - half, mid, lad.z);

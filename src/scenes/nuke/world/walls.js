@@ -30,7 +30,7 @@ function buildRail(ctx, x0, x1, z0, z1, y0) {
 export function buildWalls(ctx) {
   const { kit, volume, solid } = ctx;
   const matFor = (kind) => (
-    kind === 'concrete' || kind === 'metal' || kind === 'hazard' || kind === 'panel'
+    kind === 'concrete' || kind === 'metal' || kind === 'hazard' || kind === 'panel' || kind === 'duct' || kind === 'service'
       ? kit[kind]
       : kit.panel
   );

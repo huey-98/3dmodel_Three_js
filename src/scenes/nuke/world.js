@@ -8,7 +8,10 @@ import { buildWalls } from './world/walls.js';
 import { buildOutside } from './world/outside.js';
 import { buildASite } from './world/asite.js';
 import { buildInterior } from './world/interior.js';
+import { buildRampHall } from './world/rampHall.js';
+import { buildRampTracks } from './world/rampTracks.js';
 import { buildBSite } from './world/bsite.js';
+import { buildUnderground } from './world/underground.js';
 import { buildProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
@@ -24,6 +27,7 @@ export function createNukeWorld() {
   const ladders = [];
   const rooms = ROOMS.map((r) => ({
     minX: r.x0, maxX: r.x1, minY: r.y0, maxY: r.y1, minZ: r.z0, maxZ: r.z1,
+    ceiling: r.ceiling,
   }));
   const geoCache = new Map();
   const ctx = { kit, group, solids, platforms, ladders, rooms, geoCache };
@@ -35,7 +39,10 @@ export function createNukeWorld() {
   buildOutside(ctx);
   buildASite(ctx);
   buildInterior(ctx);
+  buildRampHall(ctx);
+  buildRampTracks(ctx);
   buildBSite(ctx);
+  buildUnderground(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
   ctx.commitBoxes();

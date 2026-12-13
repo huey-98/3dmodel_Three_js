@@ -57,6 +57,60 @@ function metalTex() {
   });
 }
 
+// 两米一块的压花钢板。由细密交错的短棱和四角铆钉区分坡面与导轨。
+function plateTex() {
+  return canvasTex(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#74808c';
+    ctx.fillRect(0, 0, w, h);
+    ctx.lineWidth = 1.5;
+    for (let y = 4; y < h; y += 8) {
+      for (let x = 4; x < w; x += 8) {
+        const k = ((x + y) / 8) % 2 === 0 ? 2 : -2;
+        for (const offset of [1, 0]) {
+          ctx.strokeStyle = offset ? '#606b76' : '#88929b';
+          ctx.beginPath();
+          ctx.moveTo(x - 2, y - k + offset);
+          ctx.lineTo(x + 2, y + k + offset);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.strokeStyle = '#495461';
+    ctx.strokeRect(0, 0, w, h);
+    ctx.fillStyle = '#56606c';
+    for (const x of [5, w - 5]) {
+      for (const y of [5, h - 5]) ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+    speckle(ctx, w, h, 1100, 0.09);
+  });
+}
+
+function ductTex() {
+  return canvasTex(256, 256, (c, w, h) => {
+    // 压制风管板的四面折痕、咬边和铆钉。
+    const corners = [[0, 0], [w, 0], [w, h], [0, h], [0, 0]];
+    ['#656c6c', '#505759', '#777d7b', '#596162'].forEach((tone, i) => {
+      c.fillStyle = tone;
+      c.beginPath();
+      c.moveTo(...corners[i]);
+      c.lineTo(...corners[i + 1]);
+      c.lineTo(w / 2, h / 2);
+      c.fill();
+    });
+    speckle(c, w, h, 640, 0.08);
+    c.strokeStyle = '#303637';
+    c.lineWidth = 4;
+    c.strokeRect(0, 0, w, h);
+    c.strokeStyle = '#919896';
+    c.lineWidth = 1;
+    c.strokeRect(3, 3, w - 6, h - 6);
+    c.fillStyle = '#282d2f';
+    for (let x = 8; x < w; x += 40) {
+      for (const y of [6, h - 8]) c.fillRect(x, y, 3, 3);
+    }
+  });
+}
+
 function hazardTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     const img = ctx.createImageData(w, h);
@@ -299,6 +353,15 @@ export function createNukeKit() {
     hallTile: std(concreteMap, 0.85, 0.04),
     panel: std(panelTex(), 0.74, 0.04),
     metal: std(metalTex(), 0.42, 0.58),
+    plate: std(plateTex(), 0.56, 0.4),
+    duct: std(ductTex(), 0.58, 0.52),
+    service: std(canvasTex(128, 128, (c, w, h) => {
+      c.fillStyle = '#8b8b84';
+      c.fillRect(0, 0, w, h);
+      speckle(c, w, h, 480, 0.12);
+    }), 0.89, 0.04),
+    linePaint: new THREE.MeshStandardMaterial({ color: 0xd9a732 }),
+    stepFace: new THREE.MeshStandardMaterial({ color: 0x545651 }),
     hazard: std(hazardTex(), 0.52, 0.18),
     yard: std(yardTex(), 0.9, 0.02),
     roof: std(roofTex(), 0.55, 0.32),

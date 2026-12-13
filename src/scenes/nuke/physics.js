@@ -139,6 +139,13 @@ export function zoneAt(x, z, feet) {
 // 第三人称镜头不穿楼：从目标沿 dir 还能在盒子内走多远。
 export function maxRayInside(origin, dir, box) {
   let tExit = Infinity;
+  // 楼梯顶棚和台阶平行，朝坡下看时也要检查相机到斜顶的距离。
+  if (box.ceiling) {
+    const { axis, start, slope } = box.ceiling;
+    const height = start + slope * (origin[axis] - (axis === 'x' ? box.minX : box.minZ));
+    const towardRoof = dir.y - slope * dir[axis];
+    if (towardRoof > 1e-8) tExit = (height - origin.y) / towardRoof;
+  }
   const axes = [
     ['x', box.minX, box.maxX],
     ['y', box.minY, box.maxY],
@@ -181,7 +188,7 @@ export function stairAt(world, x, z, feet) {
 
 export function roomAt(world, x, z, y) {
   for (const room of world.rooms) {
-    if (x > room.minX && x < room.maxX && z > room.minZ && z < room.maxZ
+    if (x >= room.minX && x <= room.maxX && z >= room.minZ && z <= room.maxZ
       && y >= room.minY && y <= room.maxY) return room;
   }
   return null;

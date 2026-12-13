@@ -25,6 +25,43 @@ test('A 点与 B 圈楼面在完整合批地图中均能命中真实三角形', 
   hitFloorAt(14.5, 23, 2, 0);
   hitFloorAt(13, 19, 2, 0);
   hitFloorAt(13, 19, -5, -9.2);
+  hitFloorAt(16.5, -7, 1, -2.3);
+  hitFloorAt(15.5, 9.5, -3, -6.9);
+  hitFloorAt(20.9, 12.8, -3, -4.6);
+  hitFloorAt(10.2, 12.6, -3, -4.6);
+  hitFloorAt(24, 12.8, -3, -4.6);
+});
+
+function clear(from, to) {
+  const start = new THREE.Vector3(...from);
+  const direction = new THREE.Vector3(...to).sub(start);
+  const distance = direction.length();
+  const ray = new THREE.Raycaster(start, direction.normalize(), 0, distance);
+  return !ray.intersectObject(world.group, true).some(({ object }) =>
+    object.visible && !object.material.transparent && object.material.depthWrite);
+}
+
+test('合批后风管两处出口和 A 井畅通，管壁、地板和顶板不漏光', () => {
+  assert.ok(clear([37.5, -3, 18.7], [37.5, -3, 31.1]));
+  assert.ok(clear([37.5, -3, 31.1], [8.4, -3, 31.1]));
+  assert.ok(clear([14.5, -3, 31.1], [14.5, -3, 34]));
+  assert.ok(clear([8.4, -3, 31.1], [8.4, 1.7, 31.1]));
+  for (const x of [11, 18, 28, 35]) {
+    assert.ok(!clear([x, -3, 31.1], [x, -3, 34]));
+    assert.ok(!clear([x, -3, 31.1], [x, -5, 31.1]));
+    assert.ok(!clear([x, -3, 31.1], [x, -1.5, 31.1]));
+  }
+  assert.ok(clear([4, -7.55, 15.45], [9, -7.55, 15.45]));
+  assert.ok(clear([29, -7.55, 18.7], [21, -7.55, 18.7]));
+});
+
+test('合批后的卷帘、侧门、玻璃窗和 B 地面门洞与通行层对应', () => {
+  for (const x of [12.25, 20.2]) assert.ok(clear([x, -2.95, 0], [x, -2.95, 3.5]));
+  assert.ok(!clear([16.5, -2.95, 0], [16.5, -2.95, 3.5]));
+  for (const z of [9.5, 12.8]) assert.ok(clear([20, -2.95, z], [24, -2.95, z]));
+  assert.ok(!clear([20, -4.1, 9.5], [24, -4.1, 9.5]));
+  assert.ok(clear([20, -7.55, 18.5], [24, -7.55, 18.5]));
+  assert.ok(clear([7, -7.55, 15.5], [10, -7.55, 15.5]));
 });
 
 test('铁板实际合批墙面让开四道门，售货机房看不穿红廊隔墙', () => {
