@@ -224,7 +224,7 @@ function instruction(state) {
       const { minX, maxX, minZ, maxZ } = LAB_SITES[id];
       return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
     });
-    if (!siteId) return '沿 A 通或 B 通前往包点放置信标';
+    if (!siteId) return '沿 A 通、B 通或中门前往包点放置信标';
     return grounded ? `${siteId} 点 · 长按 E 放置信标（${PLANT_SECONDS} 秒）` : '着地后可放置信标';
   }
   const siteLabel = `${state.bomb.siteId} 点`;

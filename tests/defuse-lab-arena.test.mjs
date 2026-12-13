@@ -90,7 +90,11 @@ test('the marked T entrances, CT retake lanes and two-way middle are clear', () 
   }
   for (const [id, site] of Object.entries(LAB_SITES)) {
     const end = center(site);
-    checkMarkers(LAB_SPAWNS.attack, [...LAB_ROUTES.attack[id], end]);
+    for (const route of [LAB_ROUTES.attack[id], LAB_ROUTES.attackMid[id]]) {
+      for (const spawn of LAB_TEAM_SPAWNS.attack) checkMarkers(spawn, route.slice(0, 1));
+      checkMarkers(route[0], [...route.slice(1), end]);
+    }
+    assert.notDeepEqual(LAB_ROUTES.attack[id].at(-1), LAB_ROUTES.attackMid[id].at(-1), `${id} outer and inner entries stay distinct`);
     checkMarkers(LAB_SPAWNS.defense, [...LAB_ROUTES.retake[id], end]);
   }
 
@@ -109,11 +113,11 @@ test('the marked T entrances, CT retake lanes and two-way middle are clear', () 
 
 test('findPath attaches off-grid endpoints beside blocked rounded cells', () => {
   const { arena } = setup();
-  const start = { x: -5.89, z: -5.2 };
+  const start = { x: -4.32, z: -5.2 };
   const goal = { x: 17, z: 2.4 };
   assert.equal(arena.canOccupy(start.x, start.z), true);
   assert.equal(arena.canOccupy(goal.x, goal.z), true);
-  assert.equal(arena.canOccupy(-6, -5), false);
+  assert.equal(arena.canOccupy(-4.5, -5), false);
   const path = arena.findPath(start, goal);
   assert.ok(path?.length);
   assert.deepEqual(path.at(-1), goal);
@@ -123,12 +127,22 @@ test('canOccupy, traceDistance and traceWorld agree with lane geometry', () => {
   const { arena } = setup();
   assert.equal(arena.canOccupy(LAB_MID_POST.x, LAB_MID_POST.z), true);
   assert.equal(arena.canOccupy(0, 0), false); // 中转折角的挡墙
-  const from = new THREE.Vector3(-18, 1.5, 0);
+  const from = new THREE.Vector3(-18, 1.65, 0);
   const direction = new THREE.Vector3(1, 0, 0);
-  assert.equal(arena.traceDistance(from, direction, 20), 7);
+  assert.ok(Math.abs(arena.traceDistance(from, direction, 20) - 2.8) < 1e-9);
   const hit = arena.traceWorld(from, direction, 20);
   assert.ok(hit);
-  assert.equal(hit.distance, 7);
+  assert.ok(Math.abs(hit.distance - 2.8) < 1e-5, 'the middle approach cover participates in shot tracing');
+
+  const middle = new THREE.Vector3(LAB_MID_POST.x, 1.65, LAB_MID_POST.z);
+  for (const { x, z } of LAB_TEAM_SPAWNS.attack) {
+    const spawnEye = new THREE.Vector3(x, 1.65, z);
+    const line = middle.clone().sub(spawnEye);
+    const length = line.length();
+    const aim = line.normalize();
+    assert.ok(arena.traceDistance(spawnEye, aim, length) < length);
+    assert.ok(arena.traceWorld(spawnEye, aim, length), 'a standing player in middle cannot see the T spawn');
+  }
   const labelRay = arena.traceWorld(
     new THREE.Vector3(-5.5, 2.45, -12),
     new THREE.Vector3(1, 0, 0),

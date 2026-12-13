@@ -25,19 +25,32 @@ export const LAB_SPAWNS = {
 };
 export const LAB_SITE = LAB_SITES.A;
 export const LAB_MID_POST = { x: -3.2, z: 0 };
+export const LAB_MID_GATE = { x: -5.8, z: 0 };
+const WEST_FORK = { x: -17, z: 0 };
+const MID_APPROACH = { x: -11.2, z: 0 };
+const MID_BYPASS = {
+  A: [WEST_FORK, { x: -15.8, z: -2.4 }, { x: -13.65, z: -2.4 }, MID_APPROACH],
+  B: [WEST_FORK, { x: -15.8, z: 2.4 }, { x: -13.65, z: 2.4 }, MID_APPROACH],
+};
+const MID_TO_SITE = {
+  A: [{ x: -3.2, z: -5.6 }, { x: 0, z: -9 }],
+  B: [{ x: -3.2, z: 5.6 }, { x: 0, z: 9 }],
+};
 export const LAB_ROUTES = {
   attack: {
-    A: [{ x: -13.5, z: 0 }, { x: -11.7, z: -9.6 }, { x: -8.4, z: -12 }, { x: -4.3, z: -12 }],
-    B: [{ x: -13.5, z: 0 }, { x: -11.7, z: 9.6 }, { x: -8.4, z: 12 }, { x: -4.3, z: 12 }],
+    A: [WEST_FORK, { x: -11.7, z: -9.6 }, { x: -8.4, z: -12 }, { x: -4.3, z: -12 }],
+    B: [WEST_FORK, { x: -11.7, z: 9.6 }, { x: -8.4, z: 12 }, { x: -4.3, z: 12 }],
+  },
+  // 西侧中门把 T 主通道直接接入中转，绕过目标点外门形成独立副线。
+  attackMid: {
+    A: [...MID_BYPASS.A, LAB_MID_GATE, LAB_MID_POST, ...MID_TO_SITE.A],
+    B: [...MID_BYPASS.B, LAB_MID_GATE, LAB_MID_POST, ...MID_TO_SITE.B],
   },
   retake: {
     A: [{ x: 12.5, z: 0 }, { x: 11.2, z: -9.6 }, { x: 8.2, z: -12 }, { x: 4.3, z: -12 }],
     B: [{ x: 12.5, z: 0 }, { x: 11.2, z: 9.6 }, { x: 8.2, z: 12 }, { x: 4.3, z: 12 }],
   },
-  rotate: [
-    { x: 0, z: -9 }, { x: -3.2, z: -5.6 }, LAB_MID_POST,
-    { x: -3.2, z: 5.6 }, { x: 0, z: 9 },
-  ],
+  rotate: [...MID_TO_SITE.A].reverse().concat(LAB_MID_POST, MID_TO_SITE.B),
 };
 export const LAB_SITE_APPROACHES = {
   A: [{ x: -4.3, z: -10.6 }, { x: -0.9, z: -8 }, { x: 4.3, z: -13.2 }, { x: 2.4, z: -15.3 }],
@@ -56,12 +69,14 @@ function wall(minX, maxX, minZ, maxZ) {
 const SOLIDS = [
   wall(-24, 24, -17, -16.5), wall(-24, 24, 16.5, 17),
   wall(-24, -23.5, -17, 17), wall(23.5, 24, -17, 17),
-  // 两侧长墙把出生区和中转通道隔开，只在两个包点方向留门。
-  wall(-11, -6.25, -8.8, 8.8), wall(6.25, 10.5, -8.8, 8.8),
-  wall(-8.8, -8.05, -16.5, -13.7), wall(-8.8, -8.05, -10.4, 10.4), wall(-8.8, -8.05, 13.7, 16.5),
+  // 两侧长墙把出生区和中转通道隔开；西墙中门连 T 与中转，东墙仍封闭以保护 CT 出生区。
+  wall(-11, -4.7, -8.8, -2.1), wall(-11, -4.7, 2.1, 8.8), wall(6.25, 10.5, -8.8, 8.8),
+  wall(-8.8, -8.05, -16.5, -13.7), wall(-8.8, -8.05, -10.4, -8.8), wall(-8.8, -8.05, 8.8, 10.4), wall(-8.8, -8.05, 13.7, 16.5),
   wall(7.8, 8.55, -16.5, -13.7), wall(7.8, 8.55, -10.4, 10.4), wall(7.8, 8.55, 13.7, 16.5),
   // 中转的折角隔开两个包点的正面视线，西侧保留可双向通行的联络道。
-  wall(-0.8, 6.25, -4.1, 4.1), wall(-6.25, -4.7, -1.3, 1.3),
+  wall(-0.8, 6.25, -4.1, 4.1),
+  // 中门前的掩体打断出生区直视，同时给两侧留绕行空间。
+  { minX: -15.2, maxX: -14.2, minZ: -1.75, maxZ: 1.75, height: 1.85, color: COVER_COLOR },
   // 每个包点外沿留掩体，点内保持平地。
   { minX: -4.9, maxX: -2.65, minZ: -16, maxZ: -15.05, height: 1.7, color: COVER_COLOR },
   { minX: -4.9, maxX: -2.65, minZ: 15.05, maxZ: 16, height: 1.7, color: COVER_COLOR },
@@ -191,9 +206,16 @@ export function createLabArena(scene) {
   const violetArrows = new THREE.MeshBasicMaterial({ color: RETAKE_COLOR });
   markRoute(LAB_ROUTES.retake.A, violetArrows);
   markRoute(LAB_ROUTES.retake.B, violetArrows);
-  markRoute(LAB_ROUTES.rotate, new THREE.MeshBasicMaterial({ color: ROTATE_COLOR }), true);
-  addLabel('← A 通', -13.3, -2.5, -Math.PI / 2, SITE_COLORS.A);
-  addLabel('B 通 →', -13.3, 2.5, -Math.PI / 2, SITE_COLORS.B);
+  const middleArrows = new THREE.MeshBasicMaterial({ color: ROTATE_COLOR });
+  markRoute(MID_BYPASS.A, middleArrows);
+  markRoute(MID_BYPASS.B, middleArrows);
+  markRoute([MID_APPROACH, LAB_MID_POST], middleArrows);
+  markRoute(LAB_ROUTES.rotate, middleArrows, true);
+  addLabel('← A 通', -15.24, -3.55, -Math.PI / 2, SITE_COLORS.A);
+  addLabel('B 通 →', -15.24, 3.55, -Math.PI / 2, SITE_COLORS.B);
+  addLabel('中门', -15.24, 0, -Math.PI / 2, ROTATE_COLOR);
+  addLabel('A 点', -3.2, -5.8, 0, SITE_COLORS.A);
+  addLabel('B 点', -3.2, 5.8, Math.PI, SITE_COLORS.B);
   addLabel('A 回防 →', 12.3, -2.5, Math.PI / 2, RETAKE_COLOR);
   addLabel('← B 回防', 12.3, 2.5, Math.PI / 2, RETAKE_COLOR);
   addLabel('中转 · B 点', -1.4, -8.2, Math.PI, ROTATE_COLOR);

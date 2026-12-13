@@ -144,6 +144,28 @@ test('attack bots advance along routes and expose one carrier input at the selec
   assert.ok(combat.getInteractionInputs().some(({ id, holding }) => id === carrier.id && holding));
 });
 
+test('attack bots split between the west site door and the middle gate on either site call', () => {
+  const { combat } = setup({ quietBotSight: true });
+  for (const [round, siteZ] of [[1, -12], [2, 12]]) {
+    combat.reset('defense');
+    const throughMiddle = new Set();
+    const throughSiteDoor = new Set();
+    for (let frame = 0; frame < 300; frame += 1) {
+      combat.update(0.05, { state: { ...LIVE, round }, allowCombat: true });
+      for (const { id, position } of actorsBySide(combat, 'attack')) {
+        if (Math.abs(position.x + 8.5) > 0.3) continue;
+        if (Math.abs(position.z) < 2.1) throughMiddle.add(id);
+        if (Math.abs(position.z - siteZ) < 1.6) throughSiteDoor.add(id);
+      }
+    }
+    const carrier = actorsBySide(combat, 'attack').find(({ role }) => role === 'carrier');
+    assert.ok(carrier.holding, 'the carrier reaches the selected site');
+    assert.ok(throughSiteDoor.has(carrier.id), 'the carrier uses the west site door');
+    assert.equal(throughMiddle.size, 1, 'one attacker splits through middle');
+    assert.ok(!throughMiddle.has(carrier.id), 'the middle approach is used by the support bot');
+  }
+});
+
 test('actual round rules accept the AI teammate’s plant for an attacking player', () => {
   const { rules } = runRound({ playerSide: 'attack', stopAtPlanted: true });
   assert.equal(rules.getState().phase, 'planted', JSON.stringify(rules.getState()));

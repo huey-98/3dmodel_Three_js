@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { missShot, wallShot, enemyShot, pickShotTarget, WALL_OPTIONS } from '@shared/shotResult.js';
-import { LAB_GROUND_Y, LAB_MID_POST, LAB_ROUTES, LAB_SITES, LAB_TEAM_SPAWNS, LAB_SITE_APPROACHES } from './arena.js';
+import { LAB_GROUND_Y, LAB_MID_GATE, LAB_MID_POST, LAB_ROUTES, LAB_SITES, LAB_TEAM_SPAWNS, LAB_SITE_APPROACHES } from './arena.js';
 
 export const LAB_COMBAT = {
   maxHp: 100,
@@ -335,12 +335,10 @@ export function createLabCombat({ scene, arena, defuseRadius = 1.65 }) {
     const entry = LAB_ROUTES.attack[attackSite].at(-1);
     const carrier = nearest(bots, (bot) => distance(bot.position, goal));
     assign(carrier, 'carrier', goal, carrier.position.x < entry.x - RADIUS ? entry : null);
-    const otherSite = attackSite === 'A' ? 'B' : 'A';
-    const flankEntry = LAB_ROUTES.attack[otherSite].at(-1);
     const [frontPost, middlePost] = LAB_SITE_APPROACHES[attackSite];
-    // 一名队友走另一侧进攻通道，经中转支援。第三人从正面跟进。
+    // 一名队友经西侧中门和中转副线支援。第三人从正面跟进。
     for (const [index, bot] of bots.filter((actor) => actor !== carrier).entries()) {
-      const lane = index === 0 ? flankEntry : entry;
+      const lane = index === 0 ? LAB_MID_GATE : entry;
       const post = index === 0 ? middlePost : frontPost;
       const via = bot.position.x < lane.x - RADIUS ? lane : null;
       assign(bot, 'flank', post, via);
