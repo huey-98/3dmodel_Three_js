@@ -39,10 +39,15 @@ function pharmacyFacade(ctx) {
   rec.rotation.y = Math.PI / 2;
   group.add(rec);
   box(0.08, 2.6, 1.4, kit.dark, face + 0.28, y0 + 1.3, shopZ);
-  box(1.9, 0.16, 0.42, kit.mass, face + 0.24, y0 + 3.0, shopZ);
+  box(0.62, 0.16, 2.9, kit.mass, face + 0.45, y0 + 2.92, shopZ);
+  box(0.18, 0.78, 2.8, kit.greenPaint, face + 0.36, y0 + 3.39, shopZ);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.68, 0.67), kit.pharmacySign);
+  sign.rotation.y = Math.PI / 2;
+  sign.position.set(face + 0.46, y0 + 3.39, shopZ);
+  group.add(sign);
 
   const cross = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), kit.cross);
-  cross.position.set(face + 0.36, y0 + 4.9, shopZ);
+  cross.position.set(face + 0.36, y0 + 5.0, shopZ);
   cross.rotation.y = Math.PI / 2;
   group.add(cross);
 
@@ -71,6 +76,43 @@ function pharmacyFacade(ctx) {
   box(0.3, 6.4, 4.2, kit.sand, LONG_X0 + 0.1, y0 + 3.2, 39.6);
   box(0.5, 0.4, 4.4, kit.mass, LONG_X0 + 0.15, y0 + 6.5, 38.6);
   box(1.6, 1.8, 1.6, kit.sand, LONG_X0 - 3, y0 + 8.2, 38.6);
+
+  for (const z of [36.6, 40.4]) {
+    box(0.46, 0.13, 1.96, kit.plaster, face + 0.35, y0 + 6.06, z);
+    box(0.06, 1.38, 0.05, kit.mass, face + 0.31, y0 + 6.8, z);
+    for (const side of [-1, 1]) {
+      const edge = z + side * 0.71;
+      box(0.1, 1.4, 0.4, kit.greenPaint, face + 0.28, y0 + 6.8, edge);
+      for (let i = 0; i < 7; i++) {
+        box(0.05, 0.06, 0.34, kit.greenPaint, face + 0.35, y0 + 6.26 + i * 0.18, edge);
+      }
+    }
+  }
+
+  // 屋顶接收器，反射面与馈源共用倾斜轴。
+  const mast = face - 1.05;
+  box(0.13, 1.32, 0.13, kit.iron, mast, y0 + 9.8, 40.6);
+  const dish = new THREE.Group();
+  dish.position.set(mast, y0 + 10.43, 40.6);
+  dish.rotation.set(0, -0.64, -0.93, 'YXZ');
+  const profile = Array.from({ length: 6 }, (_, i) => new THREE.Vector2(i * 0.16, i * i * 0.008));
+  const shell = new THREE.LatheGeometry(profile, 24);
+  dish.add(new THREE.Mesh(shell, kit.plaster));
+  const reverse = shell.clone();
+  const indices = reverse.index.array;
+  for (let i = 0; i < indices.length; i += 3) {
+    [indices[i], indices[i + 1]] = [indices[i + 1], indices[i]];
+  }
+  reverse.computeVertexNormals();
+  dish.add(new THREE.Mesh(reverse, kit.mass));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.67, 6), kit.iron);
+  stem.position.y = 0.335;
+  const feed = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 8), kit.dark);
+  feed.position.y = 0.67;
+  dish.add(stem, feed);
+  group.add(dish);
+  box(0.09, 0.9, 0.09, kit.iron, mast, y0 + 9.6, 35.5);
+  addWire(group, dish.position, new THREE.Vector3(mast, y0 + 10, 35.5), 1.2, kit.wire);
 }
 
 // A 后巷南侧的新楼：x[26, LONG_X0] z[26,35] 填成一栋 12 米高的楼体（随 A 大西移后宽 8 m）。

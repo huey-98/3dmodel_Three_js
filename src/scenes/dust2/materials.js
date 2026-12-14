@@ -524,6 +524,22 @@ function pharmacyCrossTex() {
   });
 }
 
+function pharmacySignTex() {
+  return canvasTex(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#eee6cd';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = ctx.fillStyle = '#185849';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(7, 7, w - 14, h - 14);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 54px Arial, sans-serif';
+    ctx.fillText('صيدلية الزيتون', w / 2, 64, 460);
+    ctx.font = 'bold 29px Arial, sans-serif';
+    ctx.fillText('PHARMACIE  LES OLIVES', w / 2, 105);
+    noise(ctx, w, h, 550, 0.08);
+  });
+}
+
 function pharmacyBannerTex() {
   return canvasTex(128, 512, (ctx, w, h) => {
     ctx.fillStyle = '#1f5c48';
@@ -586,6 +602,7 @@ export function createDust2Kit() {
     map: pharmacyCrossTex(), transparent: true, roughness: 0.7, metalness: 0.05,
   });
   const kit = {
+    pharmacySign: mk(pharmacySignTex(), 0.85),
     sand,
     cobble,
     road,

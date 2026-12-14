@@ -1,6 +1,7 @@
 // 墙体系统：WALLS 自动定高 + 城垛/假窗/过梁外立面。
 import { WALLS, FLOORS, WALL_H, VOID_Y, B_Y, ADOOR_S_Z, NS_INSERT } from '../layout.js';
 import { maxTopNear } from './floors.js';
+import { buildLongFacades } from './longFacades.js';
 
 export function buildWalls(ctx) {
   const { kit, box, volume, solid, platform } = ctx;
@@ -15,6 +16,7 @@ export function buildWalls(ctx) {
     else if (z1 - z0 > 0.9 && x1 - x0 < 1) box(x1 - x0 + 0.34, 0.3, z1 - z0, kit.mass, (x0 + x1) / 2, top + 0.15, (z0 + z1) / 2);
   }
   facadeDetails(ctx);
+  buildLongFacades(ctx);
 }
 
 const CRENELS = [
