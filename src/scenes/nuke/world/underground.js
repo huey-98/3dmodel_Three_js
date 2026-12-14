@@ -1,7 +1,7 @@
 // 地下检修通道。墙体和楼梯来自 layout，以下面层只跟随对应的边界。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { B_Y, LOWER_H, DUCT_TOP, SERVICE_HEIGHT as HEIGHT, SERVICE_WALLS, STAIRS } from '../layout.js';
+import { B_Y, LOWER_H, DUCT_TOP, SERVICE_HEIGHT as HEIGHT, SERVICE_WALLS, STAIRS, GLASS_RAMP, SINGLE_DOOR } from '../layout.js';
 
 const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.74 });
 const plaster = paint(0xb5b5a7);
@@ -41,12 +41,15 @@ function wallPaint(stops) {
   return new THREE.MeshStandardMaterial({ map });
 }
 
-function wallFinish(ctx, run, green, upper) {
+function wallFinish(ctx, run, green, upper, low = -0.3, high = HEIGHT + 0.08) {
   const { axis, at, start, end, side, from, to } = run;
   const slope = (to - from) / (end - start);
   const scale = Math.hypot(1, slope);
   // 斜段用平行四边形而非旋转的长方体，保证两端与平台垂直接合。
   function band(bottom, top, depth, material) {
+    bottom = Math.max(low, bottom);
+    top = Math.min(high, top);
+    if (bottom >= top) return;
     if (from === to && !material.map) {
       strip(ctx, axis, at + side * depth / 2, start, end, from + (bottom + top) / 2,
         to + (bottom + top) / 2, depth, top - bottom, material);
@@ -122,6 +125,28 @@ function buildPassages(ctx) {
   const green = wallPaint([[0, '#87985b'], [0.6, '#748548'], [1, '#434c2a']]);
   const upper = wallPaint([[0, '#686958'], [0.68, '#aeae9f'], [1, '#b9b9a9']]);
   for (const wall of SERVICE_WALLS) wallFinish(ctx, wall, green, upper);
+  // 共墙两面各自饰面。西侧楼梯与消毒前室共用墙体，内侧一直贴到南端。
+  const finish = (axis, at, start, end, side, from = LOWER_H, to = from, low, high) =>
+    wallFinish(ctx, { axis, at, start, end, side, from, to }, green, upper, low, high);
+  for (const [a, b] of [[11.6, 14.1], [16.6, 22]]) finish('z', 6.2, a, b, 1, B_Y);
+  finish('z', 8, 11.6, SINGLE_DOOR[0], -1, B_Y);
+  finish('z', 8, SINGLE_DOOR[1], 22, -1, B_Y);
+  finish('z', 8, ...SINGLE_DOOR, -1, B_Y, B_Y, 2.8);
+  finish('x', 8, 22.6, 30, 1);
+  finish('x', 14.6, 22.6, 25.8, -1);
+  finish('z', 25.8, 12, 14.6, -1);
+  finish('z', 30, 8, 12, -1);
+  for (const [a, b] of [[8, 8.7], [11.3, 11.8], [14.2, 14.6]]) finish('z', 22.6, a, b, 1);
+  finish('z', 22.6, 8.7, 11.3, 1, LOWER_H, LOWER_H, 0, 1.05);
+  finish('z', 22.6, 8.7, 11.3, 1, LOWER_H, LOWER_H, 2.5);
+  finish('z', 22.6, 11.8, 14.2, 1, LOWER_H, LOWER_H, 2.8);
+  const r = GLASS_RAMP;
+  for (const x of [r.x0, r.x1]) {
+    finish('z', x, r.z0, r.z1, x === r.x0 ? 1 : -1, r.from, r.to);
+    strip(ctx, 'z', x + (x === r.x0 ? 0.34 : -0.34), r.z0, r.z1,
+      r.from + 0.009, r.to + 0.009, 0.075, 0.012, ctx.kit.linePaint);
+  }
+  overhead(ctx, r);
   for (const stair of STAIRS) overhead(ctx, stair);
   // 横廊与东廊在交叉口断开地面边线。
   function hall(dir, x0, x1, z0, z1, from = LOWER_H, lines = true) {
@@ -133,10 +158,13 @@ function buildPassages(ctx) {
   hall('x', 38, 42.2, 57.2, 61.8, LOWER_H, false);
   hall('x', 36.2, 42.2, 17.1, 20.3);
   hall('x', 22.6, 30, 17.1, 20.3, B_Y);
+  // 玻璃房沿用 K1 的墙裙、管线、灯具与黄边，但保留整间净空。
+  hall('z', 22.6, 26, 8, 14.6, LOWER_H, false);
+  hall('z', 26, 30, 8, 12, LOWER_H, false);
+  hall('z', 2.6, 6, 11.6, 16.9, B_Y);
+  hall('z', 6, 8, 11.6, 22, B_Y, false);
   hall('x', 6, 38.6, 32.2, 36);
   hall('z', 2.6, 6, 24.5, 36);
-  hall('z', 2.6, 6, 11.6, 16.9, B_Y);
-  hall('x', 6, 8, 11.6, 16.9, B_Y, false);
   // 楼梯口地漏，墙上配电箱和竖向检修缝。
   for (const [x, z, y] of [[4.25, 15.2, B_Y], [28.75, 18.7, B_Y], [40.25, 55, LOWER_H], [8, 34, LOWER_H]]) {
     ctx.box(0.46, 0.014, 0.34, skirt, x, y + 0.008, z);
@@ -169,6 +197,40 @@ function buildDuct(ctx) {
   }
 }
 
+function buildGlassRoomTrim(ctx) {
+  const { box, kit } = ctx;
+  // 窗洞与门洞的内衬跨过 0.6 米墙厚，接到 B 厅侧金属外框。
+  for (const z of [8.7, 11.3]) box(0.6, 1.5, 0.08, steel, 22.36, LOWER_H + 1.78, z);
+  for (const y of [1.05, 2.5]) box(0.63, 0.085, 2.71, bright, 22.37, LOWER_H + y, 10);
+  for (const z of [11.8, 14.2]) box(0.58, 2.8, 0.1, blue, 22.38, LOWER_H + 1.4, z);
+  box(0.58, 0.1, 2.5, blue, 22.38, LOWER_H + 2.8, 13);
+  box(0.63, 0.02, 2.3, steel, 22.36, LOWER_H + 0.012, 13);
+  // 黄线只沿房间边界和下坡两侧延伸，门槛与转弯处不横穿通路。
+  const edge = (axis, at, from, to) =>
+    strip(ctx, axis, at, from, to, LOWER_H + 0.007, LOWER_H + 0.007, 0.075, 0.01, kit.linePaint);
+  edge('x', 8.34, 22.94, 29.66);
+  edge('z', 22.94, 8.34, 11.74);
+  edge('x', 14.26, 22.94, 25.46);
+  edge('z', 25.46, 11.66, 14.26);
+  edge('x', 11.66, 25.46, 26.34);
+  edge('z', 26.34, 11.66, 12);
+  edge('z', 29.66, 8.34, 12);
+  edge('z', 6.5, 16.7, 21.67);
+  edge('z', 7.7, 12.3, 19.46);
+  edge('x', 21.67, 6.5, 7.99);
+  edge('x', 19.46, 7.7, 7.99);
+  box(0.22, HEIGHT, 0.055, steel, 25.9, LOWER_H + HEIGHT / 2, 11.99);
+  box(4, 0.43, 0.06, plaster, 28, B_Y + 3.21, 16.88);
+  // 房间北墙布置检修箱和电缆，压在墙边，不占行走空间。
+  for (const x of [24, 24.9]) {
+    box(0.84, 1.16, 0.14, steel, x, LOWER_H + 1.46, 8.1);
+    box(0.76, 1.08, 0.05, bright, x, LOWER_H + 1.46, 8.18);
+    box(0.06, 0.2, 0.055, skirt, x - 0.26, LOWER_H + 1.4, 8.23);
+    for (let i = 0; i < 4; i++) box(0.47, 0.025, 0.035, steel, x, LOWER_H + 1.68 + i * 0.055, 8.21);
+    for (const dx of [-0.22, 0.22]) box(0.06, 1.31, 0.07, steel, x + dx, LOWER_H + 2.69, 8.08);
+  }
+}
+
 function buildSingleDoor(ctx) {
   const { box, kit } = ctx;
   for (const [jamb, center] of [[14.1, 13.51], [16.6, 17.19]]) {
@@ -184,13 +246,13 @@ function buildSingleDoor(ctx) {
   box(0.26, 0.13, 2.7, blue, 6.07, B_Y + 2.8, 15.35);
   box(0.14, 0.57, 2.5, plaster, 6.05, B_Y + 3.11, 15.35);
   box(0.35, 0.03, 2.48, bright, 6.07, B_Y + 0.018, 15.35);
-  // 消毒前室：金属挂杆、工作服和工具箱，避开去往 B 厅的单门。
-  box(1.22, 0.63, 0.5, kit.redBox, 7.13, B_Y + 0.32, 16.57);
-  ctx.platform(6.52, 7.74, 16.32, 16.82, B_Y + 0.635, B_Y);
-  box(1.66, 0.06, 0.06, steel, 7.12, B_Y + 2.15, 16.63);
-  for (const x of [6.83, 7.51]) {
-    box(0.43, 0.86, 0.08, kit.linePaint, x, B_Y + 1.63, 16.62);
-    box(0.67, 0.27, 0.09, kit.linePaint, x, B_Y + 1.89, 16.62);
+  // 延长前室北端沿墙收纳，保持楼梯入口和门前通道净空。
+  box(1.12, 0.58, 0.42, kit.redBox, 7.1, B_Y + 0.29, 11.89);
+  ctx.platform(6.54, 7.66, 11.68, 12.1, B_Y + 0.58, B_Y);
+  box(1.28, 0.055, 0.055, steel, 7.1, B_Y + 2.12, 11.75);
+  for (const x of [6.76, 7.44]) {
+    box(0.42, 0.82, 0.07, kit.linePaint, x, B_Y + 1.58, 11.75);
+    box(0.64, 0.24, 0.075, kit.linePaint, x, B_Y + 1.85, 11.75);
   }
 }
 
@@ -217,6 +279,8 @@ function signs(ctx) {
     mesh.rotation.y = yaw;
     ctx.group.add(mesh);
   };
+  sign(25.74, LOWER_H + 1.72, 13.28, -Math.PI / 2, down);
+  sign(7.95, B_Y + 1.72, 15.4, -Math.PI / 2, exit);
   sign(34.8, LOWER_H + 0.88, 20.25, Math.PI, down);
   sign(37.65, LOWER_H + 1.75, 17.15, 0, exit);
   sign(5.94, LOWER_H + 1.1, 24.1, -Math.PI / 2, down);
@@ -228,6 +292,7 @@ function signs(ctx) {
 export function buildUnderground(ctx) {
   buildPassages(ctx);
   buildDuct(ctx);
+  buildGlassRoomTrim(ctx);
   buildSingleDoor(ctx);
   signs(ctx);
 }

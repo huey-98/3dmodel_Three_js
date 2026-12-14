@@ -93,7 +93,7 @@ test('铁板开口有护栏，玻璃房门窗分别允许和阻止通行', () =>
 test('从外场沿 K1 到单双门，三段楼梯都可逆向返回', () => {
   const common = [[28.8, 59.5, 0], [40.3, 59.5], [40.3, 34]];
   const double = [...common, [40.3, 18.7], [21, 18.7, B_Y]];
-  const single = [...common, [4.3, 34], [4.3, 15.45], [9, 15.45, B_Y]];
+  const single = [...common, [4.3, 34], [4.3, 15.45], [7.1, 15.45], [7.1, 20.5], [9.6, 20.5, B_Y]];
   for (const path of [single, double]) {
     assert.equal(walk(path), B_Y);
     assert.equal(walk([...path].reverse()), 0);
@@ -104,7 +104,26 @@ test('从外场沿 K1 到单双门，三段楼梯都可逆向返回', () => {
   }
 });
 
-test('双门向东再向北上坡到玻璃房', () => assert.ok(Math.abs(walk([[23, 18.5, -9.2], [28, 18.5], [28, 10], [24, 10]]) + 4.6) < 0.2));
+test('双门向东再向北上坡到玻璃房，经门口回 B 东走道，可原路返回', () => {
+  const route = [[20, 18.5, B_Y], [28, 18.5], [28, 10], [24, 10], [24, 12.8], [20.9, 12.8, LOWER_H]];
+  assert.equal(walk(route), LOWER_H);
+  assert.equal(walk([...route].reverse()), B_Y);
+});
+test('第二坡两侧的下层地板连通，坡上和玻璃房出生点均可落脚', () => {
+  for (const x of [11.5, 19]) assert.equal(walk([[x, 15, B_Y], [x, 10.55]]), B_Y);
+  for (const { x, y, z } of [SPAWNS.bSouth, SPAWNS.glassInside, SPAWNS.bWalk, SPAWNS.glass]) {
+    assert.equal(blockedAt(world, x, z, 0.34, y), false);
+    assert.ok(Math.abs(groundAt(world, x, z, 0.34, y) - y) < 0.2);
+  }
+});
+test('B 区新单门在南段双向通行，旧门段封闭；双门保留', () => {
+  const route = [[7.1, 20.5, B_Y], [9, 20.5], [13, 20.5, B_Y]];
+  assert.equal(walk(route), B_Y);
+  assert.equal(walk([...route].reverse()), B_Y);
+  assert.ok(blockedAt(world, 8.3, 15.4, 0.34, B_Y), '旧单门洞应封闭');
+  assert.equal(blockedAt(world, 8.3, 20.5, 0.34, B_Y), false, '新单门洞应打开');
+  assert.equal(blockedAt(world, 22.3, 18.7, 0.34, B_Y), false, '双门仍打开');
+});
 test('中层休息厅绕过卷门，从z=3.5侧向穿行到玻璃房', () => {
   const route = [[12.25, 1.7, -4.6], [12.25, 3.5], [20.2, 3.5], [20.2, 12.8], [24, 12.8]];
   assert.ok(Math.abs(walk(route) + 4.6) < 0.2);

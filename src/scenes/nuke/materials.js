@@ -45,6 +45,31 @@ function panelTex() {
   });
 }
 
+// 两米一格，嵌入四块带灯带的观察板，边框和紧固件直接画进地板贴图。
+function reactorFloorTex() {
+  return canvasTex(256, 256, (c) => {
+    c.fillStyle = '#304559';
+    c.fillRect(0, 0, 256, 256);
+    for (const x of [0, 128]) for (const y of [0, 128]) {
+      const glow = c.createLinearGradient(0, y, 0, y + 128);
+      for (const [t, color] of [[0, '#205476'], [0.18, '#53bde6'], [0.45, '#81ddfa'], [0.86, '#389bc9'], [1, '#215579']]) {
+        glow.addColorStop(t, color);
+      }
+      c.fillStyle = glow;
+      c.fillRect(x + 9, y + 9, 110, 110);
+      c.strokeStyle = '#8ea4b5';
+      c.lineWidth = 4;
+      c.strokeRect(x + 4, y + 4, 120, 120);
+      c.fillStyle = '#d3f7ff';
+      c.fillRect(x + 15, y + 12, 98, 4);
+      c.fillStyle = 'rgba(25,77,109,0.32)';
+      for (const dx of [22, 102]) c.fillRect(x + dx, y + 18, 4, 100);
+      c.fillStyle = '#172a40';
+      for (const dx of [5, 120]) for (const dy of [5, 120]) c.fillRect(x + dx, y + dy, 3, 3);
+    }
+  });
+}
+
 function metalTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#8f989f';
@@ -371,6 +396,16 @@ export function createNukeKit() {
     blueBox: std(blueBoxTex(), 0.5, 0.42),
     door: std(doorTex(), 0.46, 0.36),
     blueDoor: std(blueDoorTex(), 0.46, 0.36),
+    reactorFloor: std(reactorFloorTex(), 0.32, 0.42),
+    reactorLabel: std(canvasTex(288, 112, (c, w, h) => {
+      c.fillStyle = '#f3f5fa';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#b0182d';
+      c.font = 'bold 96px Arial, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('B1', w / 2, h / 2 + 4);
+    }), 0.45, 0.22),
     tankWhite: std(tankWhiteTex(), 0.42, 0.48),
     tankBand: std(tankBandTex(), 0.4, 0.35),
     craneYellow: std(craneYellowTex(), 0.48, 0.4),

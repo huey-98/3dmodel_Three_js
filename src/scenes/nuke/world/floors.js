@@ -7,6 +7,7 @@ const KIND_MAT = {
   hallTile: 'hallTile',
   metal: 'metal',
   plate: 'plate',
+  reactorFloor: 'reactorFloor',
   service: 'service',
   duct: 'duct',
   hazard: 'hazard',
