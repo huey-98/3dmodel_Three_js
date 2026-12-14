@@ -136,13 +136,36 @@ export function zoneAt(x, z, feet) {
   return best ? best.name : '厂区外圈';
 }
 
+export function ceilingAt(room, position) {
+  if (!room) return Infinity;
+  if (room.decks) {
+    const { x, y, z } = position;
+    for (const deck of room.decks) {
+      if (y < deck.bottom && x >= deck.x0 && x <= deck.x1 && z >= deck.z0 && z <= deck.z1) return deck.bottom;
+    }
+  }
+  if (!room.ceiling) return room.maxY;
+  const { axis, start, slope } = room.ceiling;
+  return start + slope * (position[axis] - (axis === 'x' ? room.minX : room.minZ));
+}
+
 // 第三人称镜头不穿楼：从目标沿 dir 还能在盒子内走多远。
 export function maxRayInside(origin, dir, box) {
   let tExit = Infinity;
+  // 相机向上穿过检修桥底面时截短射线，桥边没有墙，横向视线仍能通过。
+  if (box.decks && dir.y > 1e-8) {
+    for (const deck of box.decks) {
+      const t = (deck.bottom - origin.y) / dir.y;
+      if (t <= 0) continue;
+      const x = origin.x + dir.x * t;
+      const z = origin.z + dir.z * t;
+      if (x >= deck.x0 && x <= deck.x1 && z >= deck.z0 && z <= deck.z1) tExit = Math.min(tExit, t);
+    }
+  }
   // 楼梯顶棚和台阶平行，朝坡下看时也要检查相机到斜顶的距离。
   if (box.ceiling) {
-    const { axis, start, slope } = box.ceiling;
-    const height = start + slope * (origin[axis] - (axis === 'x' ? box.minX : box.minZ));
+    const { axis, slope } = box.ceiling;
+    const height = ceilingAt(box, origin);
     const towardRoof = dir.y - slope * dir[axis];
     if (towardRoof > 1e-8) tExit = (height - origin.y) / towardRoof;
   }
@@ -179,7 +202,8 @@ export function stairAt(world, x, z, feet) {
   const list = world.stairPlatforms || world.platforms;
   for (const plat of list) {
     if (!plat.stair) continue;
-    if (x <= plat.minX || x >= plat.maxX || z <= plat.minZ || z >= plat.maxZ) continue;
+    // 相邻两级共用踏步边缘，站在接缝上仍按楼梯方向移动。
+    if (x < plat.minX || x >= plat.maxX || z < plat.minZ || z >= plat.maxZ) continue;
     if (Math.abs(feet - plat.top) > 0.6) continue;
     return plat;
   }

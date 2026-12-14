@@ -244,7 +244,9 @@ ${skinned ? `{
 }` : ''}
 {
   float layer = floor(texLayer + 0.5);
-  vAtlasBase = vec2(mod(layer, atlasTiles.x), floor(layer / atlasTiles.x + 1e-4)) / atlasTiles;
+  // 行列共用一次取整，避免某些 GPU 的浮点 mod 把整行起点算成末列。
+  float row = floor(layer / atlasTiles.x + 1e-4);
+  vAtlasBase = vec2(layer - row * atlasTiles.x, row) / atlasTiles;
 }
 vTexWrap = texWrap;
 vMatProps = matProps;

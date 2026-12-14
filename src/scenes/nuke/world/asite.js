@@ -182,7 +182,7 @@ function frameDoor(ctx, span0, span1, fixed, along, h) {
 }
 
 function buildMiniGate(ctx) {
-  // 北侧单门进 A。东侧连廊门已拆，南侧封死。
+  // 附房北侧单门进 A，外场的东入口在 outside.js。
   const z = 32.35;
   frameDoor(ctx, 10.5, 15.5, z, 'x', 3.05);
 }
@@ -240,7 +240,33 @@ function buildTowerShell(ctx) {
   }]);
   buildHeavenWindow(ctx);
   windowRow(ctx, 'z', 11.93, 6.5, 19.3, y0, y1);
-  windowRow(ctx, 'z', 32.62, 6.5, 19.3, y0, y1);
+  // 南立面：连续高窗、厂牌底带和分段压型钢板。
+  const { box, kit } = ctx;
+  const blue = new THREE.MeshStandardMaterial({ color: 0x326084 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x395467 });
+  box(14, 11.95, 0.08, kit.metal, 13, 10.63, 32.65);
+  box(14.2, 1.9, 0.1, blue, 13, 8.6, 32.75);
+  for (const y of [10.8, 14.1]) {
+    box(13.5, 1.45, 0.12, glass, 13, y, 32.76);
+    box(14.2, 0.15, 0.42, kit.beam, 13, y - 0.78, 32.84);
+    for (let x = 6.25; x < 20; x += 1.5) {
+      box(0.1, 1.45, 0.12, kit.trim, x, y, 32.86);
+    }
+  }
+  box(14.4, 0.4, 0.65, blue, 13, 17.2, 32.56);
+  for (const x of [6.1, 19.9]) box(0.22, 12.2, 0.18, kit.beam, x, 10.7, 32.74);
+  // 车库后方较矮的东楼，窗带在主楼下层高窗之下。
+  box(12.2, 1.8, 0.12, blue, 26, 1.1, 30.66);
+  box(12.8, 0.38, 0.65, blue, 26.2, 13.57, 30.52);
+  box(11.6, 1.65, 0.1, glass, 26.3, 8.8, 30.67);
+  box(11.9, 0.18, 0.45, kit.beam, 26.3, 7.9, 30.77);
+  for (const x of [20.5, 23.4, 26.3, 29.2, 32.1]) {
+    box(0.22, 13.4, 0.2, kit.beam, x, 6.7, 30.75);
+  }
+  for (const x of [24, 29]) {
+    box(3.9, 1.6, 2.6, kit.metal, x, 14.6, 26);
+    box(3.5, 1.14, 0.1, kit.grate, x, 14.6, 27.32);
+  }
   const { group } = ctx;
   for (const [x, z] of [[10.2, 18], [15.6, 22], [12.4, 28]]) {
     const light = new THREE.PointLight(0xfff1d6, 46, 26, 2);

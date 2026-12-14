@@ -1,9 +1,9 @@
-// 外场：筒仓、红箱、蓝箱、车库门框与屋架、水泥挡、围栏和路缘线。
-// 碰撞有筒身环、红箱顶面、蓝箱箱体和顶面。路缘线不挡人。
+// 外场：筒仓、货箱、Mini 附房、车库与 K1 立面。墙洞与楼板由 layout.js 定义。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { MARKS, FLOORS, CEILS, FLOOR_Y, MEZZ_Y, SLAB } from '../layout.js';
+import { MARKS, MINI_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
+import { roundCladding } from './backdrop.js';
 
 function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
@@ -23,39 +23,36 @@ function ceilAt(x, z) {
   return y;
 }
 
-// 四条厚板围成筒壁。方框四角留空，人可以贴着圆柱绕行，进不去筒心。
-function siloRing(solid, x, z, r, y0, y1) {
-  const thick = Math.min(Math.max(0.9, r * 0.28), r * 0.42);
-  const inner = r - thick;
-  const reach = inner + thick * 0.28;
-  solid(x - reach, x + reach, z + inner, z + r, y0, y1);
-  solid(x - reach, x + reach, z - r, z - inner, y0, y1);
-  solid(x + inner, x + r, z - reach, z + reach, y0, y1);
-  solid(x - r, x - inner, z - reach, z + reach, y0, y1);
-}
-
 function buildSilo(ctx) {
-  const { kit, group, solid } = ctx;
+  const { kit, group, platform, solid, box } = ctx;
   const s = MARKS.silo;
-  const r = s.r || 3.6;
-  const y0 = FLOOR_Y;
-  const y1 = MEZZ_Y - SLAB;
-  // 筒身停在楼板底以下 2 厘米，避免和筒仓顶楼板共面闪烁。碰撞仍顶到楼板底。
-  const h = Math.max(0.2, y1 - y0 - 0.02);
-  cyl(group, r, r, h, kit.concrete, s.x, y0 + h / 2, s.z, 14);
-  cyl(group, r + 0.05, r + 0.05, 0.22, kit.safetyYellow, s.x, y0 + 1.15, s.z, 14);
-  cyl(group, r + 0.08, r + 0.14, 0.28, kit.concrete, s.x, y0 + 0.14, s.z, 14);
-  siloRing(solid, s.x, s.z, r, y0, y1);
+  const r = s.r;
+  cyl(group, r, r, MEZZ_Y, roundCladding(0xf0f4fc), s.x, MEZZ_Y / 2, s.z, 32);
+  for (const y of [0.25, 3.9, MEZZ_Y - 0.08]) {
+    cyl(group, r + 0.08, r + 0.08, 0.12, kit.beam, s.x, y, s.z, 32);
+  }
+  // 圆顶和筒壁共用条带，避开原来方板的四个悬角。
+  const dz = 2 * r / 20;
+  for (let i = 0; i < 20; i++) {
+    const z = -r + i * dz;
+    const dx = Math.sqrt(r * r - (z + dz / 2) ** 2);
+    platform(s.x - dx, s.x + dx, s.z + z, s.z + z + dz, MEZZ_Y, FLOOR_Y);
+  }
+  for (const dx of [-0.45, 0.45]) {
+    box(0.09, 2.6, 0.12, kit.beam, s.x + dx, 1.3, s.z + r);
+  }
+  box(0.94, 0.16, 0.18, kit.beam, s.x, 2.6, s.z + r);
 
   // 偏西侧的窄排气塔抬高轮廓；主筒仓顶仍是 4.6 米，塔脚外保留连续可走面。
-  const stackX = s.x - 2.45;
-  const stackR = 0.72;
+  const stackX = s.x - 3.15;
+  const stackR = 0.54;
   const stackBottom = MEZZ_Y;
-  const stackTop = 8.2;
-  cyl(group, stackR, stackR * 1.08, stackTop - stackBottom, kit.concrete, stackX,
+  const stackTop = 16;
+  cyl(group, stackR, stackR * 1.08, stackTop - stackBottom, kit.beam, stackX,
     (stackTop + stackBottom) / 2, s.z, 12);
-  cyl(group, stackR + 0.12, stackR + 0.12, 0.16, kit.safetyYellow,
-    stackX, 6.65, s.z, 12);
+  for (const y of [5, 8, 11, 14]) {
+    cyl(group, stackR + 0.12, stackR + 0.12, 0.16, kit.beam, stackX, y, s.z);
+  }
   cyl(group, stackR + 0.22, stackR + 0.08, 0.3, kit.metal,
     stackX, stackTop - 0.08, s.z, 12);
   solid(stackX - stackR, stackX + stackR, s.z - stackR, s.z + stackR, stackBottom, stackTop);
@@ -98,7 +95,7 @@ function buildRedBoxes(ctx) {
 // 外场红房是独立的小型建筑，墙体碰撞与可见墙板使用同一组尺寸。
 function buildRedHouse(ctx) {
   const { box, solid, kit } = ctx;
-  const x = 8;
+  const x = -17;
   const z = 58.5;
   const w = 6;
   const d = 5;
@@ -159,7 +156,7 @@ function buildCurbLines(ctx) {
   }
 }
 
-function frameWest(ctx, x, z0, z1, height, mat) {
+function frameSide(ctx, x, z0, z1, height, mat) {
   const { box, volume } = ctx;
   const jamb = 0.32;
   const y0 = FLOOR_Y;
@@ -194,13 +191,43 @@ function buildGarage(ctx) {
   const info = edgeWalls(g, 'west', FLOOR_Y);
   const gap = largestGap(info, 1.5) || { from: g.z0 + 0.35, to: g.z1 - 0.35 };
   const mouthH = Math.max(2.8, yTop - FLOOR_Y - 0.35);
-  frameWest(ctx, g.x0 + 0.2, gap.from, gap.to, mouthH, kit.metal);
+  frameSide(ctx, g.x0 + 0.2, gap.from, gap.to, mouthH, kit.metal);
 
   // 白蓝工业立面只做贴墙饰板，入口净空与碰撞仍由 layout 的墙洞决定。
   const blue = new THREE.MeshStandardMaterial({ color: 0x28658a, roughness: 0.48, metalness: 0.32 });
   const white = kit.trim;
   const facadeX = g.x0 - 0.035;
-  box(0.08, 0.28, g.z1 - g.z0, blue, facadeX, FLOOR_Y + 4.2, cz);
+  box(0.08, 0.45, g.z1 - g.z0, blue, facadeX, FLOOR_Y + 4.76, cz);
+  for (const z of [45, 55]) box(0.08, 1.45, 2, blue, facadeX, 0.75, z);
+  box(4.2, 1.45, 0.08, blue, 28.1, 0.75, 56.04);
+  box(7.6, 1.45, 0.08, blue, 34, 0.75, 65.54);
+  for (const [z, depth] of [[56.6, 1.2], [63.35, 3.1]]) box(0.08, 1.45, depth, blue, 30.16, 0.75, z);
+  // 车库檐口、K1 南墙的散热窗和落水管。
+  box(0.25, 0.2, 12.3, kit.beam, 25.94, 5.5, 50);
+  box(12.2, 0.2, 0.25, kit.beam, 32, 5.5, 56.06);
+  box(0.2, 0.2, 9.3, kit.beam, 30.18, 3.76, 60.5);
+  box(7.9, 0.36, 0.65, kit.beam, 34, 3.62, 65.25);
+  for (const x of [31.3, 36.7]) {
+    box(1.68, 0.95, 0.14, kit.beam, x, 2.6, 65.54);
+    box(1.5, 0.8, 0.08, kit.grate, x, 2.6, 65.64);
+  }
+  for (const z of [44.32, 55.68]) {
+    cyl(group, 0.1, 0.1, 5.3, kit.beam, 25.86, 2.65, z);
+  }
+  // 屋面上的一对热交换器共用送风总管。
+  box(0.85, 0.65, 9.5, kit.beam, 29, 5.92, 50);
+  for (const z of [47, 52]) {
+    box(2.7, 0.65, 0.85, kit.metal, 30.75, 5.92, z);
+    box(3.8, 1.1, 2.5, kit.beam, 34, 6.15, z);
+    box(0.08, 0.8, 2.2, kit.grate, 32.07, 6.15, z);
+    cyl(group, 0.82, 0.82, 0.4, kit.metal, 34, 6.9, z);
+    cyl(group, 0.68, 0.68, 0.06, kit.grate, 34, 7.12, z);
+  }
+  for (const z of [59, 62]) {
+    cyl(group, 0.54, 0.66, 1.25, kit.metal, 33, 4.42, z);
+    cyl(group, 0.75, 0.75, 0.14, kit.dark, 33, 5.05, z);
+    cyl(group, 0.35, 0.8, 0.26, kit.beam, 33, 5.23, z);
+  }
   box(0.09, 0.16, g.z1 - g.z0, white, facadeX - 0.01, FLOOR_Y + 0.24, cz);
   // 卷帘门上方的识别牌与分段导轨，保持门洞完全敞开。
   const garageLabel = box(0.08, 0.52, Math.min(3.6, gap.to - gap.from - 0.5), white,
@@ -228,7 +255,7 @@ function buildGarage(ctx) {
   const k1z0 = 57.2;
   const k1z1 = 61.8;
   const k1x = 30.14;
-  frameWest(ctx, k1x, k1z0, k1z1, 2.8, kit.safetyYellow);
+  frameSide(ctx, k1x, k1z0, k1z1, 2.8, kit.safetyYellow);
   const k1z = (k1z0 + k1z1) / 2;
   const signBacking = box(0.08, 0.56, 1.45, kit.trim, k1x - 0.06, FLOOR_Y + 3.43, k1z);
   if (signBacking) signBacking.castShadow = false;
@@ -245,57 +272,58 @@ function buildGarage(ctx) {
   }
 }
 
-function segDist(px, pz, ax, az, bx, bz) {
-  const abx = bx - ax;
-  const abz = bz - az;
-  const den = abx * abx + abz * abz || 1;
-  const t = Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / den));
-  return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
+// 南面的卷帘和东门朝向不同，门洞碰撞见 layout.js。
+function buildMiniRoom(ctx) {
+  const { kit, group, box, platform } = ctx;
+  const [z0, z1] = MINI_EAST_DOOR;
+  frameSide(ctx, 20.64, z0, z1, 3, kit.safetyYellow);
+  box(1.6, 0.16, 4, kit.beam, 21.3, 3.48, 38);
+  box(0.1, 0.13, 3.9, kit.dark, 22.07, 3.36, 38);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), kit.aSign);
+  sign.rotation.y = Math.PI / 2;
+  sign.position.set(20.65, 2, 40.75);
+  group.add(sign);
+  const front = sign.clone();
+  front.rotation.y = 0;
+  front.position.set(19.3, 2.5, 43.65);
+  group.add(front);
+
+  // 卷帘叶片、侧轨、遮雨檐和防撞柱。
+  box(6, 3.12, 0.1, kit.beam, 14.3, 1.56, 43.66);
+  for (let i = 1; i < 18; i++) box(6, 0.02, 0.04, kit.metal, 14.3, 0.17 * i, 43.73);
+  for (const x of [11.25, 17.35]) {
+    box(0.18, 3.2, 0.28, kit.dark, x, 1.6, 43.7);
+    cyl(group, 0.12, 0.12, 1.1, kit.safetyYellow, x, 0.55, 44.35);
+    ctx.solid(x - 0.12, x + 0.12, 44.23, 44.47, 0, 1.1);
+  }
+  box(6.7, 0.24, 1.2, kit.metal, 14.3, 3.33, 44.1);
+  box(6.7, 0.12, 0.12, kit.dark, 14.3, 3.21, 44.66);
+  box(12.8, 0.18, 0.24, kit.beam, 14.3, 4.5, 43.65);
+  box(0.24, 0.18, 11.15, kit.beam, 20.66, 4.5, 38.1);
+  // 屋顶通风机组。留出西侧从大厅屋顶过来的通路。
+  for (const x of [11, 14]) {
+    box(2.4, 1.1, 1.8, kit.beam, x, MEZZ_Y + 0.55, 40);
+    box(2.1, 0.72, 0.06, kit.grate, x, MEZZ_Y + 0.55, 40.91);
+    platform(x - 1.2, x + 1.2, 39.1, 40.9, MEZZ_Y + 1.1, MEZZ_Y);
+  }
+  // 向北转弯的导向线和两排顶灯。
+  for (const side of [-1, 1]) {
+    const x = 13 + side * 1.2;
+    const z = 38 - side * 1.2;
+    box(20 - x, 0.012, 0.08, kit.linePaint, (20 + x) / 2, 0.01, z);
+    box(0.08, 0.012, z - 32.6, kit.linePaint, x, 0.01, (z + 32.6) / 2);
+    box(0.18, 0.15, 9.9, kit.beam, 14 + side * 3, 3.92, 37.75);
+    for (const zLamp of [35, 38, 41]) {
+      box(1.8, 0.08, 0.32, kit.trim, 14 + side * 3, 3.81, zLamp);
+    }
+  }
 }
 
 function buildYard(ctx) {
   const { kit, box } = ctx;
-  const s = MARKS.silo;
-  const g = MARKS.garage;
-  const xLook0 = Math.min(s.x - (s.r || 3), MARKS.tRed.x) - 2;
-  const xLook1 = Math.max(g.x1, MARKS.ctRed.x) + 2;
-  let edgeZ = -Infinity;
-  let x0 = xLook0;
-  let x1 = xLook1;
-  for (const f of FLOORS) {
-    if (Math.abs(f.top - FLOOR_Y) > 0.25) continue;
-    if (f.x1 < xLook0 || f.x0 > xLook1) continue;
-    if (f.z1 < s.z) continue;
-    if (f.z1 > edgeZ) {
-      edgeZ = f.z1;
-      x0 = Math.max(f.x0, xLook0);
-      x1 = Math.min(f.x1, xLook1);
-    }
-  }
-  if (!Number.isFinite(edgeZ) || x1 - x0 < 4) return;
-  const z = edgeZ - 0.4;
-  const y = FLOOR_Y;
-  box(x1 - x0, 0.05, 0.05, kit.metal, (x0 + x1) / 2, y + 1.05, z);
-  box(x1 - x0, 0.04, 0.04, kit.trim, (x0 + x1) / 2, y + 0.55, z);
-  for (let x = x0; x < x1 - 0.3; x += 2.4) {
-    const w = Math.min(2.2, x1 - x - 0.08);
-    const panel = box(w, 0.85, 0.04, kit.grate, x + w / 2, y + 0.55, z);
-    if (panel) panel.castShadow = false;
-    box(0.07, 1.12, 0.07, kit.metal, x, y + 0.56, z);
-  }
-  box(0.07, 1.12, 0.07, kit.metal, x1, y + 0.56, z);
-
-  // 水泥挡靠南缘，离开筒仓到车库门口的视线。
-  const ax = s.x + (s.r || 3);
-  const az = s.z;
-  const bx = g.x0;
-  const bz = (g.z0 + g.z1) / 2;
-  const spots = [0.22, 0.5, 0.78];
-  for (const t of spots) {
-    const x = x0 + (x1 - x0) * t;
-    const jz = z - 1.35;
-    if (segDist(x, jz, ax, az, bx, bz) < 4) continue;
-    box(2.2, 0.82, 0.5, kit.concrete, x, y + 0.41, jz);
+  for (const x of [-23, -6, 21]) {
+    box(2.2, 0.82, 0.5, kit.concrete, x, 0.41, 64);
+    ctx.solid(x - 1.1, x + 1.1, 63.75, 64.25, 0, 0.82);
   }
 }
 
@@ -306,5 +334,6 @@ export function buildOutside(ctx) {
   buildBlueBox(ctx);
   buildCurbLines(ctx);
   buildGarage(ctx);
+  buildMiniRoom(ctx);
   buildYard(ctx);
 }

@@ -155,17 +155,9 @@ function hazardTex() {
 
 function yardTex() {
   return canvasTex(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#c7ced4';
+    ctx.fillStyle = '#626971';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(86,96,106,0.4)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 4);
-    ctx.lineTo(w, 4);
-    ctx.moveTo(4, 0);
-    ctx.lineTo(4, h);
-    ctx.stroke();
-    speckle(ctx, w, h, 50, 0.12);
+    speckle(ctx, w, h, 2300, 0.16);
   });
 }
 

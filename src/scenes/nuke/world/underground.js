@@ -1,7 +1,7 @@
 // 地下检修通道。墙体和楼梯来自 layout，以下面层只跟随对应的边界。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { B_Y, LOWER_H, DUCT_TOP, SERVICE_HEIGHT as HEIGHT, SERVICE_WALLS, STAIRS, GLASS_RAMP, SINGLE_DOOR } from '../layout.js';
+import { B_Y, B_SOUTH, LOWER_H, DUCT_TOP, SERVICE_HEIGHT as HEIGHT, SERVICE_WALLS, STAIRS, GLASS_RAMP, SINGLE_DOOR } from '../layout.js';
 
 const paint = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.74 });
 const plaster = paint(0xb5b5a7);
@@ -91,12 +91,12 @@ function overhead(ctx, { x0, x1, z0, z1, dir, from, to = from }, lines = true) {
   const run = (at, offset, width, h, mat) =>
     strip(ctx, dir, at, start, end, from + offset, to + offset, width, h, mat);
   run(mid, HEIGHT + 0.06, right - left, 0.14, ceiling);
-  run(left + 0.54, 3.2, 0.46, 0.3, ctx.kit.duct);
+  run(left + 0.54, HEIGHT - 0.2, 0.46, 0.3, ctx.kit.duct);
   for (const d of [0.38, 0.68]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, Math.hypot(span, to - from), 10), steel);
     const delta = new THREE.Vector3(alongX ? span : 0, to - from, alongX ? 0 : span);
     pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-    pipe.position.set(alongX ? (x0 + x1) / 2 : right - d, (from + to) / 2 + 3.17,
+    pipe.position.set(alongX ? (x0 + x1) / 2 : right - d, (from + to) / 2 + HEIGHT - 0.23,
       alongX ? right - d : (z0 + z1) / 2);
     ctx.group.add(pipe);
   }
@@ -110,13 +110,13 @@ function overhead(ctx, { x0, x1, z0, z1, dir, from, to = from }, lines = true) {
     const y = from + (to - from) * t;
     const lamp = (offset, dy, length, w, h, mat) =>
       strip(ctx, dir, mid + offset, p - length / 2, p + length / 2, y + dy, y + dy, w, h, mat);
-    lamp(0, 3.02, 1.36, 0.35, 0.12, steel);
+    lamp(0, HEIGHT - 0.38, 1.36, 0.35, 0.12, steel);
     for (const k of [-1, 1]) {
-      lamp(k * 0.09, 2.94, 1.26, 0.086, 0.07, light);
-      lamp(k * 0.13, 3.23, 0.05, 0.045, 0.43, bright);
+      lamp(k * 0.09, HEIGHT - 0.46, 1.26, 0.086, 0.07, light);
+      lamp(k * 0.13, HEIGHT - 0.17, 0.05, 0.045, 0.43, bright);
     }
     for (const at of [left + 0.54, right - 0.53]) {
-      strip(ctx, dir, at, p - 0.035, p + 0.035, y + 3.01, y + 3.01, 0.61, 0.06, skirt);
+      strip(ctx, dir, at, p - 0.035, p + 0.035, y + HEIGHT - 0.39, y + HEIGHT - 0.39, 0.61, 0.06, skirt);
     }
   }
 }
@@ -128,9 +128,9 @@ function buildPassages(ctx) {
   // 共墙两面各自饰面。西侧楼梯与消毒前室共用墙体，内侧一直贴到南端。
   const finish = (axis, at, start, end, side, from = LOWER_H, to = from, low, high) =>
     wallFinish(ctx, { axis, at, start, end, side, from, to }, green, upper, low, high);
-  for (const [a, b] of [[11.6, 14.1], [16.6, 22]]) finish('z', 6.2, a, b, 1, B_Y);
+  for (const [a, b] of [[11.6, 14.1], [16.6, B_SOUTH]]) finish('z', 6.2, a, b, 1, B_Y);
   finish('z', 8, 11.6, SINGLE_DOOR[0], -1, B_Y);
-  finish('z', 8, SINGLE_DOOR[1], 22, -1, B_Y);
+  finish('z', 8, SINGLE_DOOR[1], B_SOUTH, -1, B_Y);
   finish('z', 8, ...SINGLE_DOOR, -1, B_Y, B_Y, 2.8);
   finish('x', 8, 22.6, 30, 1);
   finish('x', 14.6, 22.6, 25.8, -1);
@@ -162,7 +162,7 @@ function buildPassages(ctx) {
   hall('z', 22.6, 26, 8, 14.6, LOWER_H, false);
   hall('z', 26, 30, 8, 12, LOWER_H, false);
   hall('z', 2.6, 6, 11.6, 16.9, B_Y);
-  hall('z', 6, 8, 11.6, 22, B_Y, false);
+  hall('z', 6, 8, 11.6, B_SOUTH, B_Y, false);
   hall('x', 6, 38.6, 32.2, 36);
   hall('z', 2.6, 6, 24.5, 36);
   // 楼梯口地漏，墙上配电箱和竖向检修缝。
@@ -215,12 +215,12 @@ function buildGlassRoomTrim(ctx) {
   edge('x', 11.66, 25.46, 26.34);
   edge('z', 26.34, 11.66, 12);
   edge('z', 29.66, 8.34, 12);
-  edge('z', 6.5, 16.7, 21.67);
-  edge('z', 7.7, 12.3, 19.46);
-  edge('x', 21.67, 6.5, 7.99);
-  edge('x', 19.46, 7.7, 7.99);
+  edge('z', 6.5, 16.7, B_SOUTH - 0.33);
+  edge('z', 7.7, 12.3, SINGLE_DOOR[0] - 0.14);
+  edge('x', B_SOUTH - 0.33, 6.5, 7.99);
+  edge('x', SINGLE_DOOR[0] - 0.14, 7.7, 7.99);
   box(0.22, HEIGHT, 0.055, steel, 25.9, LOWER_H + HEIGHT / 2, 11.99);
-  box(4, 0.43, 0.06, plaster, 28, B_Y + 3.21, 16.88);
+  ctx.volume(26, 30, B_Y + 3, B_Y + HEIGHT, 16.85, 16.91, plaster);
   // 房间北墙布置检修箱和电缆，压在墙边，不占行走空间。
   for (const x of [24, 24.9]) {
     box(0.84, 1.16, 0.14, steel, x, LOWER_H + 1.46, 8.1);
@@ -244,7 +244,7 @@ function buildSingleDoor(ctx) {
     box(0.085, 0.045, 0.24, bright, 5.75, B_Y + 1.07, center - 0.33);
   }
   box(0.26, 0.13, 2.7, blue, 6.07, B_Y + 2.8, 15.35);
-  box(0.14, 0.57, 2.5, plaster, 6.05, B_Y + 3.11, 15.35);
+  ctx.volume(5.98, 6.12, B_Y + 2.85, B_Y + HEIGHT, 14.1, 16.6, plaster);
   box(0.35, 0.03, 2.48, bright, 6.07, B_Y + 0.018, 15.35);
   // 延长前室北端沿墙收纳，保持楼梯入口和门前通道净空。
   box(1.12, 0.58, 0.42, kit.redBox, 7.1, B_Y + 0.29, 11.89);

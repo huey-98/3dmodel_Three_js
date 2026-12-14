@@ -6,12 +6,13 @@ import { createFirstPersonView } from '@shared/firstPerson.js';
 import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js';
 import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
-import { DUCT_TOP, SPAWNS } from './layout.js';
+import { createSky } from './world/landscape.js';
+import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, maxRayInside, ladderAt, stairAt } from './physics.js';
+import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, maxRayInside, ladderAt, stairAt } from './physics.js';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xb7c6d4);
+scene.background = createSky();
 scene.fog = new THREE.Fog(0xc5d0dc, 40, 160);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 320);
@@ -44,9 +45,13 @@ scene.add(person.group);
 // 初始机位：出生点身后 6 米、上方 4 米（室内出生点由房间夹取收回）
 camera.position.set(spawn.x - Math.sin(spawn.yaw) * 6, spawn.y + 4, spawn.z - Math.cos(spawn.yaw) * 6);
 
+// 外场全景从南侧围栏上方朝北，拉近时逐渐把焦点降回角色。
+const yardView = spawn === SPAWNS.yard;
+if (yardView) camera.position.set(spawn.x, 10, spawn.z + 27);
+
 // ---------- 相机控制 ----------
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(spawn.x, spawn.y + 1.4, spawn.z);
+controls.target.set(spawn.x, spawn.y + (yardView ? 8 : 1.4), spawn.z);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
@@ -251,11 +256,13 @@ function animate(now) {
     if (!grounded) {
       jumpVel -= GRAVITY * dt;
       feetY += jumpVel * dt;
-      // 风管只留站立净高，竖井本身仍可向上爬。
-      if (jumpVel > 0 && roomAt(world, p.x, p.z, p.y)?.maxY === DUCT_TOP
-          && feetY + EYE_HEIGHT > DUCT_TOP - 0.18) {
-        feetY = DUCT_TOP - EYE_HEIGHT - 0.18;
-        jumpVel = 0;
+      // 地下通道、风管和桥下的净高与相机共用同一组边界，竖井仍可向上爬。
+      if (jumpVel > 0 && p.y < 0) {
+        const ceiling = ceilingAt(roomAt(world, p.x, p.z, p.y), p);
+        if (feetY + EYE_HEIGHT > ceiling - 0.18) {
+          feetY = ceiling - EYE_HEIGHT - 0.18;
+          jumpVel = 0;
+        }
       }
       if (jumpVel <= 0 && feetY <= floorY) {
         feetY = floorY;
@@ -292,7 +299,8 @@ function animate(now) {
     view.apply(eye);
     controls.target.set(p.x, p.y + EYE_HEIGHT, p.z);
   } else {
-    const ty = p.y + 1.4;
+    const lift = yardView ? 6.6 * THREE.MathUtils.smoothstep(controls.getDistance(), 9, 27) : 0;
+    const ty = p.y + 1.4 + lift;
     const dx = p.x - controls.target.x;
     const dy = ty - controls.target.y;
     const dz = p.z - controls.target.z;

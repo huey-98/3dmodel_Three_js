@@ -1,7 +1,7 @@
 // 铁板大厅与第一坡入口的工业装饰。墙体、楼板与坡道碰撞由 layout.js 管理。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { LOWER_H } from '../layout.js';
+import { FIRST_RAMP, LOWER_H, SLAB } from '../layout.js';
 
 export function buildRampHall(ctx) {
   const { box, volume, group } = ctx;
@@ -120,7 +120,9 @@ export function buildRampHall(ctx) {
     plate.position.x += Math.sin(yaw) * 0.035;
   };
   placeSign(10.13, 1.52, -4.18, Math.PI / 2, 1.65, 0.82);
-  placeSign(18.85, -1.83, -4.25, -Math.PI / 2, 1.45, 0.72);
+  const signZ = -4.25;
+  const progress = (signZ - FIRST_RAMP.z0) / (FIRST_RAMP.z1 - FIRST_RAMP.z0);
+  placeSign(18.85, LOWER_H * progress + 1.65, signZ, -Math.PI / 2, 1.45, 0.72);
 
   const crateRed = mat(0x9f392d, 0.65, 0.18);
   const crateBlue = mat(0x3d6277, 0.62, 0.22);
@@ -143,7 +145,7 @@ export function buildRampHall(ctx) {
   }
 
   for (const x of [14.04, 18.96]) {
-    box(0.08, 3.25, 10, green, x, LOWER_H + 1.625, -7);
+    ctx.volume(x - 0.04, x + 0.04, LOWER_H, -SLAB - 0.7, -12, -2, green);
     box(0.09, 0.16, 10, greenDark, x, -1.3, -7);
     box(0.08, 0.61, 10, gray, x, -0.91, -7);
   }

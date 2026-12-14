@@ -1,6 +1,6 @@
 // 墙体、楼板和栏杆来自 layout，设备碰撞在建模时登记。
 import * as THREE from 'three';
-import { B_Y, LOWER_H, MARKS, SLAB, SINGLE_DOOR, DOUBLE_DOOR } from '../layout.js';
+import { B_Y, B_SOUTH, B_WALK_Z, B_GRATE_Z, LOWER_H, MARKS, SLAB, SINGLE_DOOR, DOUBLE_DOOR } from '../layout.js';
 
 const mat = (color, roughness = 0.72, metalness = 0.12, emissive = 0x000000, intensity = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: intensity });
@@ -83,7 +83,7 @@ function addNorthWall(ctx) {
 function addWallBands(ctx) {
   // 饰面从实际洞口断开。坡槽两侧贴固定高度的墙，低于坡面的部分被楔体遮住。
   const { volume } = ctx;
-  function panels(axis, at, sign, runs, floor, height) {
+  function panels(axis, at, sign, runs, floor, height = -SLAB - LOWER_H) {
     for (const [a, b] of runs) {
       const band = (from, to, material, offset) => {
         const edge = at + sign * offset;
@@ -98,34 +98,34 @@ function addWallBands(ctx) {
       band(height - 0.53, height - 0.47, M.dark, 0.1);
     }
   }
-  panels('z', 8.6, 1, [[2, 23]], LOWER_H, 4);
-  panels('z', 22, -1, [[2, 8.7], [11.3, 11.8], [14.2, 23]], LOWER_H, 4);
-  panels('x', 23, -1, [[8.6, 22]], LOWER_H, 4);
-  panels('x', 2, 1, [[8.6, 11], [21.4, 22]], LOWER_H, 4);
+  panels('z', 8.6, 1, [[2, B_SOUTH]], LOWER_H);
+  panels('z', 22, -1, [[2, 8.7], [11.3, 11.8], [14.2, B_SOUTH]], LOWER_H);
+  panels('x', B_SOUTH, -1, [[8.6, 22]], LOWER_H);
+  panels('x', 2, 1, [[8.6, 11], [21.4, 22]], LOWER_H);
   volume(11, 21.4, LOWER_H + 3.12, -SLAB, 2, 2.04, M.steel);
   volume(21.95, 22, LOWER_H, LOWER_H + 1.05, 8.7, 11.3, M.wallPale);
   volume(21.94, 22, LOWER_H + 0.47, LOWER_H + 0.56, 8.7, 11.3, M.trimBlue);
   volume(21.95, 22, LOWER_H + 2.5, -SLAB, 8.7, 11.3, M.wallBlue);
   volume(21.95, 22, LOWER_H + 2.8, -SLAB, 11.8, 14.2, M.wallBlue);
   // 第二坡后半段直接露出楔体侧面，齐平收口处不再延伸楼板或墙面。
-  panels('z', 13, 1, [[5, 10]], B_Y, 4.6);
-  panels('z', 18, -1, [[5, 10]], B_Y, 4.6);
-  panels('x', 10, 1, [[8.6, 13], [18, 22]], B_Y, 4.6);
-  panels('z', 8.6, 1, [[10, SINGLE_DOOR[0]], [SINGLE_DOOR[1], 23]], B_Y, 4);
-  panels('z', 22, -1, [[10, DOUBLE_DOOR[0]], [DOUBLE_DOOR[1], 23]], B_Y, 4);
-  panels('x', 23, -1, [[8.6, 22]], B_Y, 4);
+  panels('z', 13, 1, [[5, 10]], B_Y, LOWER_H - B_Y);
+  panels('z', 18, -1, [[5, 10]], B_Y, LOWER_H - B_Y);
+  panels('x', 10, 1, [[8.6, 13], [18, 22]], B_Y, LOWER_H - B_Y);
+  panels('z', 8.6, 1, [[10, SINGLE_DOOR[0]], [SINGLE_DOOR[1], B_SOUTH]], B_Y, LOWER_H - SLAB - B_Y);
+  panels('z', 22, -1, [[10, DOUBLE_DOOR[0]], [DOUBLE_DOOR[1], B_SOUTH]], B_Y, LOWER_H - SLAB - B_Y);
+  panels('x', B_SOUTH, -1, [[8.6, 22]], B_Y, LOWER_H - SLAB - B_Y);
 
   // 双门的门扇收在墙边，中央保持通行。
   for (const [x, a, b] of [[8.7, ...SINGLE_DOOR], [21.9, ...DOUBLE_DOOR]]) {
     for (const z of [a, b]) block(ctx, 0.2, 2.8, 0.13, M.yellow, x, B_Y + 1.4, z);
     block(ctx, 0.24, 0.17, b - a + 0.14, M.steel, x, B_Y + 2.88, (a + b) / 2);
-    block(ctx, 0.15, 1.04, b - a, M.wallBlue, x, B_Y + 3.48, (a + b) / 2);
+    volume(x - 0.075, x + 0.075, B_Y + 2.96, LOWER_H - SLAB, a, b, M.wallBlue);
   }
   for (const [x, opening] of [[8.3, SINGLE_DOOR], [22.3, DOUBLE_DOOR]]) {
     for (const z of opening) block(ctx, 0.62, 2.8, 0.07, M.steel, x, B_Y + 1.4, z);
     block(ctx, 0.62, 0.08, opening[1] - opening[0], M.steel, x, B_Y + 2.8, (opening[0] + opening[1]) / 2);
   }
-  for (const z of [16.29, 21.11]) {
+  for (const z of [DOUBLE_DOOR[0] - 0.81, DOUBLE_DOOR[1] + 0.81]) {
     block(ctx, 0.09, 2.7, 1.46, M.steel, 21.88, B_Y + 1.37, z);
     block(ctx, 0.1, 0.7, 0.53, M.dark, 21.84, B_Y + 1.8, z);
   }
@@ -156,10 +156,13 @@ function addMaintenanceBridge(ctx) {
   // 西走道本身是检修桥的踏面。包边、桥底灯和网架都沿走道实际内缘布置。
   const y = LOWER_H;
   const { box, kit, group } = ctx;
-  box(0.16, 0.72, 10.8, kit.craneYellow, 10.82, y - 0.27, 15.4);
-  box(0.22, 0.08, 10.8, M.yellowDark, 10.82, y - 0.64, 15.4);
-  for (let i = 0; i < 6; i++) {
-    const z = 10.9 + i * 1.8;
+  const length = B_WALK_Z - 10;
+  const center = 10 + length / 2;
+  box(0.16, 0.72, length, kit.craneYellow, 10.82, y - 0.27, center);
+  box(0.22, 0.08, length, M.yellowDark, 10.82, y - 0.64, center);
+  const bays = Math.round(length / 1.8);
+  for (let i = 0; i < bays; i++) {
+    const z = 10 + (i + 0.5) * length / bays;
     box(0.05, 0.46, 0.08, M.yellowDark, 10.92, y - 0.26, z - 0.84);
     box(0.18, 0.16, 1.36, M.steel, 10.78, y - 0.73, z);
     box(0.2, 0.087, 1.24, M.glowWhite, 10.81, y - 0.81, z);
@@ -180,7 +183,7 @@ function addMaintenanceBridge(ctx) {
       const arc = new THREE.TorusGeometry(0.39, 0.095, 8, 8, Math.PI / 4);
       const ring = new THREE.Mesh(arc, i % 2 ? M.glowWhite : M.red);
       ring.rotation.z = i * Math.PI / 4 - Math.PI / 8;
-      ring.position.set(x, y + 0.62, 20.71);
+      ring.position.set(x, y + 0.62, B_WALK_Z - 0.09);
       group.add(ring);
     }
   }
@@ -193,11 +196,13 @@ function addMaintenanceBridge(ctx) {
 function addCeilingStructure(ctx) {
   // 黄色桁架与冷白吊灯悬在低顶棚下方，避开门洞正前方的垂挂物。
   const ceiling = -SLAB - 0.08;
-  block(ctx, 13.4, 0.05, 21, M.ceiling, 15.3, ceiling + 0.04, 12.5);
+  const depth = B_SOUTH - 2;
+  const midZ = 2 + depth / 2;
+  block(ctx, 13.4, 0.05, depth, M.ceiling, 15.3, ceiling + 0.04, midZ);
   for (let x = 8.9; x < 22; x += 0.44) {
-    block(ctx, 0.04, 0.05, 21, M.steel, x, ceiling, 12.5);
+    block(ctx, 0.04, 0.05, depth, M.steel, x, ceiling, midZ);
   }
-  for (const z of [3, 6.8, 10.6, 14.4, 18.2, 22]) {
+  for (let z = 3; z < B_SOUTH; z += 3.8) {
     for (const y of [ceiling - 0.08, ceiling - 0.42]) {
       block(ctx, 13.3, 0.095, 0.15, M.yellow, 15.3, y, z);
     }
@@ -208,16 +213,16 @@ function addCeilingStructure(ctx) {
     }
   }
   for (const x of [10.6, 14.1, 16.9, 20.4]) {
-    block(ctx, 0.16, 0.25, 20.75, M.yellow, x, ceiling - 0.21, 12.5);
-    block(ctx, 0.28, 0.065, 20.75, M.yellowDark, x, ceiling - 0.35, 12.5);
+    block(ctx, 0.16, 0.25, depth - 0.25, M.yellow, x, ceiling - 0.21, midZ);
+    block(ctx, 0.28, 0.065, depth - 0.25, M.yellowDark, x, ceiling - 0.35, midZ);
   }
   for (const x of [9.4, 12.1, 18.6, 21.2]) {
-    line(ctx, [x, ceiling - 0.57, 2], [x, ceiling - 0.57, 23], 0.11, M.steel, 10);
-    for (const z of [4, 9, 14, 19]) {
+    line(ctx, [x, ceiling - 0.57, 2], [x, ceiling - 0.57, B_SOUTH], 0.11, M.steel, 10);
+    for (let z = 4; z < B_SOUTH - 1.2; z += 5) {
       block(ctx, 0.21, 0.09, 2.35, M.glowWhite, x, ceiling - 0.71, z);
     }
   }
-  for (const [x, z] of [[10.1, 6.1], [18.3, 6.1], [10.1, 15.1], [18.3, 15.1], [10.1, 21.1], [18.3, 21.1]]) {
+  for (const [x, z] of [[10.1, 6.1], [18.3, 6.1], [10.1, 15.1], [18.3, 15.1], [10.1, 21.1], [18.3, 21.1], [10.1, 26], [18.3, 26]]) {
     line(ctx, [x, ceiling - 0.05, z], [x, ceiling - 0.5, z], 0.035, M.steel, 8);
     cylinder(ctx, 0.25, 0.38, 0.14, M.steel, x, ceiling - 0.55, z, 20);
     cylinder(ctx, 0.31, 0.31, 0.035, M.glowWhite, x, ceiling - 0.64, z, 20);
@@ -227,7 +232,7 @@ function addCeilingStructure(ctx) {
 function addFloorMarkings(ctx) {
   // 红线在坡脚向外折，保留双轨收口和门前钢板。
   const outline = [[10.35, 14.85], [13, 14.85], [14, 14.34], [17, 14.34],
-    [18, 14.85], [20.65, 14.85], [20.65, 21.15], [10.35, 21.15]];
+    [18, 14.85], [20.65, 14.85], [20.65, B_GRATE_Z + 0.15], [10.35, B_GRATE_Z + 0.15]];
   outline.forEach(([x, z], i) => {
     const [ex, ez] = outline[(i + 1) % outline.length];
     block(ctx, Math.hypot(ex - x, ez - z) + 0.025, 0.012, 0.105, M.red,
@@ -292,18 +297,18 @@ function addEquipment(ctx) {
   }
   ctx.solid(21.46, 22, 14.52, 21.36, LOWER_H, LOWER_H + 2.35);
   // 南墙横向管线和电气箱位于走道及桥下，各自让开救生圈。
-  for (const y of [LOWER_H + 2.6, LOWER_H + 2.78, B_Y + 3.56]) {
-    line(ctx, [8.75, y, 22.79], [21.85, y, 22.79], 0.053, M.steel, 8);
+  for (const y of [LOWER_H + 2.6, LOWER_H + 2.78, LOWER_H - SLAB - 0.35]) {
+    line(ctx, [8.75, y, B_SOUTH - 0.21], [21.85, y, B_SOUTH - 0.21], 0.053, M.steel, 8);
   }
   for (const x of [10.4, 13.8, 17.2, 20.6]) {
-    block(ctx, 0.075, 0.49, 0.18, M.dark, x, LOWER_H + 2.69, 22.8);
-    block(ctx, 1.6, 0.075, 0.16, M.glowWhite, x, LOWER_H + 2.28, 22.78);
-    block(ctx, 0.84, 1.05, 0.12, M.steel, x, B_Y + 1.73, 22.84);
-    block(ctx, 0.76, 0.97, 0.04, M.wallPale, x, B_Y + 1.73, 22.76);
-    for (let i = 0; i < 4; i++) block(ctx, 0.48, 0.028, 0.02, M.dark, x, B_Y + 1.92 + i * 0.05, 22.73);
+    block(ctx, 0.075, 0.49, 0.18, M.dark, x, LOWER_H + 2.69, B_SOUTH - 0.2);
+    block(ctx, 1.6, 0.075, 0.16, M.glowWhite, x, LOWER_H + 2.28, B_SOUTH - 0.22);
+    block(ctx, 0.84, 1.05, 0.12, M.steel, x, B_Y + 1.73, B_SOUTH - 0.16);
+    block(ctx, 0.76, 0.97, 0.04, M.wallPale, x, B_Y + 1.73, B_SOUTH - 0.24);
+    for (let i = 0; i < 4; i++) block(ctx, 0.48, 0.028, 0.02, M.dark, x, B_Y + 1.92 + i * 0.05, B_SOUTH - 0.27);
   }
   // 蓝色低周转箱放在设备区边缘，不遮挡 (13,19) 的出生通道。
-  for (const [x, z] of [[20.85, 22.15], [19.8, 22.15]]) {
+  for (const [x, z] of [[20.85, B_SOUTH - 0.85], [19.8, B_SOUTH - 0.85]]) {
     block(ctx, 0.95, 0.7, 0.7, ctx.kit.blueBox, x, B_Y + 0.35, z);
     block(ctx, 0.99, 0.08, 0.74, M.steel, x, B_Y + 0.74, z);
     for (let k = -1; k <= 1; k++) block(ctx, 0.06, 0.48, 0.025, M.dark, x + k * 0.27, B_Y + 0.35, z - 0.358);

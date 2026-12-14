@@ -14,6 +14,7 @@ import { buildBSite } from './world/bsite.js';
 import { buildUnderground } from './world/underground.js';
 import { buildProps } from './world/props.js';
 import { buildBackdrop } from './world/backdrop.js';
+import { buildVerge } from './world/landscape.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 import { bakePointLightsIntoAtlas } from '@shared/bakePointLights.js';
@@ -27,7 +28,7 @@ export function createNukeWorld() {
   const ladders = [];
   const rooms = ROOMS.map((r) => ({
     minX: r.x0, maxX: r.x1, minY: r.y0, maxY: r.y1, minZ: r.z0, maxZ: r.z1,
-    ceiling: r.ceiling,
+    ceiling: r.ceiling, decks: r.decks,
   }));
   const geoCache = new Map();
   const ctx = { kit, group, solids, platforms, ladders, rooms, geoCache };
@@ -45,6 +46,7 @@ export function createNukeWorld() {
   buildUnderground(ctx);
   buildProps(ctx);
   buildBackdrop(ctx);
+  buildVerge(ctx);
   ctx.commitBoxes();
   bakeStaticWorld(group, undefined, { ySplitAt: 0 });
   bakePointLightsIntoAtlas(group);

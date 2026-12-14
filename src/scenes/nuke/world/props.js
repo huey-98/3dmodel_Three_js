@@ -96,14 +96,9 @@ export function buildProps(ctx) {
   // B 字标贴在新格栅西侧空地，避开中心反应罐与出生点视线。
   if (b) putDecal(group, 'B', 9.55, b.y ?? B_Y, 18.15, 1.45, '#e2f4ff');
 
-  const lobby = zoneByName('大厅');
-  const roof = MARKS.lobbyRoof;
-  const x = lobby ? (lobby.x0 + lobby.x1) / 2 : roof ? (roof.x0 + roof.x1) / 2 : null;
-  const z = lobby ? lobby.z1 + 0.45 : roof ? roof.z1 + 0.45 : null;
-  if (x == null) return;
   const mat = new THREE.MeshStandardMaterial({ map: signTex(), roughness: 0.62, metalness: 0.05 });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.78, 0.08), mat);
-  sign.position.set(x, FLOOR_Y + 3.2, z);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.48, 0.08), mat);
+  sign.position.set(13, 8.6, 32.85);
   sign.castShadow = true;
   sign.receiveShadow = true;
   group.add(sign);
