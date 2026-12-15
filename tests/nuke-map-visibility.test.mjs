@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 
-import { B_Y, LOWER_H, SLAB, SERVICE_HEIGHT } from '../src/scenes/nuke/layout.js';
+import { B_Y, LOWER_H, SLAB, GLASS_STAIR, SPAWNS, serviceRoof } from '../src/scenes/nuke/layout.js';
 import { roomAt, ceilingAt, maxRayInside } from '../src/scenes/nuke/physics.js';
 
 const midEye = LOWER_H + 1.65;
@@ -31,8 +31,8 @@ test('A 点与 B 圈楼面在完整合批地图中均能命中真实三角形', 
   hitFloorAt(13, 19, 2, 0);
   hitFloorAt(13, 19, bEye, B_Y);
   hitFloorAt(13, 24, bEye, B_Y);
-  hitFloorAt(13, 26, bEye, B_Y);
-  hitFloorAt(13, 26, midEye, LOWER_H);
+  hitFloorAt(13, 28, bEye, B_Y);
+  hitFloorAt(13, 28, midEye, LOWER_H);
   hitFloorAt(16.5, -7, 1, LOWER_H / 2);
   hitFloorAt(15.5, 9.5, midEye, (LOWER_H + B_Y) / 2);
   hitFloorAt(20.9, 12.8, midEye, LOWER_H);
@@ -50,32 +50,66 @@ function clear(from, to) {
 }
 
 test('南桥下跳跃和相机受板底限制，中央上方与玻璃房斜顶分别计算净高', () => {
-  const hall = roomAt(world, 13, 26, B_Y);
+  const hall = roomAt(world, 13, 28, B_Y);
   const up = new THREE.Vector3(0, 1, 0);
-  const eye = new THREE.Vector3(13, bEye, 26);
+  const eye = new THREE.Vector3(13, bEye, 28);
   assert.equal(ceilingAt(hall, eye), LOWER_H - SLAB);
   assert.equal(maxRayInside(eye, up, hall), LOWER_H - SLAB - bEye);
-  assert.equal(ceilingAt(hall, new THREE.Vector3(13, LOWER_H, 26)), -SLAB);
+  assert.equal(ceilingAt(hall, new THREE.Vector3(13, LOWER_H, 28)), -SLAB - 0.5);
   eye.z = 23;
-  assert.equal(maxRayInside(eye, up, hall), -SLAB - bEye);
+  assert.equal(maxRayInside(eye, up, hall), -SLAB - 0.5 - bEye);
   const y = (LOWER_H + B_Y) / 2;
-  const slope = roomAt(world, 28, 14.55, y);
-  assert.ok(Math.abs(ceilingAt(slope, { z: 14.55 }) - y - SERVICE_HEIGHT) < 1e-6);
+  const z = (GLASS_STAIR.z0 + GLASS_STAIR.z1) / 2;
+  const slope = roomAt(world, 28, z, y);
+  const roof = (serviceRoof(LOWER_H) + serviceRoof(B_Y)) / 2 - 0.28;
+  assert.ok(Math.abs(ceilingAt(slope, { z }) - roof) < 1e-6);
+});
+
+test('横廊第三人称镜头和角色之间没有吊灯遮挡', () => {
+  const { x, y, z } = SPAWNS.crossHall;
+  const origin = new THREE.Vector3(x, y + 1.4, z);
+  const dir = new THREE.Vector3(6, 2.6, 0).normalize();
+  const distance = maxRayInside(origin, dir, roomAt(world, x, z, y)) - 0.12;
+  const camera = origin.clone().addScaledVector(dir, distance);
+  assert.ok(distance > 1.6);
+  assert.ok(camera.y < serviceRoof(y) - 0.28);
+  assert.ok(clear(camera.toArray(), origin.toArray()));
 });
 
 test('合批后风管两处出口和 A 井畅通，管壁、地板和顶板不漏光', () => {
-  assert.ok(clear([37.5, midEye, 18.7], [37.5, midEye, 31.1]));
-  assert.ok(clear([37.5, midEye, 31.1], [8.4, midEye, 31.1]));
+  assert.ok(clear([24.7, midEye, 33.3], [22, midEye, 33.3]));
+  assert.ok(clear([22, midEye, 33.3], [22, midEye, 31.1]));
+  assert.ok(clear([22, midEye, 31.1], [8.4, midEye, 31.1]));
+  assert.ok(clear([14.5, midEye, 31.1], [14.5, midEye, 41.1]));
+  for (const x of [13.2, 15.9, 16.5]) {
+    assert.ok(clear([x, midEye, 41], [x, midEye, 39.3]));
+    assert.ok(!clear([x, midEye, 41], [x, midEye, 39.1]), '管口外墙应与横廊北墙齐平');
+  }
+  for (const z of [33, 36, 38.9]) {
+    assert.ok(!clear([14.5, midEye, z], [16, midEye, z]));
+    assert.ok(!clear([14.5, midEye, z], [14.5, LOWER_H + 2.45, z]));
+    assert.ok(!clear([14.5, midEye, z], [14.5, LOWER_H - 0.25, z]));
+  }
+  for (const z of [39.8, 41.1, 42.6]) assert.ok(clear([14, midEye, z], [40, midEye, z]));
   assert.ok(clear([14.5, midEye, 31.1], [14.5, midEye, 34]));
   assert.ok(clear([8.4, midEye, 31.1], [8.4, 1.7, 31.1]));
-  for (const x of [11, 18, 28, 35]) {
+  for (const x of [11, 18, 20, 21]) {
     assert.ok(!clear([x, midEye, 31.1], [x, midEye, 34]));
     assert.ok(!clear([x, midEye, 31.1], [x, LOWER_H - 0.4, 31.1]));
     assert.ok(!clear([x, midEye, 31.1], [x, LOWER_H + 3, 31.1]));
   }
-  assert.ok(clear([4, bEye, 15.45], [7.1, bEye, 15.45]));
-  assert.ok(clear([7.1, bEye, 15.45], [7.1, bEye, 25.6]));
-  assert.ok(clear([29, bEye, 18.7], [21, bEye, 18.7]));
+});
+
+test('双门两侧楼梯无遮挡，单门前室能看到东门且北墙封闭', () => {
+  assert.ok(clear([5, bEye, 41.1], [5, bEye, 26.5]));
+  assert.ok(clear([SPAWNS.single.x, bEye, SPAWNS.single.z], [8.05, bEye, 27.6]));
+  assert.ok(!clear([5, bEye, 27.6], [5, bEye, 23]));
+  assert.ok(clear([31.25, bEye, 25.3], [20, bEye, 25.3]));
+  assert.ok(clear([31.25, bEye, 25.3], [28, bEye, 23.5]));
+  assert.ok(clear([31.25, bEye, 25.3], [24.7, bEye, 27.1]), '左侧近门的楼梯口可见');
+  assert.ok(clear([24.7, midEye, 32.2], [24.7, bEye, 26.9]), '南侧楼梯上下贯通');
+  assert.ok(!clear([31.25, bEye, 25.3], [36, bEye, 25.3]), '旧东侧梯段已经封闭');
+  assert.ok(clear([29, bEye, 25.3], [21, bEye, 25.3]));
 });
 
 test('合批后的卷帘、侧门、玻璃窗和 B 地面门洞与通行层对应', () => {
@@ -83,12 +117,12 @@ test('合批后的卷帘、侧门、玻璃窗和 B 地面门洞与通行层对�
   assert.ok(!clear([16.5, midEye, 0], [16.5, midEye, 3.5]));
   for (const z of [9.5, 12.8]) assert.ok(clear([20, midEye, z], [24, midEye, z]));
   assert.ok(!clear([20, LOWER_H + 0.5, 9.5], [24, LOWER_H + 0.5, 9.5]));
-  assert.ok(clear([20, bEye, 18.5], [24, bEye, 18.5]));
+  assert.ok(!clear([20, bEye, 18.5], [24, bEye, 18.5]), '旧双门洞封闭');
   assert.ok(!clear([7, bEye, 15.5], [10, bEye, 15.5]), '旧单门段应有实墙');
   assert.ok(!clear([7, bEye, 20.5], [10, bEye, 20.5]), '扩建前的门洞有实墙');
-  assert.ok(clear([15, bEye, 19], [15, bEye, 27]), '原南墙已拆除');
-  assert.ok(clear([7, bEye, 25.6], [10, bEye, 25.6]), '新单门应贯通消毒前室');
-  assert.ok(clear([28, midEye, 12], [28, bEye, 17.1]), '玻璃房下坡视线不被吊顶截断');
+  assert.ok(clear([15, bEye, 19], [15, bEye, 29]), '原南墙已拆除');
+  assert.ok(clear([7, bEye, 27.6], [10, bEye, 27.6]), '新单门应贯通消毒前室');
+  assert.ok(clear([28, midEye, GLASS_STAIR.z0], [28, bEye, GLASS_STAIR.z1]), '玻璃房下楼视线不被吊顶截断');
   for (const x of [9.1, 21.45]) {
     assert.ok(clear([15.5, LOWER_H + (B_Y - LOWER_H) * 3.2 / 9 + 1.65, 8.2], [x, bEye, 16.5]), '坡侧原来的高墙已收短');
   }

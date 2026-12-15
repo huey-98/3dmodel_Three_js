@@ -4,10 +4,25 @@
 // 天桥在 A 厅内绕包点一圈，和天堂窗台同高。斜坡在 B 北侧，第二坡下半段两侧与 B 地面连通。
 // 检查按每格最高踏面算路：屋顶和天桥盖住的地面要绕开，或从高处落下。
 
-export const LOWER_H = -3.8;
+export const LOWER_H = -3.2;
 export const B_Y = LOWER_H * 2;
-// B 下层从坡槽侧墙尽头 z=10 起，东墙中点对齐双门楼梯中心线 z=18.7。
-export const B_SOUTH = 27.4;
+// 从东朝西看双门，左手靠门是横廊楼梯，右手是玻璃房楼梯。
+export const B_SOUTH = 29.4;
+export const DOUBLE_DOOR = [B_SOUTH - 5.7, B_SOUTH - 2.5];
+export const CROSS_HALL = { z0: 39.2, z1: 43 };
+const { z0: hallN, z1: hallS } = CROSS_HALL;
+export const SOUTH_DUCT = { x0: 13.6, x1: 15.4, z0: 32, z1: hallN };
+const [north, south] = DOUBLE_DOOR;
+export const DOUBLE_HALL_END = 33.6;
+export const DOUBLE_STAIR = { x0: 23.1, x1: 26.3, z0: south, z1: south + 5.3, from: B_Y, to: LOWER_H, dir: 'z' };
+// 主风管南支延伸至横廊，东端绕过双门楼梯西墙，在上平台开口。
+export const DUCT_EAST = DOUBLE_STAIR.x0;
+export const EAST_OPENING = [DOUBLE_STAIR.z1 + 0.2, DOUBLE_STAIR.z1 + 2];
+const bendX = DUCT_EAST - 2;
+const ductEnd = DUCT_EAST - 0.2;
+export const B_DOOR_H = 2.35;
+export const GLASS_HEAD = 2.15;
+export const SINGLE_ROOM = { x0: 2.6, x1: 8, z0: B_SOUTH - 3.3, z1: B_SOUTH + 2.6, opening: [3.1, 6.9] };
 export const B_WALK_Z = B_SOUTH - 2.2;
 export const B_GRATE_Z = B_SOUTH - 2;
 export const SINGLE_DOOR = [B_SOUTH - 2.7, B_SOUTH - 0.9];
@@ -75,9 +90,11 @@ export const FLOORS = [
   // 大厅靠铁皮屋一侧原直梯的空洞，补平后才能走到爬梯
   ground(-8, -4, 19, 26, 'concrete'),
   // 附房内的混凝土地面接到南墙，墙外连续铺设沥青。
-  ground(-38, 8, 40, 43.6, 'yard', true),
-  ground(8, 20.6, 40, 43.6, 'concrete', true),
-  ground(20.6, 22, 40, 43.6, 'yard', true),
+  // 横廊从附房和车库入口下穿，地面在这里改用楼板。
+  ground(-38, 2, 40, 43.6, 'yard', true),
+  ground(2, 8, 40, 43.6, 'yard'),
+  ground(8, 20.6, 40, 43.6, 'concrete'),
+  ground(20.6, 22, 40, 43.6, 'yard'),
   ground(-38, 22, 43.6, 66, 'yard', true),
   ground(-16, -4, 2, 14, 'hallTile'),
   ground(-4, 5, 2, 14, 'hallTile'),
@@ -130,7 +147,7 @@ export const FLOORS = [
   ground(30.2, 30.4, 57.2, 61.8, 'concrete'),
   ground(40, 42.2, 42, 56, 'yard'),
   ground(42.2, 44, 42, 56, 'yard', true),
-  ground(26, 33.6, 42, 44, 'yard', true),
+  ground(26, 33.6, 42, 44, 'yard'),
   ground(33.6, 38, 42, 44, 'yard'),
   ground(38, 40, 42, 44, 'yard'),
   ground(26, 33.6, 44, 56, 'concrete'),
@@ -181,34 +198,34 @@ export const FLOORS = [
   deck(18, 22, 5, 10, LOWER_H, 'plate', LOWER_H - SLAB),
   ...B_WALKS,
   deck(22, 26, 8, 14.6, LOWER_H, 'service', LOWER_H - SLAB),
-  deck(26, 30, 8, 12, LOWER_H, 'service', LOWER_H - SLAB),
-  // K1 东廊在双门楼梯顶向西转，南侧横廊连到单门。
-  deck(38.6, 42.2, 20.3, 57.2, LOWER_H, 'service', LOWER_H - SLAB),
+  deck(26, 30, 8, 14.6, LOWER_H, 'service', LOWER_H - SLAB),
+  // K1 东廊转入横廊。风管朝东开到双门楼梯顶，南口通横廊。
+  deck(38.6, 42.2, hallN, 57.2, LOWER_H, 'service', LOWER_H - SLAB),
   deck(38, 42.2, 57.2, 61.8, LOWER_H, 'service', LOWER_H - SLAB),
-  deck(36.2, 42.2, 17.1, 20.3, LOWER_H, 'service', LOWER_H - SLAB),
-  deck(2.6, 38.6, 32.2, 36, LOWER_H, 'service', LOWER_H - SLAB),
-  deck(2.6, 6, 24.5, 32.2, LOWER_H, 'service', LOWER_H - SLAB),
-  // 管道两端的短门槛也铺满，脚下保持同高。
-  deck(7.9, 38.4, 30.2, 32, LOWER_H, 'duct', LOWER_H - SLAB),
-  deck(36.6, 38.4, 20.3, 30.2, LOWER_H, 'duct', LOWER_H - SLAB),
-  deck(13.6, 15.4, 32, 32.2, LOWER_H, 'duct', LOWER_H - SLAB),
+  deck(13.5, 38.6, hallN, hallS, LOWER_H, 'service', LOWER_H - SLAB),
+  deck(DOUBLE_STAIR.x0, DOUBLE_STAIR.x1, DOUBLE_STAIR.z1, hallN, LOWER_H, 'service', LOWER_H - SLAB),
+  deck(7.9, ductEnd, 30.2, 32, LOWER_H, 'duct', LOWER_H - SLAB),
+  deck(bendX, ductEnd, 32, EAST_OPENING[1], LOWER_H, 'duct', LOWER_H - SLAB),
+  deck(ductEnd, DUCT_EAST, ...EAST_OPENING, LOWER_H, 'duct', LOWER_H - SLAB),
+  deck(SOUTH_DUCT.x0, SOUTH_DUCT.x1, SOUTH_DUCT.z0, hallN, LOWER_H, 'duct', LOWER_H - SLAB),
   // 格栅是与包点钢板齐平的实心楼板。坡脚至格栅留出一段平地。
   basement(8.6, 22, 10, 15, 'plate'),
   basement(8.6, 10.5, 15, B_GRATE_Z, 'plate'),
   basement(10.5, 20.5, 15, B_GRATE_Z, 'reactorFloor'),
   basement(20.5, 22, 15, B_GRATE_Z, 'plate'),
   basement(8.6, 22, B_GRATE_Z, B_SOUTH, 'plate'),
-  basement(2.6, 6.2, 11.6, 16.9, 'service'),
-  basement(6.2, 8.6, 11.6, B_SOUTH, 'service'),
-  basement(22, 30, 17.1, 20.3, 'service'),
+  basement(2.6, 8, SINGLE_ROOM.z0, SINGLE_ROOM.z1, 'service'),
+  basement(8, 8.6, ...SINGLE_DOOR, 'service'),
+  basement(2.6, 7.5, SINGLE_ROOM.z1, hallS, 'service'),
+  basement(22, DOUBLE_HALL_END, north, south, 'service'),
 ];
 
 // 按相邻踏面高差和跑步最大步长划分，各梯段的标线、吊顶和两侧墙裙共用起止高度。
 export const K1_STAIR = { x0: 30.4, x1: 38, z0: 57.2, z1: 61.8, from: FLOOR_Y, to: LOWER_H, dir: 'x' };
-export const DOUBLE_STAIR = { x0: 30, x1: 36.2, z0: 17.1, z1: 20.3, from: B_Y, to: LOWER_H, dir: 'x' };
-export const SINGLE_STAIR = { x0: 2.6, x1: 6, z0: 16.9, z1: 24.5, from: B_Y, to: LOWER_H, dir: 'z' };
-export const STAIRS = [K1_STAIR, DOUBLE_STAIR, SINGLE_STAIR].map((s) => ({
-  ...s, kind: 'service', base: Math.min(s.from, s.to) - 0.25, stepH: 0.28,
+export const SINGLE_STAIR = { x0: 7.5, x1: 13.5, z0: hallN, z1: hallS, from: B_Y, to: LOWER_H, dir: 'x' };
+export const GLASS_STAIR = { x0: 26, x1: 30, z0: 14.6, z1: north, from: LOWER_H, to: B_Y, dir: 'z' };
+export const STAIRS = [K1_STAIR, DOUBLE_STAIR, SINGLE_STAIR, GLASS_STAIR].map((s) => ({
+  ...s, kind: 'service', base: Math.min(s.from, s.to) - 0.25, stepH: s === DOUBLE_STAIR ? 0.23 : 0.2,
 }));
 
 // 垂直爬梯。(x,z) 是梯身和挂住后的站位。x0/x1、z0/z1 是抓住体积，会伸到上层平台边缘，方便下来。
@@ -239,15 +256,7 @@ export const LADDERS = [
 export const FIRST_RAMP = { x0: 14, x1: 19, z0: -12, z1: -2, from: FLOOR_Y, to: LOWER_H, dir: 'z', kind: 'plate', base: B_Y };
 export const SECOND_RAMP = { x0: 13, x1: 18, z0: 5, z1: 14, from: LOWER_H, to: B_Y, dir: 'z', kind: 'plate', base: B_Y };
 
-export const DOUBLE_DOOR = [DOUBLE_STAIR.z0, DOUBLE_STAIR.z1];
-export const GLASS_RAMP = { x0: 26, x1: 30, z0: 12, z1: 17.1, from: LOWER_H, to: B_Y, dir: 'z', kind: 'service', base: B_Y };
-
-export const RAMPS = [
-  // 铁板下到中层，两侧门后的第二坡通往 B 地面。
-  FIRST_RAMP,
-  SECOND_RAMP,
-  GLASS_RAMP,
-];
+export const RAMPS = [FIRST_RAMP, SECOND_RAMP];
 
 function cut(span0, span1, gaps) {
   const parts = [];
@@ -308,7 +317,12 @@ function rampDoorWall({ axis, at, from, to, gap }) {
 }
 
 export const DUCT_TOP = LOWER_H + 2.25;
-export const SERVICE_HEIGHT = -SLAB - LOWER_H - 0.15;
+export const SERVICE_HEIGHT = -SLAB - LOWER_H - 0.1;
+// 下层门厅上方没有中层楼板，抬高吊顶让楼梯上的人能看见门洞。
+export function serviceRoof(floor) {
+  return floor + (floor === B_Y ? 3.65 : SERVICE_HEIGHT);
+}
+
 const DUCT_WALL = { bottom: LOWER_H, top: DUCT_TOP, kind: 'duct', thick: 0.2 };
 
 // axis 是墙面延伸方向，at 是净空边界，side 朝室内。饰面和实体墙共用线段。
@@ -320,39 +334,39 @@ export const SERVICE_WALLS = [
   run('x', 57.2, K1_STAIR.x0, 38, 1, FLOOR_Y, LOWER_H),
   run('x', 61.8, K1_STAIR.x0, 38, -1, FLOOR_Y, LOWER_H),
   run('x', 61.8, 38, 42.2, -1),
-  run('z', 42.2, 17.1, 61.8, -1),
-  run('z', 38.6, 20.3, 32.2, 1),
-  run('z', 38.6, 36, 57.2, 1),
+  run('z', 42.2, hallN, 61.8, -1),
+  run('z', 38.6, hallS, 57.2, 1),
   run('x', 57.2, 38, 38.6, 1),
-  run('x', 17.1, 36.2, 42.2, 1),
-  run('x', 20.3, 36.2, 36.6, -1),
-  run('x', 20.3, 38.4, 38.6, -1),
-  run('x', 17.1, 30, 36.2, 1, B_Y, LOWER_H),
-  run('x', 20.3, 30, 36.2, -1, B_Y, LOWER_H),
-  run('x', 17.1, 22.6, 26, 1, B_Y),
-  run('x', 20.3, 22.6, 30, -1, B_Y),
-  run('x', 36, 2.6, 38.6, -1),
-  run('x', 32.2, 6, 13.6, 1),
-  run('x', 32.2, 15.4, 38.6, 1),
-  run('z', 2.6, 24.5, 36, 1),
-  run('z', 6, 24.5, 32.2, -1),
-  run('z', 2.6, 16.9, 24.5, 1, B_Y, LOWER_H),
-  run('z', 6, 16.9, 24.5, -1, B_Y, LOWER_H),
-  run('z', 2.6, 11.6, 16.9, 1, B_Y),
-  run('x', 11.6, 2.6, 8, 1, B_Y),
-  run('z', 6, 11.6, 14.1, -1, B_Y),
-  run('z', 6, 16.6, 16.9, -1, B_Y),
-  run('x', B_SOUTH, 6.2, 8, -1, B_Y),
+  run('x', north, 22.6, 26, 1, B_Y),
+  run('x', north, 30, DOUBLE_HALL_END, 1, B_Y),
+  run('z', DOUBLE_HALL_END, north, south, -1, B_Y),
+  run('x', south, 22.6, DOUBLE_STAIR.x0, -1, B_Y),
+  run('x', south, DOUBLE_STAIR.x1, DOUBLE_HALL_END, -1, B_Y),
+  run('z', DOUBLE_STAIR.x0, south, DOUBLE_STAIR.z1, 1, B_Y, LOWER_H),
+  run('z', DOUBLE_STAIR.x1, south, DOUBLE_STAIR.z1, -1, B_Y, LOWER_H),
+  run('z', DOUBLE_STAIR.x1, DOUBLE_STAIR.z1, hallN, -1),
+  run('z', DOUBLE_STAIR.x0, DOUBLE_STAIR.z1, EAST_OPENING[0], 1),
+  run('z', DOUBLE_STAIR.x0, EAST_OPENING[1], hallN, 1),
+  run('z', 26, GLASS_STAIR.z0, north, 1, LOWER_H, B_Y),
+  run('z', 30, GLASS_STAIR.z0, north, -1, LOWER_H, B_Y),
+  run('x', hallS, 13.5, 38.6, -1),
+  run('x', hallN, SINGLE_STAIR.x1, SOUTH_DUCT.x0, 1),
+  run('x', hallN, SOUTH_DUCT.x1, DOUBLE_STAIR.x0, 1),
+  run('x', hallN, DOUBLE_STAIR.x1, 42.2, 1),
+  run('x', hallN, 7.5, 13.5, 1, B_Y, LOWER_H),
+  run('x', hallS, 7.5, 13.5, -1, B_Y, LOWER_H),
+  run('x', hallS, 2.6, 7.5, -1, B_Y),
+  run('z', 2.6, SINGLE_ROOM.z1, hallS, 1, B_Y),
+  run('z', 7.5, SINGLE_ROOM.z1, hallN, -1, B_Y),
 ];
 
 function serviceWall({ axis, at, start, end, side, from, to }) {
-  // 与风管背靠背的墙面略薄，避免盖住风管内壁。
-  const outside = at - side * (at === 32.2 || at === 38.6 ? 0.17 : 0.2);
+  const outside = at - side * 0.2;
   const lo = Math.min(at, outside);
   const hi = Math.max(at, outside);
   const span = axis === 'x' ? { x0: start, x1: end, z0: lo, z1: hi }
     : { x0: lo, x1: hi, z0: start, z1: end };
-  return { ...span, bottom: Math.min(from, to), top: Math.max(from, to) + SERVICE_HEIGHT, kind: 'service' };
+  return { ...span, bottom: Math.min(from, to), top: serviceRoof(Math.max(from, to)), kind: 'service' };
 }
 
 export const WALLS = [
@@ -442,7 +456,7 @@ export const WALLS = [
 
   // B 厅北墙的卷帘关闭，门洞与中层同高。坡道侧面与南端由实墙封到板底。
   ...alongX(1.4, 8, 22, [[11, 13.5], [19, 21.4]], U),
-  ...alongX(1.4, 11, 21.4, [[13.5, 19]], { ...U, bottom: LOWER_H + 2.95 }),
+  ...alongX(1.4, 11, 21.4, [[13.5, 19]], { ...U, bottom: LOWER_H + B_DOOR_H }),
   ...alongZ(12.4, 5, 10, [], RAMP_BASE),
   ...alongZ(18, 5, 10, [], RAMP_BASE),
   ...alongX(9.4, 8.6, 22, [[13, 18]], RAMP_BASE),
@@ -454,42 +468,44 @@ export const WALLS = [
   ...alongX(B_WALK_Z, 10.68, 19.82, [], B_RAIL),
 
   // 单门、双门都在 B 地面。玻璃房西墙独立开门和观察窗。
-  ...alongZ(8, 2, 30, [SINGLE_DOOR], U),
-  ...alongZ(8, ...SINGLE_DOOR, [], { ...U, bottom: B_Y + 2.8 }),
+  ...alongZ(8, 2, B_SOUTH + SLAB, [SINGLE_DOOR], U),
+  // 消毒间东南角在 A 井筒下方，墙顶停在风管底板。
+  ...alongZ(8, B_SOUTH + SLAB, SINGLE_ROOM.z1, [], { ...U, top: LOWER_H - SLAB }),
+  ...alongZ(8, ...SINGLE_DOOR, [], { ...U, bottom: B_Y + B_DOOR_H }),
   ...alongX(B_SOUTH, 8, 22, [], U),
-  ...alongZ(22, 8, 28, [[8.7, 11.3], [11.8, 14.2], DOUBLE_DOOR], U),
-  ...alongZ(22, ...DOUBLE_DOOR, [], { ...U, bottom: B_Y + 2.8 }),
+  ...alongZ(22, 8, B_SOUTH + SLAB, [[8.7, 11.3], [11.8, 14.2], DOUBLE_DOOR], U),
+  ...alongZ(22, ...DOUBLE_DOOR, [], { ...U, bottom: B_Y + B_DOOR_H }),
   ...alongZ(22, 8.7, 11.3, [], { ...U, top: LOWER_H + 1.05 }),
-  ...alongZ(22, 8.7, 11.3, [], { ...U, bottom: LOWER_H + 2.5 }),
+  ...alongZ(22, 8.7, 11.3, [], { ...U, bottom: LOWER_H + GLASS_HEAD }),
   ...alongZ(22, 11.8, 14.2, [], { ...U, top: LOWER_H - SLAB }),
-  ...alongZ(22, 11.8, 14.2, [], { ...U, bottom: LOWER_H + 2.8 }),
+  ...alongZ(22, 11.8, 14.2, [], { ...U, bottom: LOWER_H + B_DOOR_H }),
   ...alongX(7.4, 22.6, 30.6, [], U),
-  ...alongX(14.6, 22.6, 26, [], { ...U, bottom: LOWER_H }),
-  ...alongZ(30, 8, 12, [], U),
-  ...alongX(12, 26, 44, [[26, 30]], U),
+  ...alongX(14.6, 22.6, 26, [], U),
+  ...alongZ(30, 8, GLASS_STAIR.z0, [], U),
 
-  // 地下通道外壳。井口、门洞和楼梯交汇处按实际净高留空。
+  // 单门北侧封口，向南穿过蓝框宽门到楼梯平台。
+  ...alongX(SINGLE_ROOM.z0 - 0.2, 2.6, 8, [], { ...U, thick: 0.2 }),
+  ...alongZ(2.4, SINGLE_ROOM.z0, SINGLE_ROOM.z1, [], { ...U, thick: 0.2 }),
+  ...alongX(SINGLE_ROOM.z1 - 0.2, 2.6, 7.7, [SINGLE_ROOM.opening], { ...U, thick: 0.2 }),
+  ...alongX(SINGLE_ROOM.z1 - 0.2, 7.7, 8, [], { ...U, top: LOWER_H - SLAB, thick: 0.2 }),
+  ...alongX(SINGLE_ROOM.z1 - 0.2, ...SINGLE_ROOM.opening, [], { ...U, bottom: B_Y + B_DOOR_H, thick: 0.2 }),
   ...SERVICE_WALLS.map(serviceWall),
-  // 前室延伸到单门南侧，与西侧中层走廊共墙，楼梯顶以南补足下半墙。
-  ...alongZ(6, SINGLE_STAIR.z1, B_SOUTH, [], { ...U, top: LOWER_H, thick: 0.2 }),
-  ...alongZ(6, 14.1, 16.6, [], { ...U, bottom: B_Y + 2.75, thick: 0.2 }),
-  ...alongX(20.3, 36.6, 38.4, [], { ...U, bottom: DUCT_TOP, thick: 0.2 }),
-  ...alongX(32, 13.6, 15.4, [], { ...U, bottom: DUCT_TOP, thick: 0.2 }),
-  ...alongX(17.1 - 0.2, 26, 30, [], { ...U, bottom: B_Y + 3, thick: 0.2 }),
-  // 玻璃房下坡的两侧封到双门平台，保留向北上坡的入口。
-  ...alongZ(25.8, 12, 17.1, [], { ...U, thick: 0.2 }),
-  ...alongZ(30, 12, 17.1, [], { ...U, thick: 0.2 }),
+  ...alongZ(ductEnd, ...EAST_OPENING, [], { ...U, bottom: DUCT_TOP, thick: 0.2 }),
+  ...alongX(hallN - 0.2, SOUTH_DUCT.x0, SOUTH_DUCT.x1, [], { ...U, bottom: DUCT_TOP, thick: 0.2 }),
   // A 井筒与风管。井顶西侧供梯子跨出，无高出地面的挡边。
   ...alongZ(7.7, 30.2, 32, [], { ...DUCT_WALL, top: -SLAB }),
   ...alongX(30, 7.9, 9.7, [], { ...DUCT_WALL, top: -SLAB }),
   ...alongX(32, 7.9, 9.7, [], { ...DUCT_WALL, top: -SLAB }),
   ...alongZ(9.7, 30.2, 32, [], { ...DUCT_WALL, bottom: DUCT_TOP, top: -SLAB }),
-  ...alongX(30, 9.7, 36.6, [], DUCT_WALL),
-  ...alongX(32, 9.7, 38.4, [[13.6, 15.4]], DUCT_WALL),
-  ...alongZ(36.4, 20.5, 30.2, [], DUCT_WALL),
-  ...alongZ(38.4, 20.5, 32, [], DUCT_WALL),
-  { x0: 9.7, x1: 38.4, z0: 30.2, z1: 32, bottom: DUCT_TOP, top: DUCT_TOP + 0.12, kind: 'duct' },
-  { x0: 36.6, x1: 38.4, z0: 20.5, z1: 30.2, bottom: DUCT_TOP, top: DUCT_TOP + 0.12, kind: 'duct' },
+  ...alongX(30, 9.7, ductEnd, [], DUCT_WALL),
+  ...alongX(SOUTH_DUCT.z0, 9.7, bendX, [[SOUTH_DUCT.x0, SOUTH_DUCT.x1]], DUCT_WALL),
+  ...alongZ(SOUTH_DUCT.x0 - 0.2, SOUTH_DUCT.z0, hallN - 0.2, [], DUCT_WALL),
+  ...alongZ(SOUTH_DUCT.x1, SOUTH_DUCT.z0, hallN - 0.2, [], DUCT_WALL),
+  { ...SOUTH_DUCT, z1: hallN - 0.2, bottom: DUCT_TOP, top: DUCT_TOP + 0.12, kind: 'duct' },
+  ...alongZ(bendX - 0.2, 32, EAST_OPENING[1], [], DUCT_WALL),
+  ...alongX(EAST_OPENING[1], bendX, DUCT_EAST, [], DUCT_WALL),
+  { x0: 9.7, x1: ductEnd, z0: 30.2, z1: 32, bottom: DUCT_TOP, top: DUCT_TOP + 0.12, kind: 'duct' },
+  { x0: bendX, x1: ductEnd, z0: 32, z1: EAST_OPENING[1], bottom: DUCT_TOP, top: DUCT_TOP + 0.12, kind: 'duct' },
   // 夹层西缘，防止往西走空
   ...alongZ(31.88, 12, 16, [], HEAVEN_RAIL),
   // 厅内天桥内缘栏杆已拆，可从 9.4 跳下 A 包点
@@ -520,9 +536,10 @@ export const CEILS = [
   // 地狱与更衣室顶棚已拆
   { x0: 26, x1: 38, z0: 44, z1: 56, bottom: 5, kind: 'concrete' },
   { x0: 30.2, x1: 37.8, z0: 56, z1: 65, bottom: 3.2, kind: 'concrete' },
-  // 通风管顶只铺到横廊顶棚的北缘，两块金属板不再叠在一起
-
 ];
+
+// 镜头和跳跃需避开吊顶下方的风管、灯罩与吊架。
+const serviceClearance = (floor) => serviceRoof(floor) - 0.28;
 
 export const ROOMS = [
   { x0: -16, x1: -4, z0: 14, z1: 39, y0: 0, y1: 4 },
@@ -542,28 +559,28 @@ export const ROOMS = [
   { x0: 14, x1: 19, z0: -16, z1: -2, y0: LOWER_H, y1: 4 },
   { x0: 10, x1: 22, z0: -2.01, z1: 2.01, y0: LOWER_H, y1: -SLAB },
   { x0: 20.1, x1: 31.9, z0: 12.1, z1: 29.9, y0: 0, y1: 13.2 },
-  { x0: 8.6, x1: 22, z0: 2, z1: B_SOUTH, y0: B_Y, y1: -SLAB, decks: B_WALKS },
-  { x0: 21.99, x1: 26, z0: 8, z1: 14.6, y0: LOWER_H - 0.3, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 25.99, x1: 30, z0: 8, z1: 12.01, y0: LOWER_H - 0.3, y1: LOWER_H + SERVICE_HEIGHT },
+  { x0: 8.6, x1: 22, z0: 2, z1: B_SOUTH, y0: B_Y, y1: -SLAB - 0.5, decks: B_WALKS },
+  { x0: 21.99, x1: 30, z0: 8, z1: GLASS_STAIR.z0, y0: LOWER_H - 0.3, y1: serviceClearance(LOWER_H) },
   // 狭窄通道按转角约束第三人称机位，井筒保留爬升空间。
   { x0: 7.9, x1: 9.7, z0: 30.2, z1: 32, y0: LOWER_H, y1: 3 },
-  { x0: 7.9, x1: 38.4, z0: 30.2, z1: 32.2, y0: LOWER_H, y1: DUCT_TOP },
-  { x0: 36.6, x1: 38.4, z0: 20.3, z1: 32, y0: LOWER_H, y1: DUCT_TOP },
-  ...[...STAIRS, GLASS_RAMP].map((s) => ({
+  { x0: 7.9, x1: ductEnd, z0: 30.2, z1: 32, y0: LOWER_H, y1: DUCT_TOP },
+  { x0: bendX, x1: DUCT_EAST, z0: 32, z1: EAST_OPENING[1], y0: LOWER_H, y1: DUCT_TOP },
+  { ...SOUTH_DUCT, y0: LOWER_H, y1: DUCT_TOP },
+  ...STAIRS.map((s) => ({
     x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1,
-    y0: Math.min(s.from, s.to), y1: Math.max(s.from, s.to) + SERVICE_HEIGHT,
-    ceiling: { axis: s.dir, start: s.from + SERVICE_HEIGHT,
-      slope: (s.to - s.from) / (s.dir === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) },
+    y0: Math.min(s.from, s.to), y1: serviceClearance(Math.max(s.from, s.to)),
+    ceiling: { axis: s.dir, start: serviceClearance(s.from),
+      slope: (serviceRoof(s.to) - serviceRoof(s.from)) / (s.dir === 'x' ? s.x1 - s.x0 : s.z1 - s.z0) },
   })),
   { x0: 30.2, x1: 38, z0: 57.2, z1: 61.8, y0: LOWER_H, y1: 2.8 },
-  { x0: 38, x1: 42.2, z0: 57.2, z1: 61.8, y0: LOWER_H, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 38.6, x1: 42.2, z0: 17.1, z1: 61.8, y0: LOWER_H, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 22, x1: 30, z0: 17.1, z1: 20.3, y0: B_Y, y1: B_Y + SERVICE_HEIGHT },
-  { x0: 36.2, x1: 42.2, z0: 17.1, z1: 20.3, y0: LOWER_H, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 2.6, x1: 42.2, z0: 32.2, z1: 36, y0: LOWER_H, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 2.6, x1: 6, z0: 24.5, z1: 36, y0: LOWER_H, y1: LOWER_H + SERVICE_HEIGHT },
-  { x0: 2.6, x1: 6, z0: 11.6, z1: 16.9, y0: B_Y, y1: B_Y + SERVICE_HEIGHT },
-  { x0: 6, x1: 8.6, z0: 11.6, z1: B_SOUTH, y0: B_Y, y1: B_Y + SERVICE_HEIGHT },
+  { x0: 38, x1: 42.2, z0: 57.2, z1: 61.8, y0: LOWER_H, y1: serviceClearance(LOWER_H) },
+  { x0: 38.6, x1: 42.2, z0: hallN, z1: 61.8, y0: LOWER_H, y1: serviceClearance(LOWER_H) },
+  { x0: 22, x1: DOUBLE_HALL_END, z0: north, z1: south, y0: B_Y, y1: serviceClearance(B_Y) },
+  { x0: DOUBLE_STAIR.x0, x1: DOUBLE_STAIR.x1, z0: DOUBLE_STAIR.z1, z1: hallN, y0: LOWER_H, y1: serviceClearance(LOWER_H) },
+  { x0: 13.5, x1: 42.2, z0: hallN, z1: hallS, y0: LOWER_H, y1: serviceClearance(LOWER_H) },
+  { x0: 2.6, x1: 7.5, z0: SINGLE_ROOM.z1, z1: hallS, y0: B_Y, y1: serviceClearance(B_Y) },
+  { ...SINGLE_ROOM, y0: B_Y, y1: B_Y + SERVICE_HEIGHT },
+  { x0: 8, x1: 8.6, z0: SINGLE_DOOR[0], z1: SINGLE_DOOR[1], y0: B_Y, y1: B_Y + B_DOOR_H },
 ];
 
 
@@ -590,8 +607,12 @@ export const SPAWNS = {
   silo: { x: SILO.x, y: MEZZ_Y, z: SILO.z, yaw: Math.PI / 2, label: '筒仓' },
   vent: { x: 18.4, y: LOWER_H, z: 31.1, yaw: -Math.PI / 2, label: '通风' },
   ventTop: { x: 7.25, y: FLOOR_Y, z: 31.1, yaw: Math.PI / 2, label: 'A 管道口' },
-  doubleStairs: { x: 40.5, y: LOWER_H, z: 18.7, yaw: -Math.PI / 2, label: '双门楼梯' },
-  single: { x: 3.8, y: B_Y, z: 12.5, yaw: 0.46, label: '单门' },
+  doubleStairs: { x: 24.7, y: LOWER_H, z: EAST_OPENING[0] + 0.9, yaw: Math.PI, label: '双门楼梯' },
+  double: { x: 31.25, y: B_Y, z: (north + south) / 2, yaw: -Math.PI / 2, label: '双门' },
+  ventEast: { x: 24.7, y: LOWER_H, z: EAST_OPENING[0] + 0.9, yaw: -Math.PI / 2, label: '双门楼梯' },
+  crossHall: { x: 34, y: LOWER_H, z: (hallN + hallS) / 2, yaw: -Math.PI / 2, label: '横廊' },
+  ventSouth: { x: 14.5, y: LOWER_H, z: hallN + 2.5, yaw: Math.PI, label: '横廊' },
+  single: { x: 3.6, y: B_Y, z: (hallN + hallS) / 2, yaw: 2.82, label: '单门' },
   b: { x: 13, y: B_Y, z: 19, yaw: Math.PI, label: 'B 包点' },
 };
 
@@ -603,7 +624,7 @@ export const ZONES = [
   { name: '外场', x0: 44, x1: 50, z0: 2, z1: 18, y0: -0.5, y1: 1.6 },
   { name: '车库', x0: 26, x1: 38, z0: 44, z1: 56, y0: -0.5, y1: 1.6 },
   { name: '密道', x0: 28, x1: 38, z0: 56, z1: 65, y0: B_Y - 0.4, y1: 1.2 },
-  { name: 'K1 回环', x0: 34, x1: 42.2, z0: 16, z1: 64.8, y0: LOWER_H - 0.5, y1: LOWER_H + 1.1 },
+  { name: 'K1 回环', x0: 38.6, x1: 42.2, z0: hallN, z1: 64.8, y0: LOWER_H - 0.5, y1: LOWER_H + 1.1 },
   { name: '大厅', x0: -16, x1: -4, z0: 14, z1: 40, y0: -0.5, y1: 1.6 },
   { name: '铁皮屋', x0: -4, x1: 6, z0: 22, z1: 32, y0: -0.5, y1: 1.6 },
   { name: '吱吱', x0: -4, x1: 6, z0: 14, z1: 22, y0: -0.5, y1: 1.6 },
@@ -624,16 +645,17 @@ export const ZONES = [
   { name: '警家', x0: 40, x1: 46, z0: 32, z1: 43, y0: -0.5, y1: 1.6 },
   { name: 'A 包点', x0: 6.7, x1: 19.3, z0: 12.7, z1: 31.9, y0: -0.5, y1: 8 },
   { name: 'B 包点', x0: 8.6, x1: 22, z0: 10, z1: B_SOUTH, y0: B_Y - 0.5, y1: B_Y + 1.6 },
-  { name: '通风', x0: 7.9, x1: 38.4, z0: 30.2, z1: 32.2, y0: LOWER_H - 0.5, y1: -0.5 },
-  { name: '通风', x0: 36.6, x1: 38.4, z0: 20.3, z1: 30.2, y0: LOWER_H - 0.5, y1: LOWER_H + 2 },
-  { name: '横廊', x0: 2.6, x1: 38.6, z0: 32.2, z1: 36, y0: LOWER_H - 0.5, y1: LOWER_H + 2 },
-  { name: '双门楼梯', x0: 30, x1: 42.2, z0: 17.1, z1: 20.3, y0: B_Y - 0.5, y1: LOWER_H + 2 },
-  { name: '双门', x0: 22, x1: 30, z0: 17.1, z1: 20.3, y0: B_Y - 0.5, y1: B_Y + 1.9 },
-  { name: '单门楼梯', x0: 2.6, x1: 6, z0: 16.9, z1: 32.2, y0: B_Y - 0.5, y1: LOWER_H + 2 },
-  { name: '单门', x0: 2.6, x1: 6, z0: 11.6, z1: 16.9, y0: B_Y - 0.5, y1: B_Y + 1.9 },
-  { name: '单门', x0: 6.2, x1: 8.6, z0: SINGLE_DOOR[0], z1: SINGLE_DOOR[1], y0: B_Y - 0.5, y1: B_Y + 1.9 },
-  { name: '消毒', x0: 6, x1: 8.6, z0: 11.6, z1: B_SOUTH, y0: B_Y - 0.5, y1: B_Y + 1.9 },
-  { name: '玻璃房斜坡', x0: 26, x1: 30, z0: 12, z1: 17.1, y0: B_Y - 0.5, y1: LOWER_H + 0.5 },
+  { name: '通风', x0: 7.9, x1: ductEnd, z0: 30.2, z1: 32, y0: LOWER_H - 0.5, y1: -0.5 },
+  { name: '通风', x0: bendX, x1: DUCT_EAST, z0: 32, z1: EAST_OPENING[1], y0: LOWER_H - 0.5, y1: -0.5 },
+  { name: '通风', ...SOUTH_DUCT, y0: LOWER_H - 0.5, y1: DUCT_TOP },
+  { name: '横廊', x0: 13.5, x1: 38.6, z0: hallN, z1: hallS, y0: LOWER_H - 0.5, y1: LOWER_H + 2 },
+  { name: '双门楼梯', ...DOUBLE_STAIR, z1: hallN, y0: B_Y - 0.5, y1: LOWER_H + 2 },
+  { name: '双门', x0: 22, x1: DOUBLE_HALL_END, z0: north, z1: south, y0: B_Y - 0.5, y1: B_Y + 1.9 },
+  { name: '单门楼梯', ...SINGLE_STAIR, y0: B_Y - 0.5, y1: LOWER_H + 2 },
+  { name: '单门', x0: 2.6, x1: 7.5, z0: SINGLE_ROOM.z1, z1: hallS, y0: B_Y - 0.5, y1: B_Y + 1.9 },
+  { name: '单门', x0: 7.5, x1: 8.6, z0: SINGLE_DOOR[0], z1: SINGLE_DOOR[1], y0: B_Y - 0.5, y1: B_Y + 1.9 },
+  { name: '消毒', ...SINGLE_ROOM, y0: B_Y - 0.5, y1: B_Y + 1.9 },
+  { name: '玻璃房楼梯', ...GLASS_STAIR, y0: B_Y - 0.5, y1: LOWER_H + 0.5 },
   { name: '玻璃房', x0: 22, x1: 30, z0: 8, z1: 14.6, y0: LOWER_H - 0.5, y1: LOWER_H + 1.6 },
   { name: '天堂', x0: 19.5, x1: 23.45, z0: HEAVEN_WIN.z0, z1: HEAVEN_WIN.z1, y0: 8.9, y1: 12.2 },
   { name: '天桥', x0: 6.6, x1: 19.45, z0: 12.65, z1: 14.45, y0: 8.9, y1: 11.6 },

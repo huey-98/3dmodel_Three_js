@@ -1,6 +1,6 @@
 // 墙体、楼板和栏杆来自 layout，设备碰撞在建模时登记。
 import * as THREE from 'three';
-import { B_Y, B_SOUTH, B_WALK_Z, B_GRATE_Z, LOWER_H, MARKS, SLAB, SINGLE_DOOR, DOUBLE_DOOR } from '../layout.js';
+import { B_Y, B_SOUTH, B_WALK_Z, B_GRATE_Z, LOWER_H, MARKS, SLAB, SINGLE_DOOR, DOUBLE_DOOR, B_DOOR_H, GLASS_HEAD } from '../layout.js';
 
 const mat = (color, roughness = 0.72, metalness = 0.12, emissive = 0x000000, intensity = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: intensity });
@@ -53,13 +53,13 @@ function addNorthWall(ctx) {
   const z = 2.055;
   const jamb = 0.16;
   const floor = LOWER_H;
-  const top = floor + 2.95;
+  const top = floor + B_DOOR_H;
   const openings = [[11, 13.5], [19, 21.4]];
   // 两个门洞门套，门内不放门扇；门楣下沿保持净高。
   for (const [a, b] of openings) {
     for (const x of [a + jamb / 2, b - jamb / 2]) {
-      block(ctx, jamb, 2.95, 0.17, M.steel, x, floor + 1.475, z);
-      block(ctx, 0.035, 2.65, 0.025, M.glowBlue, x + (x < (a + b) / 2 ? 0.09 : -0.09), floor + 1.42, z + 0.1);
+      block(ctx, jamb, B_DOOR_H, 0.17, M.steel, x, floor + B_DOOR_H / 2, z);
+      block(ctx, 0.035, 2.15, 0.025, M.glowBlue, x + (x < (a + b) / 2 ? 0.09 : -0.09), floor + 1.18, z + 0.1);
     }
     block(ctx, b - a, 0.18, 0.20, M.steelLight, (a + b) / 2, top + 0.09, z);
     block(ctx, b - a - 0.22, 0.055, 0.035, M.yellow, (a + b) / 2, top - 0.035, z + 0.115);
@@ -70,13 +70,13 @@ function addNorthWall(ctx) {
   const x1 = 19;
   const width = x1 - x0;
   const cx = (x0 + x1) / 2;
-  block(ctx, 0.18, 3.15, 0.2, M.dark, x0 + 0.02, floor + 1.575, z);
-  block(ctx, 0.18, 3.15, 0.2, M.dark, x1 - 0.02, floor + 1.575, z);
-  block(ctx, width - 0.22, 2.82, 0.12, M.steel, cx, floor + 1.41, z + 0.045);
-  for (let y = floor + 0.17; y < floor + 2.82; y += 0.22) {
+  block(ctx, 0.18, 2.55, 0.2, M.dark, x0 + 0.02, floor + 1.275, z);
+  block(ctx, 0.18, 2.55, 0.2, M.dark, x1 - 0.02, floor + 1.275, z);
+  block(ctx, width - 0.22, 2.32, 0.12, M.steel, cx, floor + 1.16, z + 0.045);
+  for (let y = floor + 0.17; y < floor + 2.32; y += 0.22) {
     block(ctx, width - 0.3, 0.025, 0.025, M.steelLight, cx, y, z + 0.115);
   }
-  block(ctx, width - 0.28, 0.11, 0.18, M.dark, cx, floor + 2.94, z);
+  block(ctx, width - 0.28, 0.11, 0.18, M.dark, cx, floor + 2.42, z);
   block(ctx, width - 0.28, 0.045, 0.035, M.yellowDark, cx, floor + 0.10, z + 0.13);
 }
 
@@ -102,11 +102,11 @@ function addWallBands(ctx) {
   panels('z', 22, -1, [[2, 8.7], [11.3, 11.8], [14.2, B_SOUTH]], LOWER_H);
   panels('x', B_SOUTH, -1, [[8.6, 22]], LOWER_H);
   panels('x', 2, 1, [[8.6, 11], [21.4, 22]], LOWER_H);
-  volume(11, 21.4, LOWER_H + 3.12, -SLAB, 2, 2.04, M.steel);
+  volume(11, 21.4, LOWER_H + 2.52, -SLAB, 2, 2.04, M.steel);
   volume(21.95, 22, LOWER_H, LOWER_H + 1.05, 8.7, 11.3, M.wallPale);
   volume(21.94, 22, LOWER_H + 0.47, LOWER_H + 0.56, 8.7, 11.3, M.trimBlue);
-  volume(21.95, 22, LOWER_H + 2.5, -SLAB, 8.7, 11.3, M.wallBlue);
-  volume(21.95, 22, LOWER_H + 2.8, -SLAB, 11.8, 14.2, M.wallBlue);
+  volume(21.95, 22, LOWER_H + GLASS_HEAD, -SLAB, 8.7, 11.3, M.wallBlue);
+  volume(21.95, 22, LOWER_H + B_DOOR_H, -SLAB, 11.8, 14.2, M.wallBlue);
   // 第二坡后半段直接露出楔体侧面，齐平收口处不再延伸楼板或墙面。
   panels('z', 13, 1, [[5, 10]], B_Y, LOWER_H - B_Y);
   panels('z', 18, -1, [[5, 10]], B_Y, LOWER_H - B_Y);
@@ -117,16 +117,16 @@ function addWallBands(ctx) {
 
   // 双门的门扇收在墙边，中央保持通行。
   for (const [x, a, b] of [[8.7, ...SINGLE_DOOR], [21.9, ...DOUBLE_DOOR]]) {
-    for (const z of [a, b]) block(ctx, 0.2, 2.8, 0.13, M.yellow, x, B_Y + 1.4, z);
-    block(ctx, 0.24, 0.17, b - a + 0.14, M.steel, x, B_Y + 2.88, (a + b) / 2);
-    volume(x - 0.075, x + 0.075, B_Y + 2.96, LOWER_H - SLAB, a, b, M.wallBlue);
+    for (const z of [a, b]) block(ctx, 0.2, B_DOOR_H, 0.13, M.yellow, x, B_Y + B_DOOR_H / 2, z);
+    block(ctx, 0.24, 0.17, b - a + 0.14, M.steel, x, B_Y + B_DOOR_H + 0.08, (a + b) / 2);
+    volume(x - 0.075, x + 0.075, B_Y + B_DOOR_H + 0.16, LOWER_H - SLAB, a, b, M.wallBlue);
   }
   for (const [x, opening] of [[8.3, SINGLE_DOOR], [22.3, DOUBLE_DOOR]]) {
-    for (const z of opening) block(ctx, 0.62, 2.8, 0.07, M.steel, x, B_Y + 1.4, z);
-    block(ctx, 0.62, 0.08, opening[1] - opening[0], M.steel, x, B_Y + 2.8, (opening[0] + opening[1]) / 2);
+    for (const z of opening) block(ctx, 0.62, B_DOOR_H, 0.07, M.steel, x, B_Y + B_DOOR_H / 2, z);
+    block(ctx, 0.62, 0.08, opening[1] - opening[0], M.steel, x, B_Y + B_DOOR_H, (opening[0] + opening[1]) / 2);
   }
   for (const z of [DOUBLE_DOOR[0] - 0.81, DOUBLE_DOOR[1] + 0.81]) {
-    block(ctx, 0.09, 2.7, 1.46, M.steel, 21.88, B_Y + 1.37, z);
+    block(ctx, 0.09, 2.28, 1.46, M.steel, 21.88, B_Y + 1.16, z);
     block(ctx, 0.1, 0.7, 0.53, M.dark, 21.84, B_Y + 1.8, z);
   }
 }
@@ -139,15 +139,15 @@ function addGlassRoom(ctx) {
   const winZ0 = 8.7;
   const winZ1 = 11.3;
   const sill = LOWER_H + 1.05;
-  const head = LOWER_H + 2.5;
+  const head = LOWER_H + GLASS_HEAD;
   // 窗玻璃、窗台和窗楣。
   block(ctx, 0.045, head - sill, winZ1 - winZ0, M.glass, x, (sill + head) / 2, (winZ0 + winZ1) / 2);
   for (const y of [sill, head]) block(ctx, 0.14, 0.09, winZ1 - winZ0 + 0.18, M.steelLight, x, y, (winZ0 + winZ1) / 2);
   for (const z of [winZ0, winZ1]) block(ctx, 0.14, head - sill + 0.08, 0.09, M.steel, x, (sill + head) / 2, z);
   block(ctx, 0.055, head - sill - 0.16, 0.035, M.trimBlue, x + 0.06, (sill + head) / 2, (winZ0 + winZ1) / 2);
   // 门洞净空：只加侧套和上楣，不加门扇或碰撞。
-  const doorTop = LOWER_H + 2.8;
-  for (const z of [doorZ0, doorZ1]) block(ctx, 0.18, 2.8, 0.16, M.steelLight, x, LOWER_H + 1.4, z);
+  const doorTop = LOWER_H + B_DOOR_H;
+  for (const z of [doorZ0, doorZ1]) block(ctx, 0.18, B_DOOR_H, 0.16, M.steelLight, x, LOWER_H + B_DOOR_H / 2, z);
   block(ctx, 0.18, 0.17, doorZ1 - doorZ0, M.steelLight, x, doorTop + 0.085, (doorZ0 + doorZ1) / 2);
   block(ctx, 0.06, 0.04, doorZ1 - doorZ0 - 0.18, M.yellow, x + 0.1, doorTop - 0.08, (doorZ0 + doorZ1) / 2);
 }
@@ -203,13 +203,13 @@ function addCeilingStructure(ctx) {
     block(ctx, 0.04, 0.05, depth, M.steel, x, ceiling, midZ);
   }
   for (let z = 3; z < B_SOUTH; z += 3.8) {
-    for (const y of [ceiling - 0.08, ceiling - 0.42]) {
+    for (const y of [ceiling - 0.08, ceiling - 0.25]) {
       block(ctx, 13.3, 0.095, 0.15, M.yellow, 15.3, y, z);
     }
     for (let i = 0; i < 20; i++) {
       const x = 8.7 + i * 0.66;
-      const beam = block(ctx, 0.74, 0.05, 0.055, M.yellow, x + 0.33, ceiling - 0.25, z);
-      beam.rotation.z = (i % 2 ? 1 : -1) * 0.476;
+      const beam = block(ctx, 0.68, 0.05, 0.055, M.yellow, x + 0.33, ceiling - 0.165, z);
+      beam.rotation.z = (i % 2 ? 1 : -1) * 0.252;
     }
   }
   for (const x of [10.6, 14.1, 16.9, 20.4]) {
@@ -217,15 +217,15 @@ function addCeilingStructure(ctx) {
     block(ctx, 0.28, 0.065, depth - 0.25, M.yellowDark, x, ceiling - 0.35, midZ);
   }
   for (const x of [9.4, 12.1, 18.6, 21.2]) {
-    line(ctx, [x, ceiling - 0.57, 2], [x, ceiling - 0.57, B_SOUTH], 0.11, M.steel, 10);
+    line(ctx, [x, ceiling - 0.24, 2], [x, ceiling - 0.24, B_SOUTH], 0.11, M.steel, 10);
     for (let z = 4; z < B_SOUTH - 1.2; z += 5) {
-      block(ctx, 0.21, 0.09, 2.35, M.glowWhite, x, ceiling - 0.71, z);
+      block(ctx, 0.21, 0.09, 2.35, M.glowWhite, x, ceiling - 0.375, z);
     }
   }
-  for (const [x, z] of [[10.1, 6.1], [18.3, 6.1], [10.1, 15.1], [18.3, 15.1], [10.1, 21.1], [18.3, 21.1], [10.1, 26], [18.3, 26]]) {
-    line(ctx, [x, ceiling - 0.05, z], [x, ceiling - 0.5, z], 0.035, M.steel, 8);
-    cylinder(ctx, 0.25, 0.38, 0.14, M.steel, x, ceiling - 0.55, z, 20);
-    cylinder(ctx, 0.31, 0.31, 0.035, M.glowWhite, x, ceiling - 0.64, z, 20);
+  for (const [x, z] of [[10.1, 6.1], [18.3, 6.1], [10.1, 15.1], [18.3, 15.1], [10.1, 21.1], [18.3, 21.1], [10.1, B_SOUTH - 1.4], [18.3, B_SOUTH - 1.4]]) {
+    line(ctx, [x, ceiling - 0.05, z], [x, ceiling - 0.19, z], 0.035, M.steel, 8);
+    cylinder(ctx, 0.25, 0.38, 0.14, M.steel, x, ceiling - 0.25, z, 20);
+    cylinder(ctx, 0.31, 0.31, 0.035, M.glowWhite, x, ceiling - 0.34, z, 20);
   }
 }
 
@@ -297,12 +297,12 @@ function addEquipment(ctx) {
   }
   ctx.solid(21.46, 22, 14.52, 21.36, LOWER_H, LOWER_H + 2.35);
   // 南墙横向管线和电气箱位于走道及桥下，各自让开救生圈。
-  for (const y of [LOWER_H + 2.6, LOWER_H + 2.78, LOWER_H - SLAB - 0.35]) {
+  for (const y of [LOWER_H + 2.18, LOWER_H + 2.36, LOWER_H - SLAB - 0.35]) {
     line(ctx, [8.75, y, B_SOUTH - 0.21], [21.85, y, B_SOUTH - 0.21], 0.053, M.steel, 8);
   }
   for (const x of [10.4, 13.8, 17.2, 20.6]) {
-    block(ctx, 0.075, 0.49, 0.18, M.dark, x, LOWER_H + 2.69, B_SOUTH - 0.2);
-    block(ctx, 1.6, 0.075, 0.16, M.glowWhite, x, LOWER_H + 2.28, B_SOUTH - 0.22);
+    block(ctx, 0.075, 0.49, 0.18, M.dark, x, LOWER_H + 2.27, B_SOUTH - 0.2);
+    block(ctx, 1.6, 0.075, 0.16, M.glowWhite, x, LOWER_H + 1.98, B_SOUTH - 0.22);
     block(ctx, 0.84, 1.05, 0.12, M.steel, x, B_Y + 1.73, B_SOUTH - 0.16);
     block(ctx, 0.76, 0.97, 0.04, M.wallPale, x, B_Y + 1.73, B_SOUTH - 0.24);
     for (let i = 0; i < 4; i++) block(ctx, 0.48, 0.028, 0.02, M.dark, x, B_Y + 1.92 + i * 0.05, B_SOUTH - 0.27);

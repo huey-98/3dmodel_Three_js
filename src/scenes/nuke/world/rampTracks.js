@@ -31,15 +31,15 @@ export function buildRampTracks(ctx) {
   // 从第一坡下来时正对卷帘背面，左右门洞通向 B 厅上层。
   const back = new THREE.MeshStandardMaterial({ color: 0x728090, metalness: 0.46 });
   const y = LOWER_H;
-  box(5.46, 3.25, 0.08, back, 16.25, y + 1.625, 1.35);
-  for (let i = 1; i < 19; i++) {
+  box(5.46, 2.56, 0.08, back, 16.25, y + 1.28, 1.35);
+  for (let i = 1; i < 15; i++) {
     box(5.42, 0.018, 0.025, kit.beam, 16.25, y + i * 0.17, 1.305);
   }
   for (const x of [11, 13.5, 19, 21.4]) {
-    box(0.11, 3, 0.12, kit.beam, x, y + 1.5, 1.3);
+    box(0.11, 2.4, 0.12, kit.beam, x, y + 1.2, 1.3);
   }
   for (const x of [12.25, 20.2]) {
-    box(2.6, 0.16, 0.14, kit.beam, x, y + 3.03, 1.3);
-    box(1.5, 0.08, 0.16, kit.trim, x, y + 3.16, 1.25);
+    box(2.6, 0.16, 0.14, kit.beam, x, y + 2.41, 1.3);
+    box(1.5, 0.08, 0.16, kit.trim, x, y + 2.53, 1.25);
   }
 }
