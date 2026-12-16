@@ -1,7 +1,8 @@
-import { LONG_X0, LONG_X1, LONG_Y, NS_INSERT, PIT_Y } from '../layout.js';
+import * as THREE from 'three';
+import { PIT_EDGE, ADOOR_S_Z, LONG_X0, LONG_X1, LONG_Y, NS_INSERT, PIT_Y } from '../layout.js';
 
 // 所有立面都贴在封闭墙上。u 沿街，d 从原墙面向街道量。
-export function buildLongFacades({ box, kit, archPane, group }) {
+export function buildLongFacades({ box, kit, platform, solid, archPane, group }) {
   function elevation(axis, face, side, base) {
     function block(u, bottom, width, height, depth, mat, d = 0) {
       const y = base + bottom + height / 2;
@@ -66,29 +67,91 @@ export function buildLongFacades({ box, kit, archPane, group }) {
     } else yard.windowBay(u, 2.49, kit.shutter);
   }
 
-  // 坑底南端：石基上的三跨盲拱，中央楼梯间高出屋面。
-  const end = elevation('z', 70 + NS_INSERT, -1, PIT_Y);
-  const cx = (LONG_X0 + LONG_X1) / 2;
-  end.block(cx, 0, 11.98, 6.46, 0.08, kit.ochre);
-  end.block(cx, 0, 11.98, 1.05, 0.14, kit.stoneWall);
-  end.block(cx, 6.39, 12, 0.25, 0.39, kit.mass);
-  const roof = LONG_Y + 6 - PIT_Y;
-  end.block(cx, 6.64, 4.4, roof + 1.15 - 6.64, 3.2, kit.ochre, -3.12);
-  end.block(cx, roof + 1.15, 4.68, 0.24, 3.58, kit.mass, -3.31);
-  for (const x of [cx - 1, cx, cx + 1]) end.arch(x, 7.85, 0.55, 1.55, kit.recess, 0.1);
-  for (const x of [cx - 3.8, cx, cx + 3.8]) {
-    end.arch(x, 1.05, 3.22, 4.52, kit.plaster, 0.12);
-    end.arch(x, 1.05, 2.83, 4.24, kit.recess, 0.15);
-    end.arch(x, 1.05, 2.55, 4.05, kit.weathered, 0.17);
-    end.block(x, 0.93, 3.28, 0.16, 0.29, kit.mass);
-    end.arch(x, 2.02, 1.05, 1.89, kit.dark, 0.19);
-    for (const dx of [-0.32, 0, 0.32]) end.block(x + dx, 2.02, 0.055, 1.78, 0.05, kit.iron, 0.2);
+  const gate = elevation('z', ADOOR_S_Z, 1, LONG_Y);
+  gate.block(19.96, 0, 11.88, 1.16, 0.12, kit.limestone);
+  gate.block(19.96, 5.3, 11.88, 0.22, 0.32, kit.limestone);
+  for (const x of [17.2, 21.2]) {
+    for (let j = -2; j <= 2; j++) gate.block(x + j * 0.27, 2.8, 0.05, 2, 0.06, kit.jade, 0.36);
+  }
+  for (const x of [26.42, 33.58]) {
+    gate.block(x, 0, 0.69, 8.5, 0.34, kit.limestone, 0.36);
+    gate.block(x, 8.34, 0.88, 0.25, 0.5, kit.plaster, 0.36);
   }
 
+  // 坑底白灰塔楼与中央三联高窗。
+  const end = elevation('z', 70 + NS_INSERT, -1, PIT_Y);
+  const cx = (LONG_X0 + LONG_X1) / 2;
+  for (const offset of [-4, 0, 4]) {
+    const u = cx + offset;
+    const h = offset ? 11.2 : 10.4;
+    end.block(u, 0, 4, h, 2.14, offset ? kit.plaster : kit.facade, -2.04);
+    end.block(u, 0, 4, 0.84, 0.15, kit.limestone);
+    end.block(u, h - 0.54, 4, 0.38, 0.19, kit.archLattice);
+    end.block(u, h - 0.16, 4, 0.16, 2.4, kit.jade, -2.14);
+    for (let i = -2; i <= 2; i++) {
+      end.block(u + i * 0.78, h, 0.45, 0.43, 0.4, kit.plaster, -0.25);
+      end.block(u + i * 0.78, h + 0.43, 0.22, 0.19, 0.31, kit.plaster, -0.2);
+    }
+  }
+  for (const x of [cx - 1.24, cx, cx + 1.24]) {
+    end.arch(x, 6.28, 1.08, 2.68, kit.limestone, 0.13);
+    end.arch(x, 6.4, 0.85, 2.42, kit.iron, 0.15);
+    for (const d of [-0.27, 0, 0.27]) end.block(x + d, 6.4, 0.05, 2.18, 0.04, kit.jade, 0.16);
+    for (const y of [6.6, 7.25, 7.9, 8.47]) end.block(x, y, 0.85, 0.05, 0.05, kit.jade, 0.19);
+    end.block(x, 6.18, 1.14, 0.16, 0.34, kit.mass);
+  }
+  end.block(36.4, 0, 1.84, 3.5, 0.19, kit.limestone);
+  end.block(36.4, 0, 1.37, 3.26, 0.06, kit.iron, 0.2);
+  end.block(36.4, 3.46, 2.16, 0.18, 0.52, kit.jade);
+
+  const west = elevation('x', LONG_X0 + 0.1, 1, PIT_Y);
+  west.block(70.25, 0, 19.48, 9.3, 0.08, kit.limestone);
+  west.block(70.25, 9.25, 19.48, 0.26, 0.25, kit.mass);
   const east = elevation('x', LONG_X1, -1, PIT_Y);
-  east.block(mid, 0, 15.42, 1.28, 0.09, kit.stoneWall);
-  for (const offset of [-5, -1, 3, 7]) {
-    east.windowBay(mid + offset, 5.26, kit.teal);
-    east.block(mid + offset - 1.9, 0, 0.42, 8.12, 0.21, kit.mass);
+  east.block(70, 0, 19.98, 10.1, 0.07, kit.plaster);
+  east.windowBay(69, 6.2, kit.shutter);
+
+  // 坑沿的石栏与电杆。
+  const top = LONG_Y + 0.9;
+  const start = ADOOR_S_Z + 2;
+  box(0.38, 0.55, 6, kit.plaster, PIT_EDGE + 0.2, top + 0.275, start + 3);
+  box(0.46, 0.12, 6, kit.mass, PIT_EDGE + 0.2, top + 0.61, start + 3);
+  platform(PIT_EDGE, PIT_EDGE + 0.43, start, start + 6, top + 0.67, top);
+  box(0.2, 8, 0.2, kit.timber, PIT_EDGE + 0.2, top + 4, start + 0.35);
+
+  solid(PIT_EDGE + 0.1, PIT_EDGE + 0.3, start + 0.25, start + 0.45);
+  const sign = elevation('z', start - 0.38, -1, LONG_Y);
+  sign.block(PIT_EDGE + 0.2, 0, 1.32, 1.35, 0.37, kit.plaster, -0.37);
+  sign.block(PIT_EDGE + 0.2, 1.35, 1.42, 0.12, 0.46, kit.mass, -0.42);
+  platform(PIT_EDGE - 0.46, PIT_EDGE + 0.86, start - 0.38, start, top + 0.57, LONG_Y);
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.44), kit.pitSign);
+  plaque.rotation.y = Math.PI;
+  plaque.position.set(PIT_EDGE + 0.2, LONG_Y + 1.08, start - 0.39);
+  group.add(plaque);
+
+  // A 大东侧粉墙沿着坡道连续抬高。
+  const street = elevation('x', LONG_X1, -1, LONG_Y);
+  for (let i = 0; i < 6; i++) {
+    const z = 5 + i * 10;
+    const h = [11, 10, 8.6, 9.6, 8, 9][i];
+    street.block(z, 0, 10, h, 0.08, i % 2 ? kit.plaster : kit.facade);
+    street.block(z, h - 0.32, 10, 0.26, 0.29, kit.mass);
+    street.block(z, 0, 10, 1.22, 0.11, i === 1 ? kit.jade : kit.limestone);
+    for (const u of [z - 2.35, z + 2.35]) {
+      const y = h - 3.6;
+      street.block(u, y, 1.65, 2.1, 0.14, kit.recess);
+      street.block(u, y, 1.48, 2, 0.16, kit.stoneWall);
+      street.block(u, y - 0.14, 1.92, 0.16, 0.38, kit.plaster);
+      for (const side of [-1, 1]) {
+        const edge = u + side * 1.22;
+        street.block(edge, y, 0.73, 2.1, 0.18, kit.shutter);
+        for (let j = 0; j < 6; j++) street.block(edge, y + 0.16 + 0.34 * j, 0.68, 0.05, 0.05, kit.timber, 0.18);
+      }
+      if (i >= 2) {
+        street.block(u, 0, 3.7, 3.36, 0.16, kit.stoneWall);
+        for (let j = 1; j < 12; j++) street.block(u, j * 0.27, 3.65, 0.04, 0.04, kit.iron, 0.16);
+        street.block(u, 3.36, 3.95, 0.2, 0.54, kit.jade);
+      }
+    }
   }
 }

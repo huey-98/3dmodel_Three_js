@@ -4,10 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { A_PLAT_Y, ADOOR_N_Z, ADOOR_S_Z, B_Y, CT_Y, PIT_Y, B2_Y, B1_Y, B2_CEIL_Y, MID_Y, T_Y, LONG_Y, NS_INSERT } from '../layout.js';
 
 const PALMS = [
+  [22.4, 12.9, A_PLAT_Y],
   [32.15, ADOOR_S_Z + 2.4, LONG_Y],   // A 门南脸外，对照空地外立面右侧棕榈
 ];
 const BARRELS = [
-  [40, 36, LONG_Y], [12, 10, CT_Y],
+  [35, 14, LONG_Y + (A_PLAT_Y - LONG_Y) / 8], [35, 13, LONG_Y + (A_PLAT_Y - LONG_Y) * 3 / 16], [12, 10, CT_Y],
   [-31, 44, B2_Y], [-19, 30.6, B1_Y], [-20.2, 31.2, B1_Y],
   [33.15, ADOOR_N_Z - 1.65, LONG_Y],  // A 门北脸外，对照北门外左侧油桶
 ];
@@ -27,7 +28,16 @@ const LAMP_GEO = new THREE.BoxGeometry(0.5, 0.34, 0.5);
 const CAR_BODY_GEO = new THREE.BoxGeometry(1.9, 0.7, 4.4);
 const CAR_CABIN_GEO = new THREE.BoxGeometry(1.7, 0.62, 2.2);
 const CAR_WHEEL_GEO = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 10);
-const FROND_GEO = new THREE.PlaneGeometry(2.6, 0.55);
+// 从冠心沿局部 +Z 展开，叶尖下垂，两端收窄。
+const FROND_GEO = new THREE.PlaneGeometry(1, 1, 2, 10);
+const blade = FROND_GEO.attributes.position;
+for (let i = 0; i < blade.count; i++) {
+  const t = 0.5 - blade.getY(i);
+  const x = blade.getX(i);
+  blade.setXYZ(i, x * (0.04 + Math.sin(Math.PI * t) * 0.86),
+    Math.sin(t * Math.PI * 0.93) * 0.95 - 0.22 * t - Math.abs(x) * 0.19, t * 2.85);
+}
+FROND_GEO.computeVertexNormals();
 const NUT_GEO = new THREE.SphereGeometry(0.22, 8, 6);
 const B_CAR_GLASS = new THREE.MeshStandardMaterial({ color: 0x38545a, roughness: 0.38, metalness: 0.18 });
 const B_CAR_LAMP = new THREE.MeshStandardMaterial({ color: 0xd6c99c, roughness: 0.55, metalness: 0.08 });
@@ -57,7 +67,7 @@ export function buildProps(ctx) {
   crate(1.1, -15.9, 38.9, B1_Y);
   box(0.3, 2.2, 0.3, kit.beam, -21.6, B1_Y + 1.1, 29.2);
 
-  addCar(ctx, 40, 34, LONG_Y, 0.15);
+  addCar(ctx, 43.5, 34, LONG_Y, 0.15);
   addCar(ctx, 23.5, 71 + NS_INSERT, LONG_Y, 0.35);
   crate(1.5, 37.2, 66 + NS_INSERT, PIT_Y);
   // 匪家：蓝集装箱、旗子、棕榈与箱堆已按要求清走
@@ -189,13 +199,17 @@ function addPalm(ctx, x, z, y, crownGeos) {
 
   const yCrown = y + ty + 0.1;
   const seed = Math.random() * Math.PI * 2;
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 14; i++) {
     const frond = new THREE.Mesh(FROND_GEO);
     const pivot = new THREE.Group();
     pivot.position.set(x, yCrown, z);
-    pivot.rotation.y = (i / 7) * Math.PI * 2;
-    frond.position.set(0, 0.12, 1.3);
-    frond.rotation.x = -Math.PI / 2 + 0.5 + Math.random() * 0.25;
+    pivot.rotation.y = (i / 14) * Math.PI * 2;
+    frond.scale.setScalar(i % 2 ? 0.85 : 1);
+    frond.rotation.x = (i % 2 ? -0.58 : 0.07) + Math.random() * 0.16;
+    // 门外树冠朝院墙的一侧收短，避免叶尖穿到坑内。
+    if (x > 30 && Math.sin(pivot.rotation.y) > 0) {
+      frond.scale.z = Math.min(frond.scale.z, 0.36 / Math.sin(pivot.rotation.y));
+    }
     pivot.add(frond);
     stampCrownPart(frond, x, yCrown, z, seed, kit.leaf.color, crownGeos);
   }

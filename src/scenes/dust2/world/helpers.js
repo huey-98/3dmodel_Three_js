@@ -101,11 +101,16 @@ export function createWorldHelpers(ctx) {
     platform(x - size / 2, x + size / 2, z - size / 2, z + size / 2, y + size + lid, y);
   }
 
-  // 白箱蓝顶：FRAGILE 白木箱身 + 蓝布盖，顶面可站
+  // A 点白箱：青绿罩布和绑带，顶面可站
   function whiteBlueCrate(size, x, z, y = 0) {
     box(size, size, size, kit.fragile, x, y + size / 2, z);
     const lid = 0.12;
-    box(size + 0.16, lid, size + 0.16, kit.tarp, x, y + size + lid / 2, z);
+    box(size + 0.04, 0.45, size + 0.04, kit.jade, x, y + size - 0.22, z);
+    for (const d of [-0.34, 0.34]) {
+      box(0.045, size, size + 0.06, kit.iron, x + d * size, y + size / 2, z);
+      box(size + 0.06, size, 0.045, kit.iron, x, y + size / 2, z + d * size);
+    }
+    box(size + 0.16, lid, size + 0.16, kit.jade, x, y + size + lid / 2, z);
     platform(x - size / 2, x + size / 2, z - size / 2, z + size / 2, y + size + lid, y);
   }
 

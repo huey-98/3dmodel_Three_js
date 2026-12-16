@@ -231,7 +231,20 @@ function platformEdge(ctx) {
 
 function longStreetDressing(ctx) {
   const { kit, box, group, solid } = ctx;
-  const east = LONG_X1 - 0.5;
+  const east = LONG_X1 - 1.2;
+  box(1.2, 0.14, 44, kit.court, LONG_X1 - 0.6, LONG_Y + 0.07, 38);
+  for (const x of [LONG_X0 + 1.5, LONG_X1 - 1.5]) {
+    box(0.11, 0.014, 44, kit.curbWhite, x, LONG_Y + 0.007, 38);
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, Math.hypot(16, A_PLAT_Y - LONG_Y)), kit.curbWhite);
+    line.rotation.x = Math.atan2(A_PLAT_Y - LONG_Y, 16);
+    line.position.set(x, (A_PLAT_Y + LONG_Y) / 2 + 0.009, 8);
+    group.add(line);
+  }
+  for (const [x0, x1, z0, z1] of [[33.55, 34, 5, 15.98], [27, 33.55, 15.54, 15.98]]) {
+    box(x1 - x0, 0.54, z1 - z0, kit.plaster, (x0 + x1) / 2, A_PLAT_Y + 0.27, (z0 + z1) / 2);
+    box(x1 - x0, 0.1, z1 - z0, kit.limestone, (x0 + x1) / 2, A_PLAT_Y + 0.59, (z0 + z1) / 2);
+    ctx.platform(x0, x1, z0, z1, A_PLAT_Y + 0.64, A_PLAT_Y);
+  }
   const pole = LONG_X1 - 0.8;
   for (let z = 16; z < ADOOR_S_Z - 2; z += 1.6) {
     const mat = ((z / 1.6) | 0) % 2 ? kit.curbRed : kit.curbWhite;
@@ -243,6 +256,7 @@ function longStreetDressing(ctx) {
   const b = new THREE.Vector3(pole, LONG_Y + 7.2, 40);
   const c = new THREE.Vector3(LONG_X1, LONG_Y + 6.8, ADOOR_S_Z - 4);
   addWire(group, a, b, 0.9, kit.wire);
+  addWire(group, c, new THREE.Vector3(43.2, LONG_Y + 8.8, ADOOR_S_Z + 2.35), 1.4, kit.wire);
   addWire(group, b, c, 1.1, kit.wire);
   addWire(group, new THREE.Vector3(LONG_X0 + 0.3, LONG_Y + 6.7, 32), new THREE.Vector3(pole, LONG_Y + 6.8, 40), 0.8, kit.wire);
   box(0.7, 0.22, 6, kit.cobble, LONG_X0 + 0.4, LONG_Y + 0.12, 39);   // 药房铺面前的石铺带，避开 A 后巷东口

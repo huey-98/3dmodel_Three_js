@@ -35,6 +35,22 @@ test('Dust2 bot navigation connects every team spawn to both planting sites and 
     assert.ok(navigation.findPath(start, goal).length > 0, `route to ${label} is disconnected`);
   }
 
+  for (const x of [40, 44.7]) {
+    const road = { x, y: 0.8, z: 59 };
+    const pit = { x, y: -2.5, z: 78 };
+    for (const [start, goal] of [[road, pit], [pit, road]]) {
+      const path = navigation.findPath(start, goal);
+      assert.ok(path.length > 0);
+      let previous = start;
+      for (const point of path) {
+        assert.ok(Math.abs(point.x - x) < 1, 'path left its lane at x=' + x);
+        assert.ok(navigation.canWalk(previous, point));
+        previous = point;
+      }
+      assert.ok(navigation.canWalk(previous, goal));
+    }
+  }
+
   const slopeLip = { x: 11.47, y: 1.2666666666666666, z: 78.022 };
   const lowerLane = { x: 11.5, y: 0.8, z: 77 };
   assert.ok(navigation.canWalk(slopeLip, lowerLane), 'bots must be able to leave the eastern slope for Top Mid');

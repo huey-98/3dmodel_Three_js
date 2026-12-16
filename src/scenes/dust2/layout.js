@@ -41,6 +41,7 @@ export const LONG_X1 = 46;      // A 大东墙（原 54）
 export const SHORT_X0 = 5;      // 猫道西沿，贴中路东缘
 export const SHORT_X1 = 14;     // 猫道东沿（原 22，东楼西压 8 m 后走道宽 9 m）
 export const SHORT_EAST_Z0 = 33; // 东楼北脸：转角塔南脸已与拱廊齐平 z=27.8，楼梯南口 z=30.6 以南，北端落地通楼梯
+export const PIT_EDGE = LONG_X1 - 3;
 export const PIT_Y = -2.5;
 export const ROAD_Y = LONG_Y;   // 暗道与斜坡北巷：原 0，已与空地齐平
 export const WALL_H = 6;
@@ -79,12 +80,12 @@ export const FLOORS = [
   { x0: 15, x1: 22, z0: SZ(65), z1: SZ(68), top: ROAD_Y, kind: 'road', deep: true },
   // 空地（Outside Long）：标高同 A 大。北沿贴 A 门楼南脸，西缘 x=14 贴铺面楼/猫道东沿，
   // 南缘接东斜坡落地，东墙贴 A 大西沿。Top Mid 东口缓坡覆盖对应条带，其余铺楼板。
-  { x0: 22, x1: LONG_X0, z0: ADOOR_S_Z, z1: SZ(68), top: LONG_Y, kind: 'road', deep: true },
-  { x0: 14, x1: 22, z0: ADOOR_S_Z, z1: SZ(56), top: LONG_Y, kind: 'road', deep: true },
+  { x0: 22, x1: LONG_X0, z0: ADOOR_S_Z, z1: SZ(68), top: LONG_Y, kind: 'court', deep: true },
+  { x0: 14, x1: 22, z0: ADOOR_S_Z, z1: SZ(56), top: LONG_Y, kind: 'court', deep: true },
   // Top Mid → 空地原来的 1.2→0.8 缓坡已拆，整块接到空地同高
-  { x0: 14, x1: 22, z0: SZ(56), z1: SZ(59), top: LONG_Y, kind: 'road', deep: true },
-  { x0: 14, x1: 22, z0: SZ(59), z1: SZ(65), top: LONG_Y, kind: 'road', deep: true },
-  { x0: 15, x1: LONG_X0, z0: SZ(68), z1: SZ(84), top: LONG_Y, kind: 'road', deep: true },
+  { x0: 14, x1: 22, z0: SZ(56), z1: SZ(59), top: LONG_Y, kind: 'court', deep: true },
+  { x0: 14, x1: 22, z0: SZ(59), z1: SZ(65), top: LONG_Y, kind: 'court', deep: true },
+  { x0: 15, x1: LONG_X0, z0: SZ(68), z1: SZ(84), top: LONG_Y, kind: 'court', deep: true },
   { x0: -5, x1: 5, z0: SZ(50), z1: SZ(53), top: MID_S_Y, kind: 'road', deep: true },
   { x0: -5, x1: 0, z0: SZ(53), z1: SZ(56), top: MID_S_Y, kind: 'road', deep: true },
   { x0: 0, x1: 5, z0: SZ(53), z1: SZ(56), top: MID_S_Y, kind: 'road', deep: true },
@@ -125,17 +126,22 @@ export const FLOORS = [
   { x0: SHORT_X0, x1: 22.2, z0: 24.2, z1: SHORT_EAST_Z0, top: CT_Y - 0.05, kind: 'cave', deep: true },
   { x0: SHORT_X0, x1: SHORT_X1, z0: SHORT_EAST_Z0, z1: SZ(56), top: CT_Y - 0.05, kind: 'cave', deep: true },
   // 西段 +5 台地：南墙到绿线，接天桥；东脸贴着斜坡。
-  { x0: 21, x1: LONG_X0, z0: A_SITE_Z0, z1: A_RAMP_Z0, top: A_PLAT_Y, kind: 'cobble', deep: true },
+  { x0: 21, x1: LONG_X0, z0: A_SITE_Z0, z1: A_RAMP_Z0, top: A_PLAT_Y, kind: 'court', deep: true },
   // 东段包点：南缘是斜坡顶端（向北升高后的高点）。
-  { x0: LONG_X0, x1: LONG_X1, z0: A_SITE_Z0, z1: A_RAMP_TOP_Z, top: A_PLAT_Y, kind: 'cobble', deep: true },
+  { x0: LONG_X0, x1: LONG_X1, z0: A_SITE_Z0, z1: A_RAMP_TOP_Z, top: A_PLAT_Y, kind: 'court', deep: true },
   // 小楼梯 ↔ A 平台。悬空高架：桥面 1 m 厚（4.0→5.0），宽度只比楼梯（x[22.2,26]）多出一点，
   // 东缘收在 x=26.5，往东跳出桥沿就是 A 后巷。
   { x0: 21.9, x1: 26.5, z0: A_RAMP_Z0, z1: 24.2, top: A_PLAT_Y, kind: 'cobble', deep: false, bottom: A_PLAT_Y - 1.0 },
   { x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_Z0, z1: ADOOR_S_Z, top: LONG_Y, kind: 'asphalt', deep: true },
-  { x0: LONG_X0, x1: LONG_X1, z0: SZ(58), z1: SZ(70), top: PIT_Y, kind: 'cave', deep: true },
+  { x0: PIT_EDGE, x1: LONG_X1, z0: ADOOR_S_Z + 2, z1: SZ(58), top: LONG_Y + 0.9, kind: 'court', deep: true },
+  { x0: PIT_EDGE, x1: LONG_X1, z0: SZ(67), z1: SZ(70), top: PIT_Y, kind: 'paving', deep: true },
+  { x0: LONG_X0, x1: PIT_EDGE, z0: SZ(58), z1: SZ(70), top: PIT_Y, kind: 'paving', deep: true },
 ];
 
 export const STAIRS = [
+  // 东侧短阶上看台，再沿南侧长阶下坑。
+  { x0: PIT_EDGE, x1: LONG_X1, z0: ADOOR_S_Z, z1: ADOOR_S_Z + 2, from: LONG_Y, to: LONG_Y + 0.9, dir: 'z', stepH: 0.16, kind: 'stone' },
+  { x0: PIT_EDGE, x1: LONG_X1, z0: SZ(58), z1: SZ(67), from: LONG_Y + 0.9, to: PIT_Y, dir: 'z', stepH: 0.17, kind: 'stone' },
   // B1↔B2 的扇形转弯踏步由 world/floors.js 生成。
   { x0: 22.2, x1: 26.0, z0: 24.2, z1: 30.6, from: A_SMALL_Y, to: A_PLAT_Y, dir: '-z', stepH: 0.14, kind: 'stone' },
 ];
@@ -153,10 +159,10 @@ export const RAMPS = [
   { x0: -5, x1: 5, z0: 30, z1: SZ(52), from: MID_N_Y, to: MID_S_Y, dir: 'z' },
   // 暗道上中路与 Top Mid 东口原来是 0→+1.2、+1.2→+0.8 的缓坡，
   // 现在暗道/Top Mid/空地都是 +0.8，两条坡已删，改由上面的平楼板接通。
-  { x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, from: A_PLAT_Y, to: LONG_Y, dir: 'z' },
+  { x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, from: A_PLAT_Y, to: LONG_Y, dir: 'z', kind: 'asphalt' },
   // A 通道东口缓坡上 A 大：巷子 z[16,26] 从 -1.0 升到 +0.8，坡长 8 m，不用跳
   { x0: 26, x1: LONG_X0, z0: A_RAMP_Z0, z1: 26, from: CT_Y, to: LONG_Y, dir: 'x' },
-  { x0: LONG_X0, x1: LONG_X1, z0: ADOOR_S_Z, z1: SZ(58), from: LONG_Y, to: PIT_Y, dir: 'z' },
+  { x0: LONG_X0, x1: PIT_EDGE, z0: ADOOR_S_Z, z1: SZ(58), from: LONG_Y, to: PIT_Y, dir: 'z', kind: 'paving' },
 ];
 
 export const WALLS = [
@@ -297,5 +303,5 @@ export const ZONES = [
   { name: 'A 斜坡', x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_TOP_Z, z1: A_RAMP_Z0, y0: 0.4, y1: 6.2 },
   { name: 'A 门', x0: 26, x1: LONG_X0, z0: ADOOR_YARD_Z0, z1: ADOOR_S_Z + 2, y0: 0.1, y1: 1.8 },
   { name: 'A 大', x0: LONG_X0, x1: LONG_X1, z0: A_RAMP_Z0, z1: ADOOR_S_Z, y0: 0.0, y1: 1.6 },
-  { name: 'A 坑', x0: LONG_X0, x1: LONG_X1, z0: ADOOR_S_Z, z1: SZ(70), y0: -3.3, y1: 0.6 },
+  { name: 'A 坑', x0: LONG_X0, x1: LONG_X1, z0: ADOOR_S_Z, z1: SZ(70), y0: -3.3, y1: 2.6 },
 ];

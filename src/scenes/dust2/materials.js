@@ -327,6 +327,26 @@ function fragileTex() {
 }
 
 // 沥青街道（A 大）：深灰砂石
+// 错缝铺石，边缘留一条受光面。
+function coursesTex(base, rows, cols) {
+  return canvasTex(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#736e65';
+    ctx.fillRect(0, 0, w, h);
+    const dx = w / cols, dy = h / rows;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i <= cols; i++) {
+        const x = (i - (j % 2) / 2) * dx, y = j * dy;
+        const delta = Math.round(Math.random() * 20 - 10);
+        ctx.fillStyle = 'rgb(' + base.map(c => c + delta).join(',') + ')';
+        ctx.fillRect(x, y, dx - 2, dy - 2);
+        ctx.fillStyle = 'rgba(255,255,255,.25)';
+        ctx.fillRect(x, y, dx - 2, 2);
+      }
+    }
+    noise(ctx, w, h, 16000, 0.1);
+  });
+}
+
 function asphaltTex() {
   return canvasTex(512, 512, (ctx, w, h) => {
     ctx.fillStyle = '#8a8680';
@@ -586,7 +606,7 @@ export function createDust2Kit() {
   const facade = wall(0xece4d3);
   const sandbag = mk(sandbagTex());
   const fragile = mk(fragileTex());
-  const asphalt = mk(subtleGround(asphaltTex(), '#8a8680'), 0.88);
+  const asphalt = mk(subtleGround(asphaltTex(), '#706d6b'), 0.88);
   const weathered = wall(0xe4dccb);
   const bamboo = mk(bambooTex(), 0.9);
   const timber = mk(timberTex(), 0.88);
@@ -623,6 +643,17 @@ export function createDust2Kit() {
     sandbag,
     fragile,
     asphalt,
+    court: mk(coursesTex([202,183,157], 8, 5)),
+    paving: mk(coursesTex([131,133,135], 8, 5)),
+    limestone: mk(coursesTex([177,158,132], 4, 2)),
+    pitSign: mk(canvasTex(256, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#315667';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#f4eee2';
+      ctx.font = 'bold 64px Arial';
+      ctx.fillText('←  A', 32, 70);
+    })),
+    jade: wall(0x659b99),
     weathered,
     bamboo,
     timber,

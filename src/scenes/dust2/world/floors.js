@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB, B1_Y, B2_Y, B2_CEIL_Y } from '../layout.js';
 
-const KIND_MAT = { road: 'road', sand: 'dirt', cobble: 'cobble', cave: 'cave', wood: 'wood', apt: 'apt', asphalt: 'asphalt' };
+const KIND_MAT = { road: 'road', sand: 'dirt', cobble: 'cobble', cave: 'cave', wood: 'wood', apt: 'apt', asphalt: 'asphalt', paving: 'paving', court: 'court' };
 
 export function maxTopNear(rects, x0, x1, z0, z1, pad = 1.4) {
   let best = -Infinity;
@@ -107,7 +107,7 @@ export function buildFloors(ctx) {
       const z1 = along === 'z' ? z0 + stepD : r.z1;
       platform(x0, x1, z0, z1, t, VOID_Y);
     }
-    const mat = Math.min(r.from, r.to) < -1.5 ? kit.cave : kit.cobble;
+    const mat = r.kind ? matFor(r.kind) : Math.min(r.from, r.to) < -1.5 ? kit.cave : kit.cobble;
     group.add(rampMesh(r, mat));
   }
 
