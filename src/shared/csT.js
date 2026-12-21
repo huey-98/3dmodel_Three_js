@@ -3,7 +3,9 @@ import { canvasTex } from './canvasTex.js';
 import { mergeStaticMeshes } from './mergeStaticMeshes.js';
 import { bakeRiggedCharacter } from './atlasMerge.js';
 
-// CS T 方的公共角色模块。面朝局部 +Z，原点在脚底，单位为米。
+// CS 双方共用的角色模块：`side: 'attack'` 为匪方（格纹衬衫、迷彩裤、橄榄绿头套、手枪），
+// `side: 'defense'` 为警方（深蓝制服、战术背心、防弹头盔与护目镜、护膝、卡宾枪）。
+// 面朝局部 +Z，原点在脚底，单位为米。
 // 该模块只负责角色外观和基础待机/走路动画，不依赖具体地图。
 // createCsT() 默认无武器；需要战斗姿态的场景传入 { armed: true }。
 
@@ -111,6 +113,52 @@ function balaclavaTexture() {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  });
+}
+
+// CT 制服 / 长裤贴图保持浅灰底，让材质 color 决定深蓝色相，避免二次乘色发黑。
+function ctUniformTexture() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#d7dbe0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = '#8f98a4';
+    for (let y = 0; y < h; y += 16) ctx.fillRect(0, y, w, 3);
+    for (let x = 0; x < w; x += 16) ctx.fillRect(x, 0, 2, h);
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = '#f5f7fa';
+    for (let y = 8; y < h; y += 16) ctx.fillRect(0, y, w, 1);
+    ctx.globalAlpha = 1;
+  });
+}
+
+function ctPantsTexture() {
+  return canvasTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c9ced6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#7f8996';
+    for (let y = 6; y < h; y += 12) ctx.fillRect(0, y, w, 2);
+    for (let x = 6; x < w; x += 12) ctx.fillRect(x, 0, 1, h);
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#eef1f5';
+    for (let x = 0; x < w; x += 24) ctx.fillRect(x, 0, 4, h);
+    ctx.globalAlpha = 1;
+  });
+}
+
+function ctPlateTexture() {
+  return canvasTex(160, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#16233a';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#7fa9dc';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.fillStyle = '#f2f6fb';
+    ctx.font = 'bold 28px Arial, "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POLICE', w / 2, h / 2 + 1);
   });
 }
 
@@ -311,6 +359,198 @@ function buildArms(chest, materials, pistol = null) {
   return { right, left };
 }
 
+// ---------- CT 警方造型 ----------
+// 与匪方共用同一套骨骼尺寸和动画接口，但轮廓和配色完全不同：
+// 深蓝制服 + 黑色战术背心、带护目镜和耳罩的防弹头盔、护膝、胸前 POLICE 识别牌、双手持卡宾枪。
+
+function buildCtLeg(rig, materials, side) {
+  const hip = new THREE.Group();
+  hip.position.set(side * 0.115, 0.89, 0);
+  rig.add(hip);
+  put(hip, new THREE.BoxGeometry(0.185, THIGH, 0.185), materials.pants, 0, -THIGH / 2, 0);
+  put(hip, new THREE.BoxGeometry(0.2, 0.04, 0.2), materials.belt, 0, -0.06, 0.02);
+  // 大腿侧袋 / 枪套
+  put(hip, new THREE.BoxGeometry(0.085, 0.15, 0.075), materials.pantsDark, side * 0.1, -0.2, 0.03);
+  put(hip, new THREE.BoxGeometry(0.06, 0.02, 0.012), materials.buckle, side * 0.1, -0.135, 0.075);
+
+  const knee = new THREE.Group();
+  knee.position.set(0, -THIGH + 0.01, 0);
+  hip.add(knee);
+  put(knee, new THREE.BoxGeometry(0.17, SHIN, 0.17), materials.pants, 0, -SHIN / 2, 0);
+  // 黑色护膝：正面鼓起的护垫 + 上下绑带
+  const pad = put(knee, new THREE.SphereGeometry(0.065, 14, 12), materials.pad, 0, 0.0, 0.08);
+  pad.scale.set(1.15, 1.3, 0.62);
+  put(knee, new THREE.BoxGeometry(0.16, 0.1, 0.03), materials.pad, 0, 0, 0.092);
+  put(knee, new THREE.BoxGeometry(0.175, 0.022, 0.02), materials.belt, 0, 0.065, 0.075);
+  put(knee, new THREE.BoxGeometry(0.175, 0.022, 0.02), materials.belt, 0, -0.065, 0.075);
+
+  const ankle = new THREE.Group();
+  ankle.position.set(0, -SHIN + 0.015, 0);
+  knee.add(ankle);
+  put(ankle, new THREE.BoxGeometry(0.145, 0.17, 0.155), materials.boot, 0, -0.015, 0.01);
+  put(ankle, new THREE.BoxGeometry(0.15, 0.08, 0.29), materials.boot, 0, -0.075, 0.085);
+  put(ankle, new THREE.BoxGeometry(0.155, 0.025, 0.31), materials.bootSole, 0, -0.12, 0.085);
+  put(ankle, new THREE.BoxGeometry(0.16, 0.05, 0.17), materials.pantsDark, 0, 0.045, 0.005);
+  mergeStaticMeshes(hip, { direct: true });
+  mergeStaticMeshes(knee, { direct: true });
+  mergeStaticMeshes(ankle, { direct: true });
+
+  return { hip, knee, ankle };
+}
+
+function buildCtTorso(body, materials) {
+  // 深蓝制服躯干
+  put(body, new THREE.BoxGeometry(0.38, 0.18, 0.24), materials.uniform, 0, 0.91, 0);
+  put(body, new THREE.BoxGeometry(0.44, 0.32, 0.27), materials.uniform, 0, 1.14, 0);
+  put(body, new THREE.BoxGeometry(0.4, 0.07, 0.25), materials.uniform, 0, 1.34, 0);
+  put(body, new THREE.CylinderGeometry(0.08, 0.095, 0.09, 14), materials.uniformDark, 0, 1.42, 0);
+
+  // 黑色战术背心：前后防弹板、肩带和侧腰束带
+  put(body, new THREE.BoxGeometry(0.43, 0.36, 0.085), materials.vest, 0, 1.2, 0.155);
+  put(body, new THREE.BoxGeometry(0.41, 0.34, 0.055), materials.vestDark, 0, 1.2, -0.15);
+  for (const side of [-1, 1]) {
+    const strap = put(body, new THREE.BoxGeometry(0.06, 0.34, 0.045), materials.vest, side * 0.15, 1.27, 0.04);
+    strap.rotation.z = side * -0.08;
+    put(body, new THREE.BoxGeometry(0.03, 0.26, 0.24), materials.vestDark, side * 0.22, 1.14, 0);
+    // 加宽的护肩，和匪方窄肩轮廓拉开差距
+    const shoulderPad = put(body, new THREE.SphereGeometry(0.085, 12, 10), materials.vest, side * 0.285, 1.37, 0);
+    shoulderPad.scale.set(1, 0.9, 1.05);
+  }
+
+  // 胸前挂载：MOLLE 横条、三只弹匣包、胸前识别牌
+  for (let i = 0; i < 3; i++) {
+    put(body, new THREE.BoxGeometry(0.36, 0.018, 0.014), materials.vestDark, 0, 1.03 + i * 0.04, 0.2);
+  }
+  for (const x of [-0.13, 0, 0.13]) {
+    put(body, new THREE.BoxGeometry(0.105, 0.12, 0.06), materials.pouch, x, 1.1, 0.215);
+    put(body, new THREE.BoxGeometry(0.08, 0.02, 0.012), materials.buckle, x, 1.145, 0.25);
+  }
+  put(body, new THREE.PlaneGeometry(0.16, 0.064), materials.plate, 0, 1.32, 0.199);
+  // 左肩电台与天线
+  put(body, new THREE.BoxGeometry(0.06, 0.11, 0.045), materials.vestDark, 0.18, 1.37, 0.16);
+  put(body, new THREE.CylinderGeometry(0.008, 0.008, 0.13, 8), materials.vestDark, 0.18, 1.49, 0.16);
+  // 腰包与腰带
+  put(body, new THREE.BoxGeometry(0.08, 0.13, 0.08), materials.pouch, -0.235, 1.0, 0.02);
+  put(body, new THREE.BoxGeometry(0.42, 0.055, 0.27), materials.belt, 0, 0.955, 0.01);
+  put(body, new THREE.BoxGeometry(0.07, 0.07, 0.03), materials.buckle, 0, 0.955, 0.15);
+  mergeStaticMeshes(body);
+}
+
+function buildCtHead(chest, materials) {
+  const head = new THREE.Group();
+  chest.add(head);
+  const mask = put(head, new THREE.SphereGeometry(0.155, 24, 18), materials.mask, 0, 1.7, 0.01);
+  mask.scale.set(0.95, 1.1, 0.94);
+
+  // 防弹头盔：半球盔壳 + 前檐 + 两侧导轨
+  const shell = put(
+    head,
+    new THREE.SphereGeometry(0.168, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    materials.helmet,
+    0,
+    1.725,
+    -0.005,
+  );
+  shell.scale.set(1.04, 0.98, 1.06);
+  put(head, new THREE.BoxGeometry(0.24, 0.028, 0.09), materials.helmet, 0, 1.752, 0.135, 0.18, 0, 0);
+  for (const side of [-1, 1]) {
+    put(head, new THREE.BoxGeometry(0.02, 0.05, 0.16), materials.vestDark, side * 0.17, 1.735, 0.0);
+    // 耳罩
+    const ear = put(head, new THREE.SphereGeometry(0.05, 14, 12), materials.helmet, side * 0.148, 1.68, 0.015);
+    ear.scale.set(0.65, 1.05, 0.95);
+  }
+
+  // 黑色护目镜（蓝色反光镜片）与下半脸面罩
+  put(head, new THREE.BoxGeometry(0.22, 0.09, 0.04), materials.visorFrame, 0, 1.69, 0.135);
+  put(head, new THREE.BoxGeometry(0.19, 0.06, 0.025), materials.visor, 0, 1.69, 0.158);
+  put(head, new THREE.BoxGeometry(0.14, 0.012, 0.012), materials.shine, 0, 1.705, 0.172);
+  put(head, new THREE.BoxGeometry(0.14, 0.08, 0.05), materials.mask, 0, 1.6, 0.13);
+  put(head, new THREE.BoxGeometry(0.09, 0.03, 0.02), materials.vestDark, 0, 1.6, 0.158);
+  // 通话耳麦
+  put(head, new THREE.BoxGeometry(0.016, 0.016, 0.1), materials.visorFrame, 0.12, 1.615, 0.12, 0.2, 0.5, 0);
+  put(head, new THREE.SphereGeometry(0.018, 8, 6), materials.visorFrame, 0.08, 1.6, 0.168);
+  mergeStaticMeshes(head);
+}
+
+function buildCtRifle(parent, materials) {
+  const weapon = new THREE.Group();
+  weapon.position.set(0.06, 1.12, 0.14);
+  parent.add(weapon);
+
+  // 枪管沿局部 +Z：机匣、导轨、护木、枪管、制退器
+  put(weapon, new THREE.BoxGeometry(0.07, 0.1, 0.34), materials.rifle, 0, 0.03, 0.1);
+  put(weapon, new THREE.BoxGeometry(0.06, 0.028, 0.3), materials.metal, 0, 0.088, 0.11);
+  put(weapon, new THREE.BoxGeometry(0.062, 0.07, 0.26), materials.rifleDark, 0, 0.035, 0.34);
+  for (let i = 0; i < 4; i++) {
+    put(weapon, new THREE.BoxGeometry(0.066, 0.008, 0.022), materials.rifle, 0, 0.035, 0.25 + i * 0.055);
+  }
+  put(weapon, new THREE.BoxGeometry(0.07, 0.018, 0.05), materials.accent, 0, 0.035, 0.225);
+  const barrel = put(weapon, new THREE.CylinderGeometry(0.013, 0.013, 0.2, 8), materials.metal, 0, 0.04, 0.56);
+  barrel.rotation.x = Math.PI / 2;
+  put(weapon, new THREE.BoxGeometry(0.036, 0.036, 0.075), materials.rifleDark, 0, 0.04, 0.69);
+  // 枪托与托底
+  put(weapon, new THREE.BoxGeometry(0.055, 0.085, 0.22), materials.rifleDark, 0, 0.02, -0.14);
+  put(weapon, new THREE.BoxGeometry(0.065, 0.12, 0.035), materials.rifle, 0, 0.005, -0.25);
+  // 握把、弹匣、扳机护圈
+  put(weapon, new THREE.BoxGeometry(0.05, 0.12, 0.06), materials.rifleDark, 0, -0.065, 0.015, 0.3, 0, 0);
+  put(weapon, new THREE.BoxGeometry(0.048, 0.2, 0.075), materials.rifleDark, 0, -0.095, 0.16, -0.18, 0, 0);
+  put(weapon, new THREE.BoxGeometry(0.05, 0.04, 0.08), materials.rifle, 0, -0.19, 0.175, -0.18, 0, 0);
+  put(weapon, new THREE.BoxGeometry(0.052, 0.012, 0.06), materials.metal, 0, -0.02, 0.085);
+  // 顶部瞄具：外壳 + 蓝色镜片
+  put(weapon, new THREE.BoxGeometry(0.055, 0.055, 0.11), materials.rifleDark, 0, 0.125, 0.15);
+  put(weapon, new THREE.BoxGeometry(0.045, 0.03, 0.012), materials.visor, 0, 0.13, 0.207);
+
+  const grip = new THREE.Object3D();
+  grip.position.set(0, -0.075, 0.02);
+  weapon.add(grip);
+  const support = new THREE.Object3D();
+  support.position.set(0, -0.03, 0.24);
+  weapon.add(support);
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, 0.04, 0.74);
+  weapon.add(muzzle);
+  mergeStaticMeshes(weapon, { direct: true });
+  return { weapon, grip, support, muzzle };
+}
+
+function buildCtArms(chest, materials, weapon = null) {
+  const armed = Boolean(weapon);
+  let gripTarget;
+  let supportTarget;
+  if (armed) {
+    chest.updateMatrixWorld(true);
+    gripTarget = chest.worldToLocal(weapon.grip.getWorldPosition(new THREE.Vector3()));
+    supportTarget = chest.worldToLocal(weapon.support.getWorldPosition(new THREE.Vector3()));
+  }
+
+  function arm(side, target, pole) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.29, 1.34, -0.005);
+    chest.add(shoulder);
+    put(shoulder, new THREE.BoxGeometry(0.145, UPPER_ARM + 0.04, 0.145), materials.uniform, 0, -UPPER_ARM / 2, 0);
+    put(shoulder, new THREE.BoxGeometry(0.016, 0.055, 0.075), materials.accent, side * 0.075, -0.1, 0);
+
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -UPPER_ARM, 0);
+    shoulder.add(elbow);
+    put(elbow, new THREE.BoxGeometry(0.13, 0.05, 0.135), materials.pad, 0, 0.015, 0);
+    put(elbow, new THREE.BoxGeometry(0.12, FOREARM, 0.12), materials.uniformDark, 0, -FOREARM / 2, 0);
+    if (armed) poseArm(shoulder, elbow, target, pole);
+    put(elbow, new THREE.BoxGeometry(0.125, 0.085, 0.125), materials.glove, 0, -FOREARM + 0.02, 0);
+    mergeStaticMeshes(shoulder, { direct: true });
+    mergeStaticMeshes(elbow, { direct: true });
+    return { shoulder, elbow };
+  }
+
+  const right = armed
+    ? arm(-1, gripTarget, new THREE.Vector3(-0.9, 1.02, -0.16))
+    : arm(-1);
+  const left = armed
+    ? arm(1, supportTarget, new THREE.Vector3(0.9, 1.1, -0.18))
+    : arm(1);
+  return { right, left };
+}
+
 const textureSet = {
   shirt: plaidTexture(),
   pants: camoTexture(),
@@ -345,7 +585,53 @@ function createMaterials() {
   return materials;
 }
 
-export function createCsT({ armed = false, atlasCache = null } = {}) {
+let ctTextureSet = null;
+function ctTextures() {
+  if (!ctTextureSet) {
+    ctTextureSet = {
+      uniform: ctUniformTexture(),
+      pants: ctPantsTexture(),
+      plate: ctPlateTexture(),
+    };
+  }
+  return ctTextureSet;
+}
+
+function createCtMaterials() {
+  if (materialSets.has('ct')) return materialSets.get('ct');
+  const textures = ctTextures();
+  const materials = {
+    uniform: mat(0x3d66ad, { map: textures.uniform, roughness: 0.92 }),
+    uniformDark: mat(0x2b4b80, { map: textures.uniform, roughness: 0.94 }),
+    pants: mat(0x31558e, { map: textures.pants, roughness: 0.94 }),
+    pantsDark: mat(0x1e3354, { roughness: 0.94 }),
+    vest: mat(0x262c34, { roughness: 0.86 }),
+    vestDark: mat(0x171b21, { roughness: 0.9 }),
+    pouch: mat(0x2e353e, { roughness: 0.9 }),
+    belt: mat(0x14171c, { roughness: 0.88 }),
+    buckle: mat(0x7d8794, { roughness: 0.42, metalness: 0.55 }),
+    glove: mat(0x14171a, { roughness: 0.72 }),
+    boot: mat(0x111418, { roughness: 0.7 }),
+    bootSole: mat(0x07080a, { roughness: 0.92 }),
+    pad: mat(0x1e232a, { roughness: 0.68 }),
+    helmet: mat(0x222831, { roughness: 0.45, metalness: 0.32 }),
+    mask: mat(0x171b20, { roughness: 0.95 }),
+    visorFrame: mat(0x0b0d10, { roughness: 0.5 }),
+    visor: mat(0x3c86b4, { roughness: 0.12, metalness: 0.65, emissive: 0x1a5f88, emissiveIntensity: 0.55 }),
+    shine: mat(0xa9d6ee, { roughness: 0.1, metalness: 0.3, emissive: 0x5f9fc4, emissiveIntensity: 0.5 }),
+    skin: mat(SKIN, { roughness: 0.85 }),
+    metal: mat(METAL, { roughness: 0.35, metalness: 0.7 }),
+    rifle: mat(0x3d454f, { roughness: 0.42, metalness: 0.55 }),
+    rifleDark: mat(0x20252b, { roughness: 0.48, metalness: 0.45 }),
+    accent: mat(0x2f7cc4, { roughness: 0.4, metalness: 0.4 }),
+    plate: mat(0xffffff, { map: textures.plate, roughness: 0.6 }),
+  };
+  materialSets.set('ct', materials);
+  return materials;
+}
+
+export function createCsT({ armed = false, side = 'attack', atlasCache = null } = {}) {
+  const ct = side === 'defense' || side === 'ct';
   const group = new THREE.Group();
   group.scale.setScalar(CHAR_SCALE);
   const rig = new THREE.Group();
@@ -357,13 +643,22 @@ export function createCsT({ armed = false, atlasCache = null } = {}) {
   body.position.y = 0.055;
   chest.add(body);
 
-  const materials = createMaterials();
-  const legL = buildLeg(rig, materials, -1);
-  const legR = buildLeg(rig, materials, 1);
-  buildTorso(body, materials);
-  buildHead(chest, materials);
-  const pistol = armed ? buildPistol(body, materials) : null;
-  const arms = buildArms(body, materials, pistol);
+  const materials = ct ? createCtMaterials() : createMaterials();
+  const legL = ct ? buildCtLeg(rig, materials, -1) : buildLeg(rig, materials, -1);
+  const legR = ct ? buildCtLeg(rig, materials, 1) : buildLeg(rig, materials, 1);
+  if (ct) {
+    buildCtTorso(body, materials);
+    buildCtHead(chest, materials);
+  } else {
+    buildTorso(body, materials);
+    buildHead(chest, materials);
+  }
+  const weapon = armed ? (ct ? buildCtRifle(body, materials) : buildPistol(body, materials)) : null;
+  const arms = ct ? buildCtArms(body, materials, weapon) : buildArms(body, materials, weapon);
+  // CT 卡宾枪的静止位置与匪方手枪不同，动画按阵营还原。
+  const restWeaponX = ct ? 0.02 : 0.28;
+  const restWeaponZ = ct ? 0.14 : 0.28;
+  const kickDistance = ct ? 0.03 : 0.018;
 
   let phase = 0;
   let swing = 0;
@@ -394,9 +689,9 @@ export function createCsT({ armed = false, atlasCache = null } = {}) {
       : (Math.sin(time * 1.6) * 0.5 + 0.5) * 0.006;
     chest.position.y = bob;
     chest.rotation.y = stride * 0.08;
-    if (pistol) {
-      pistol.weapon.rotation.x = 0.28 + aimPitch;
-      pistol.weapon.position.z = 0.28 - kick * 0.018;
+    if (weapon) {
+      weapon.weapon.rotation.x = restWeaponX + aimPitch;
+      weapon.weapon.position.z = restWeaponZ - kick * kickDistance;
       kick = Math.max(0, kick - dt * 7);
     }
     if (skin) skin.update();
@@ -420,9 +715,9 @@ export function createCsT({ armed = false, atlasCache = null } = {}) {
     legR.ankle.rotation.set(0, 0, 0);
     chest.position.y = 0;
     chest.rotation.y = 0;
-    if (pistol) {
-      pistol.weapon.rotation.x = 0.28;
-      pistol.weapon.position.z = 0.28;
+    if (weapon) {
+      weapon.weapon.rotation.x = restWeaponX;
+      weapon.weapon.position.z = restWeaponZ;
     }
     if (skin) skin.update();
   }
@@ -432,8 +727,8 @@ export function createCsT({ armed = false, atlasCache = null } = {}) {
   }
 
   function muzzleWorld(out) {
-    if (pistol) {
-      pistol.muzzle.getWorldPosition(out);
+    if (weapon) {
+      weapon.muzzle.getWorldPosition(out);
       return out;
     }
     group.updateMatrixWorld(true);
@@ -449,16 +744,21 @@ export function createCsT({ armed = false, atlasCache = null } = {}) {
     recoil,
     muzzleWorld,
     armed,
+    side: ct ? 'defense' : 'attack',
     rig,
     chest,
     body,
     legL,
     legR,
     arms,
-    pistol,
+    weapon,
+    // 旧字段名沿用：armed 时为当前阵营的武器锚点组。
+    pistol: weapon,
     skin,
   };
 }
 
 // 语义化别名，方便其他地图按“恐怖分子”角色来引用。
 export const createTerrorist = createCsT;
+// 语义化别名，按“反恐精英”角色引用。
+export const createCounterTerrorist = (options = {}) => createCsT({ ...options, side: 'defense' });

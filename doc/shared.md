@@ -1,6 +1,6 @@
 # 共享模块
 
-`src/shared` 中的模块不依赖场景。炙热沙城自由跑图和核子危机的玩家、炙热沙城 5v5 的机器人，以及荒漠迷城游戏模式中的非玩家角色，使用共享的 CS T 方；荒漠迷城的玩家使用场景内的 CT 干员。
+`src/shared` 中的模块不依赖场景。炙热沙城自由跑图和核子危机的玩家、炙热沙城 5v5 的机器人，以及荒漠迷城游戏模式中的非玩家角色，使用共享角色模块 `csT.js`；荒漠迷城的玩家使用场景内的 CT 干员。`createCsT()` 通过 `side` 区分外观：默认 `'attack'` 是匪方，`'defense'`（或 `'ct'`）是警方。
 
 ## 共用贴图助手 `canvasTex.js`
 
@@ -25,11 +25,16 @@
 
 `skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。可选的 `enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。渲染器上的阴影贴图 pass 由 `playSettings` 关掉。`bakePointLightsIntoAtlas(root)`（`bakePointLights.js`）按 Lambert 点光把强度写进静态图集的 `atlasEmissive`，再把场景里的 `PointLight` 拿掉；核子危机和炙热沙城在 `bakeStaticWorld` 之后调用。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
 
-## CS T 方 `csT.js`
+## CS 双方角色 `csT.js`
 
-`createCsT()` 创建程序化角色，面朝局部 +Z，原点在脚底。`group` 可直接加入场景；`update(dt, moving = false)` 提供待机呼吸与行走动画。`createTerrorist` 是同一工厂的别名。炙热沙城自由跑图与核子危机使用默认外观；炙热沙城 5v5 机器人和荒漠迷城的非玩家角色传入 `{ armed: true }` 取得持枪造型（多余字段如 `side` / `slot` 会被忽略）。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张 `std|opaque` FrontSide 图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+`createCsT({ armed = false, side = 'attack', atlasCache = null })` 创建程序化角色，面朝局部 +Z，原点在脚底。双方共用同一套骨骼尺寸、关节分组和 `update(dt, moving = false)` 待机呼吸与行走动画，但外观和武器不同：
 
-可传入 `atlasCache` 让同一场对战中贴图和排列顺序相同的角色共用一张图集。缓存归调用方管理，释放时逐张调用 `dispose()`。每个角色有独立的 `skin`、材质和骨骼矩阵，`resetAnimation()` 恢复初始姿态。
+- `side: 'attack'`（默认，也是 `createTerrorist` 别名）：红格纹衬衫、橄榄绿迷彩裤、橄榄绿头套、深色背心；`armed` 时持手枪。炙热沙城自由跑图与核子危机使用默认外观，荒漠迷城游戏模式的非玩家角色传入 `{ armed: true }` 也使用这套造型。
+- `side: 'defense'`（`createCounterTerrorist(options)` 是固定警方的别名）：深蓝制服、黑色战术背心与护肩、带护目镜和耳罩的防弹头盔、黑色护膝、胸前 `POLICE` 识别牌；`armed` 时双手持卡宾枪（枪身更长，枪口位置不同）。炙热沙城 5v5 的防守方使用这套造型，进攻方使用匪方造型。
+
+返回对象包含 `group`、`update`、`resetAnimation`、`setAimPitch`、`recoil`、`muzzleWorld`、`side`、`rig`、`chest`、`body`、`legL`、`legR`、`arms`、`weapon`（`pistol` 为同一武器对象的旧字段名）与 `skin`。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张 `std|opaque` FrontSide 图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+
+可传入 `atlasCache` 让同一场对战中贴图和排列顺序相同的角色共用一张图集：双方造型贴图不同，因此匪方和警方各共用一张图集。缓存归调用方管理，释放时逐张调用 `dispose()`。每个角色有独立的 `skin`、材质和骨骼矩阵，`resetAnimation()` 恢复初始姿态（匪方手枪回正到 `rotation.x = 0.28 / position.z = 0.28`，警方卡宾枪回正到 `0.02 / 0.14`）。
 
 ## 地图射线 `worldTrace.js`
 

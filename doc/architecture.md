@@ -129,4 +129,4 @@ src/scenes/defuse-lab/
 
 ## 角色动画
 
-荒漠迷城的玩家使用场景内的 `createCtOperator()`。荒漠迷城游戏模式的非玩家角色、炙热沙城 5v5 的机器人，以及炙热沙城自由跑图和核子危机的玩家，共用 `createCsT()`。5v5 机器人和荒漠迷城敌人传入 `{ armed: true }`；5v5 玩家本体是空 Group，外观由阵容里的队员网格承担。场景通过 `update(dt, moving)` 驱动待机或行走动画，见 [shared.md](./shared.md)。
+荒漠迷城的玩家使用场景内的 `createCtOperator()`。荒漠迷城游戏模式的非玩家角色、炙热沙城 5v5 的机器人，以及炙热沙城自由跑图和核子危机的玩家，共用 `createCsT()`。5v5 机器人和荒漠迷城敌人传入 `{ armed: true }`，5v5 再按阵营传入 `side`（`attack` 匪方造型、`defense` 警方造型）；5v5 玩家本体是空 Group，外观由阵容里的队员网格承担。场景通过 `update(dt, moving)` 驱动待机或行走动画，见 [shared.md](./shared.md)。
