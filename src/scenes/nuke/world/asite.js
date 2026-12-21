@@ -1,8 +1,8 @@
-// A 区视觉：铁皮屋、蓝色吱吱双开门、纯黄栏杆、白罐红箍、黄吊车、Mini 黄门框。
-// 额外碰撞：金属台、两座罐身与罐顶、封闭的通风管。门洞不加 solid。
+// A 厅中央双罐、吊车、天桥、Mini 与两侧入口。
 import * as THREE from 'three';
-import { MARKS, FLOOR_Y, HUT_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN } from '../layout.js';
-import { edgeWalls, largestGap } from './helpers.js';
+import { MARKS, FLOOR_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN } from '../layout.js';
+import { buildEastWing } from './eastWing.js';
+import { buildLobby } from './lobby.js';
 
 function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
@@ -13,154 +13,91 @@ function cyl(group, rTop, rBot, h, mat, x, y, z, seg = 12) {
   return mesh;
 }
 
-function buildHut(ctx) {
-  const { kit, volume, box } = ctx;
-  const h = MARKS.hut;
-  const inset = 0.5;
-  const t = 0.08;
-  const y0 = FLOOR_Y;
-  const y1 = HUT_Y - 0.02;
-  const ix0 = h.x0 + inset + t;
-  const ix1 = h.x1 - inset - t;
-  volume(ix0, ix1, y0, y1, h.z0 + 0.2, h.z0 + 0.2 + t, kit.metal);
-  volume(ix0, ix1, y0, y1, h.z1 - 0.2 - t, h.z1 - 0.2, kit.metal);
-
-  const westGap = largestGap(edgeWalls(h, 'west', FLOOR_Y), 1.1);
-  const wx0 = h.x0 + inset;
-  const wx1 = wx0 + t;
-  if (westGap && westGap.len < (h.z1 - h.z0) * 0.85) {
-    volume(wx0, wx1, y0, y1, h.z0 + 0.2, westGap.from - 0.04, kit.metal);
-    volume(wx0, wx1, y0, y1, westGap.to + 0.04, h.z1 - 0.2, kit.metal);
-    const jamb = 0.14;
-    const head = 1.92;
-    const fx = (wx0 + wx1) / 2;
-    box(jamb, head, jamb, kit.metal, fx, FLOOR_Y + head / 2, westGap.from);
-    box(jamb, head, jamb, kit.metal, fx, FLOOR_Y + head / 2, westGap.to);
-    volume(fx - jamb / 2, fx + jamb / 2, FLOOR_Y + head, FLOOR_Y + head + 0.1, westGap.from, westGap.to, kit.metal);
-  } else {
-    volume(wx0, wx1, y0, y1, h.z0 + 0.2, h.z1 - 0.2, kit.metal);
-  }
-
-  const info = edgeWalls(h, 'east', FLOOR_Y);
-  const gap = largestGap(info, 1.1);
-  const x0 = h.x1 - inset - t;
-  const x1 = h.x1 - inset;
-  if (gap && gap.len < (h.z1 - h.z0) * 0.85) {
-    volume(x0, x1, y0, y1, h.z0 + 0.2, gap.from - 0.04, kit.metal);
-    volume(x0, x1, y0, y1, gap.to + 0.04, h.z1 - 0.2, kit.metal);
-  } else {
-    const zc = (h.z0 + h.z1) / 2;
-    volume(x0, x1, y0, y1, h.z0 + 0.2, zc - 0.9, kit.metal);
-    volume(x0, x1, y0, y1, zc + 0.9, h.z1 - 0.2, kit.metal);
-  }
-
-  const lip = 0.06;
-  const y = HUT_Y + 0.02;
-  volume(h.x0 - 0.15, h.x1 + 0.15, y, y + lip, h.z0 - 0.15, h.z0 + 0.22, kit.metal);
-  volume(h.x0 - 0.15, h.x1 + 0.15, y, y + lip, h.z1 - 0.22, h.z1 + 0.15, kit.metal);
-  volume(h.x0 - 0.15, h.x0 + 0.22, y, y + lip, h.z0, h.z1, kit.metal);
-  volume(h.x1 - 0.22, h.x1 + 0.15, y, y + lip, h.z0, h.z1, kit.metal);
-}
-
 // Mini 正门另一侧的管道封顶，不能进入。
 function buildVentCap(ctx) {
   const { volume, solid, kit } = ctx;
   volume(17.9, 19.4, 0, 2.2, 30.5, 32, kit.metal);
   solid(17.9, 19.4, 30.5, 32, 0, 2.2);
-}
-
-function buildSqueaky(ctx) {
-  const { kit, box, volume } = ctx;
-  const s = MARKS.squeaky;
-  const info = edgeWalls(s, 'east', FLOOR_Y);
-  const gap = largestGap(info, 1.1);
-  let a = gap ? gap.from : (s.z0 + s.z1) / 2 - 0.9;
-  let b = gap ? gap.to : (s.z0 + s.z1) / 2 + 0.9;
-  if (b - a > 3.2) {
-    const mid = (a + b) / 2;
-    a = mid - 0.9;
-    b = mid + 0.9;
+  // 西井背板和百叶贴南墙，井口正上方留给爬梯。
+  volume(7.86, 9.74, 0, 2.65, 31.91, 32, kit.stepFace);
+  for (let y = 0.23; y < 2.6; y += 0.19) {
+    volume(7.98, 9.62, y, y + 0.095, 31.84, 31.91, kit.beam);
   }
-  const x = s.x1 - 0.08;
-  const h = 2.45;
-  const mat = kit.blueDoor;
-  box(0.16, h, 0.16, mat, x, FLOOR_Y + h / 2, a);
-  box(0.16, h, 0.16, mat, x, FLOOR_Y + h / 2, b);
-  volume(x - 0.1, x + 0.1, FLOOR_Y + h, FLOOR_Y + h + 0.14, a, b, mat);
-  // 两扇分别贴左右门框，中间留出走道。不加 solid。
-  const span = b - a;
-  const margin = 0.06;
-  let leaf = Math.min(0.62, span * 0.28);
-  if (span - leaf * 2 - margin * 2 < 0.9) leaf = Math.max(0.28, (span - 0.9 - margin * 2) / 2);
-  const leafH = h - 0.12;
-  const yLeaf = FLOOR_Y + leafH / 2;
-  box(0.07, leafH, leaf, mat, x + 0.12, yLeaf, a + margin + leaf / 2);
-  box(0.07, leafH, leaf, mat, x + 0.12, yLeaf, b - margin - leaf / 2);
+  volume(7.86, 9.74, 2.6, 2.74, 31.71, 32, kit.hazard);
+  ctx.crate(1.16, 7.37, 26.96);
+  volume(6.78, 7.96, 0.08, 1.09, 26.37, 27.55, kit.lobbyBlue);
+  for (const y of [0.13, 1.03]) volume(6.74, 8, y, y + 0.08, 26.33, 27.59, kit.beam);
 }
 
-function buildARails(ctx) {
-  const { kit, box } = ctx;
-  const c = MARKS.aCanisters;
-  const z = c.z - 1.55;
-  const x0 = c.x - 2.8;
-  const x1 = c.x + 2.8;
-  const y0 = FLOOR_Y;
-  const mat = kit.safetyYellow;
-  box(x1 - x0, 0.05, 0.05, mat, (x0 + x1) / 2, y0 + 1.02, z);
-  box(x1 - x0, 0.04, 0.04, mat, (x0 + x1) / 2, y0 + 0.52, z);
-  for (let x = x0; x <= x1; x += 1.5) {
-    box(0.06, 1.05, 0.06, mat, x, y0 + 0.52, z);
+function buildCanisters({ kit, group, platform, solid, box, volume }) {
+  const { x: cx, z, offset, r, height } = MARKS.aCanisters;
+  for (const x of [cx - offset, cx + offset]) {
+    cyl(group, r, r, height, kit.tankWhite, x, height / 2, z, 32);
+    for (const [y, h] of [[0.56, 0.105], [1.7, 0.14], [3.92, 0.27]]) {
+      cyl(group, r + 0.023, r + 0.023, h, kit.tankBand, x, y, z, 32);
+    }
+    for (const y of [0.18, 0.71, 1.55, 1.84, 3.04, 3.39, 3.7, 4.17, 4.45]) {
+      cyl(group, r + 0.043, r + 0.043, 0.063, kit.trim, x, y, z, 32);
+    }
+    for (const [radius, y, mat] of [[r + 0.09, 0, kit.beam], [r, 0.055, kit.trim],
+      [0.79, 0.09, kit.beam], [0.71, 0.105, kit.trim]]) {
+      cyl(group, radius, radius, 0.065, mat, x, height + y, z, 32);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      cyl(group, 0.046, 0.06, 0.14, kit.beam, x + Math.sin(a) * 1.18, height + 0.15, z + Math.cos(a) * 1.18, 6);
+    }
+    // 分条逼近圆形，绕罐和从天桥落到罐顶都按实际轮廓计算。
+    for (let i = 0; i < 12; i++) {
+      const dz = r * (i - 5.5) / 6;
+      const dx = Math.sqrt(r * r - dz * dz);
+      const a = z + dz - r / 12, b = z + dz + r / 12;
+      solid(x - dx, x + dx, a, b, 0, height + 0.14);
+      platform(x - dx, x + dx, a, b, height + 0.14, height);
+    }
   }
-}
 
-function buildCanisters(ctx) {
-  const { kit, group, platform, solid, volume } = ctx;
-  const c = MARKS.aCanisters;
-  const deckH = 0.3;
-  const deckTop = FLOOR_Y + deckH;
-  const r = 1.38;
-  const h = 3.4;
-  const sep = 1.5;
-  // 略偏西、偏南，北侧留给 z=12 墙边的通道，东侧留给 x=20 的门。
-  const pairX = c.x - 0.35;
-  const pairZ = c.z + 0.4;
-  const xWest = pairX - sep - r;
-  const xEast = pairX + sep + r;
-  const zNorth = pairZ - r;
-  const zSouth = pairZ + r;
-  const deckX0 = xWest - 0.85;
-  const deckX1 = xEast + 0.9;
-  const deckZ0 = zNorth - 0.22;
-  const deckZ1 = zSouth + 0.95;
-  volume(deckX0, deckX1, FLOOR_Y + 0.01, deckTop, deckZ0, deckZ1, kit.metal);
-  platform(deckX0, deckX1, deckZ0, deckZ1, deckTop, FLOOR_Y);
-
-  const base = deckTop + 0.005;
-  for (const dx of [-sep, sep]) {
-    const x = pairX + dx;
-    const z = pairZ;
-    cyl(group, r, r, h, kit.tankWhite, x, base + h / 2, z, 14);
-    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.72, z, 14);
-    cyl(group, r + 0.07, r + 0.07, 0.16, kit.tankBand, x, base + h * 0.28, z, 14);
-    cyl(group, r * 0.96, r * 0.96, 0.05, kit.trim, x, base + h - 0.02, z, 14);
-    // 只挡两座罐的占地，顶到罐顶。台面四周不挡。
-    const top = base + h;
-    solid(x - r, x + r, z - r, z + r, FLOOR_Y, top);
-    platform(x - r, x + r, z - r, z + r, top, top - 0.16);
+  // 地面保持齐平，红线圈出包点。两侧黄线直通 Mini。
+  for (const x of [10.12, 17.08]) box(0.12, 0.012, 6.2, kit.aPaint, x, 0.006, z);
+  for (const pz of [18.3, 24.5]) box(7.08, 0.012, 0.12, kit.aPaint, cx, 0.006, pz);
+  for (const x of [9.83, 17.58]) volume(x, x + 0.072, 0.001, 0.009, 15.3, 30, kit.linePaint);
+  for (const x of [10.98, 15.58]) {
+    volume(x, x + 0.08, 0.001, 0.01, 24.6, 32, kit.linePaint);
+    for (let i = 0; i < 3; i++) {
+      box(1.54, 0.02, 2.18, kit.stepFace, x + 0.91, 0.001, 25.85 + i * 2.23);
+      box(1.47, 0.02, 2.1, kit.metal, x + 0.91, 0.009, 25.85 + i * 2.23);
+    }
+  }
+  for (const x of [7.85, 9.75]) box(0.09, 0.04, 1.8, kit.hazard, x, 0.02, 31.1);
+  box(1.98, 0.04, 0.09, kit.hazard, 8.8, 0.02, 30.15);
+  for (const x of [6.64, 19.36]) {
+    for (const [a, b] of [[12.7, 19], [26.2, 28], [29.86, 32]]) {
+      volume(x - 0.045, x + 0.045, 0, 0.22, a, b, kit.stepFace);
+    }
   }
 }
 
-function buildCrane(ctx) {
-  const { kit, volume, box } = ctx;
-  const c = MARKS.crane;
-  const z = c.z != null ? c.z : (c.z0 + c.z1) / 2;
-  const yTop = MEZZ_Y - SLAB - 0.03;
-  const yBot = yTop - 0.48;
-  const mat = kit.craneYellow;
-  volume(c.x0, c.x1, yBot, yTop, z - 0.14, z + 0.14, mat);
-  volume(c.x0, c.x1, yBot, yBot + 0.06, z - 0.36, z + 0.36, mat);
-  volume(c.x0, c.x1, yTop - 0.06, yTop, z - 0.32, z + 0.32, mat);
-  box(0.34, 0.26, 0.34, mat, (c.x0 + c.x1) / 2, yBot - 0.16, z);
+function buildCrane({ kit, box }) {
+  const { x0, x1, z } = MARKS.crane;
+  const mid = (x0 + x1) / 2;
+  for (const y of [BRIDGE_Y - 0.74, BRIDGE_Y - 0.04]) box(x1 - x0, 0.1, 1.29, kit.lobbyGold, mid, y, z);
+  box(1.24, 0.36, 1.32, kit.stepFace, 14.9, BRIDGE_Y - 0.92, z);
+  for (const x of [6.97, 8.26, 17.84, 19.18]) {
+    box(0.07, 0.014, 15.9, kit.linePaint, x, BRIDGE_Y + 0.008, 22.35);
+  }
+  for (const pz of [14.26, 30.45]) box(12.7, 0.014, 0.07, kit.linePaint, 13.05, BRIDGE_Y + 0.008, pz);
+  for (const x of [8.36, 17.74]) box(0.08, 0.2, 15.9, kit.stepFace, x, BRIDGE_Y - 0.09, 22.35);
+  for (const x of [6.69, 19.31]) {
+    for (const pz of [13, 17.56, 26.9, 31.72]) {
+      if (x > 19 && pz < 18) continue;
+      box(0.17, 8.6, 0.3, kit.beam, x, 4.3, pz);
+    }
+    for (const y of [4.95, 5.12, 7.74]) box(0.095, 0.075, 19.4, kit.trim, x, y, 22.3);
+    for (const pz of [15.8, 19.12, 23.4, 28.9]) {
+      box(0.29, 0.24, 0.54, kit.stepFace, x, 4.56, pz);
+      box(0.31, 0.14, 0.44, kit.lobbyLight, x, 4.55, pz);
+    }
+  }
 }
 
 function frameDoor(ctx, span0, span1, fixed, along, h) {
@@ -194,7 +131,7 @@ function addGlass(ctx, x0, x1, y0, y1, z0, z1) {
   mesh.receiveShadow = false;
 }
 
-function windowRow(ctx, axis, fixed, a0, a1, y0, y1, holes = []) {
+function windowRow(ctx, axis, fixed, a0, a1, y0, y1) {
   const pane = 1.55;
   const gap = 0.72;
   const yPane = 1.28;
@@ -203,8 +140,6 @@ function windowRow(ctx, axis, fixed, a0, a1, y0, y1, holes = []) {
     const a2 = Math.min(a + pane, a1 - 0.05);
     for (let y = y0; y + 0.7 < y1; y += yStep) {
       const y2 = Math.min(y + yPane, y1);
-      const blocked = holes.some((h) => a2 > h.a0 && a < h.a1 && y2 > h.y0 && y < h.y1);
-      if (blocked) continue;
       if (axis === 'x') addGlass(ctx, fixed, fixed + 0.05, y, y2, a, a2);
       else addGlass(ctx, a, a2, y, y2, fixed, fixed + 0.05);
     }
@@ -223,21 +158,12 @@ function buildHeavenWindow(ctx) {
   box(jamb, y1 - y0, jamb, mat, x, (y0 + y1) / 2, z0);
   box(jamb, y1 - y0, jamb, mat, x, (y0 + y1) / 2, z1);
   volume(x - 0.07, x + 0.07, y1 - 0.1, y1, z0, z1, mat);
-  for (const z of [22.75, 24.45]) {
-    box(0.07, y1 - y0 - 0.16, 0.07, mat, x, (y0 + y1) / 2 + 0.04, z);
-  }
 }
 
 function buildTowerShell(ctx) {
   const y0 = 5.3;
   const y1 = A_ROOF - 0.7;
   windowRow(ctx, 'x', 5.93, 12.8, 31.4, y0, y1);
-  windowRow(ctx, 'x', 20.02, 12.8, 31.4, y0, y1, [{
-    a0: HEAVEN_WIN.z0 - 0.15,
-    a1: HEAVEN_WIN.z1 + 0.15,
-    y0: BRIDGE_Y - SLAB,
-    y1: HEAVEN_HEAD + 0.2,
-  }]);
   buildHeavenWindow(ctx);
   windowRow(ctx, 'z', 11.93, 6.5, 19.3, y0, y1);
   // 南立面：连续高窗、厂牌底带和分段压型钢板。
@@ -255,21 +181,9 @@ function buildTowerShell(ctx) {
   }
   box(14.4, 0.4, 0.65, blue, 13, 17.2, 32.56);
   for (const x of [6.1, 19.9]) box(0.22, 12.2, 0.18, kit.beam, x, 10.7, 32.74);
-  // 车库后方较矮的东楼，窗带在主楼下层高窗之下。
-  box(12.2, 1.8, 0.12, blue, 26, 1.1, 30.66);
-  box(12.8, 0.38, 0.65, blue, 26.2, 13.57, 30.52);
-  box(11.6, 1.65, 0.1, glass, 26.3, 8.8, 30.67);
-  box(11.9, 0.18, 0.45, kit.beam, 26.3, 7.9, 30.77);
-  for (const x of [20.5, 23.4, 26.3, 29.2, 32.1]) {
-    box(0.22, 13.4, 0.2, kit.beam, x, 6.7, 30.75);
-  }
-  for (const x of [24, 29]) {
-    box(3.9, 1.6, 2.6, kit.metal, x, 14.6, 26);
-    box(3.5, 1.14, 0.1, kit.grate, x, 14.6, 27.32);
-  }
   const { group } = ctx;
   for (const [x, z] of [[10.2, 18], [15.6, 22], [12.4, 28]]) {
-    const light = new THREE.PointLight(0xfff1d6, 46, 26, 2);
+    const light = new THREE.PointLight(0xfff1d6, 8, 18, 2);
     light.castShadow = false;
     light.position.set(x, 8.2, z);
     group.add(light);
@@ -288,30 +202,13 @@ function buildRafters(ctx) {
   }
 }
 
-// 三楼下：A 东侧建筑内的下层通道。布局碰撞由 layout.js 提供；这里补建筑饰面。
-function buildThirdFloorBelow(ctx) {
-  const { kit, box } = ctx;
-  const yellow = kit.safetyYellow;
-  // 仅用细门框提示开口；墙体与开口范围交给 layout.js，避免重复实体和阻路。
-  for (const x of [24, 29]) box(0.08, 2.9, 0.08, yellow, x, 1.45, 12.08);
-  box(5, 0.08, 0.08, yellow, 26.5, 2.9, 12.08);
-  for (const z of [14.2, 17]) box(0.08, 2.8, 0.08, yellow, 31.88, 1.4, z);
-  box(0.08, 0.08, 2.8, yellow, 31.88, 2.84, 15.6);
-  // 顶部管线和指示灯不占通道。
-  const { volume } = ctx;
-  volume(20.7, 31.5, 3.55, 3.68, 13.2, 13.34, kit.metal);
-  for (const x of [22, 26, 30]) box(0.16, 0.08, 0.65, yellow, x, 3.38, 16);
-}
-
 export function buildASite(ctx) {
-  buildHut(ctx);
+  buildLobby(ctx);
   buildVentCap(ctx);
-  buildSqueaky(ctx);
-  buildARails(ctx);
   buildCanisters(ctx);
   buildCrane(ctx);
   buildRafters(ctx);
   buildMiniGate(ctx);
   buildTowerShell(ctx);
-  buildThirdFloorBelow(ctx);
+  buildEastWing(ctx);
 }

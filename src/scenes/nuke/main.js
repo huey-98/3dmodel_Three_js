@@ -9,7 +9,7 @@ import { createNukeWorld } from './world.js';
 import { createSky } from './world/landscape.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, maxRayInside, ladderAt, stairAt } from './physics.js';
+import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, ladderAt, stairAt } from './physics.js';
 
 const scene = new THREE.Scene();
 scene.background = createSky();
@@ -48,10 +48,13 @@ camera.position.set(spawn.x - Math.sin(spawn.yaw) * 6, spawn.y + 4, spawn.z - Ma
 // 外场全景从南侧围栏上方朝北，拉近时逐渐把焦点降回角色。
 const yardView = spawn === SPAWNS.yard;
 if (yardView) camera.position.set(spawn.x, 10, spawn.z + 27);
+// 警家背靠东侧边界，抬高视线同时看清低层入口和天堂外廊。
+const ctView = spawn === SPAWNS.ct;
+if (ctView) camera.position.set(spawn.x + 4.15, spawn.y + 3.22, spawn.z);
 
 // ---------- 相机控制 ----------
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(spawn.x, spawn.y + (yardView ? 8 : 1.4), spawn.z);
+controls.target.set(spawn.x, spawn.y + (yardView ? 8 : ctView ? 2.8 : 1.4), spawn.z);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
@@ -66,6 +69,12 @@ const view = createFirstPersonView({
   getLookScale: () => settings.lookScale(),
   getFov: () => settings.fov(),
 });
+
+// 对照机位按给定俯仰进入第一人称，不主动锁定鼠标。
+if (Number.isFinite(spawn.pitch)) {
+  view.enter({ lock: false });
+  view.setFacingYaw(spawn.yaw, spawn.pitch);
+}
 
 // ---------- 键盘 ----------
 const keys = new Set();
@@ -299,7 +308,8 @@ function animate(now) {
     view.apply(eye);
     controls.target.set(p.x, p.y + EYE_HEIGHT, p.z);
   } else {
-    const lift = yardView ? 6.6 * THREE.MathUtils.smoothstep(controls.getDistance(), 9, 27) : 0;
+    let lift = yardView ? 6.6 * THREE.MathUtils.smoothstep(controls.getDistance(), 9, 27) : 0;
+    if (ctView) lift = 1.4 * (1 - THREE.MathUtils.smoothstep(Math.hypot(p.x - spawn.x, p.z - spawn.z), 0, 7));
     const ty = p.y + 1.4 + lift;
     const dx = p.x - controls.target.x;
     const dy = ty - controls.target.y;
@@ -318,9 +328,9 @@ function animate(now) {
       const dist = camDir.length();
       if (dist > 1e-4) {
         camDir.multiplyScalar(1 / dist);
-        const maxD = maxRayInside(controls.target, camDir, room) - 0.12;
-        // 房间比 0.8 米更近时相机留在盒子里，不再抬到 0.8 米
-        const roomD = Math.max(0, maxD);
+        const maxD = cameraReach(world, controls.target, camDir, room, dist + 0.12) - 0.12;
+        // 保留极小的轨道半径，避免相机与目标重合时丢失水平朝向。
+        const roomD = Math.max(0.001, maxD);
         camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, roomD));
       }
     }

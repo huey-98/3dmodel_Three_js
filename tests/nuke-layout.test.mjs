@@ -6,6 +6,8 @@ import { buildFloors } from '../src/scenes/nuke/world/floors.js';
 import { buildLadders } from '../src/scenes/nuke/world/ladders.js';
 import { buildWalls } from '../src/scenes/nuke/world/walls.js';
 import { buildBSite } from '../src/scenes/nuke/world/bsite.js';
+import { buildCtYard } from '../src/scenes/nuke/world/ctYard.js';
+import { buildEastWing } from '../src/scenes/nuke/world/eastWing.js';
 import { SPAWNS, B_Y, LOWER_H, VENT_LADDER, B_SOUTH, CROSS_HALL, SINGLE_DOOR, DOUBLE_DOOR, FIRST_RAMP, SECOND_RAMP } from '../src/scenes/nuke/layout.js';
 import { blockedAt, groundAt, indexWorld, ladderAt, stairAt, zoneAt } from '../src/scenes/nuke/physics.js';
 
@@ -17,6 +19,8 @@ buildFloors(ctx);
 buildWalls(ctx);
 buildLadders(ctx);
 buildBSite(ctx);
+buildCtYard(ctx);
+buildEastWing(ctx);
 const world = { solids: ctx.solids, platforms: ctx.platforms, ladders: ctx.ladders };
 indexWorld(world);
 
@@ -230,4 +234,58 @@ test('井筒可抓梯，上下落脚面和 A 层开口一致', () => {
   }
 });
 
-test('东门正对三楼下梯子并可通往北侧铁板', () => assert.equal(walk([[34, 15.6, 0], [25, 15.6], [25, 13], [26, 11]]), 0));
+test('警家高台可双向经西梯到三楼下、经南坡到外场，北侧爬梯仍可用', () => {
+  const { x, y, z, yaw } = SPAWNS.ct;
+  assert.equal(yaw, -Math.PI / 2);
+  assert.ok(y > 0);
+  assert.equal(zoneAt(x, z, y), '警家');
+  assert.equal(groundAt(world, x, z, 0.34, y), y);
+  assert.equal(walk([[x, z, y], [30, z]]), 0);
+  assert.equal(walk([[30, z, 0], [x, z]]), y);
+  assert.equal(stairAt(world, 37.3, z, 0.8).stair, 'x');
+  assert.equal(walk([[x, z, y], [43, z], [43, 32]]), 0);
+  assert.equal(walk([[43, 32, 0], [43, z]]), y);
+  assert.ok(blockedAt(world, 43, 12.5, 0.34, y), '围网不可穿越');
+  assert.ok(blockedAt(world, 39.3, 19, 0.34, y), '梯口外有护栏');
+  const north = ladderAt(world, 42, 10.7, 0);
+  assert.equal(groundAt(world, north.exitX, north.exitZ, 0.34, north.top), north.top);
+  assert.equal(blockedAt(world, north.exitX, north.exitZ, 0.34, north.top), false);
+});
+
+test('东门向左进更衣室，南侧整排玻璃封闭，向右双向通铁板', () => {
+  const { x, z } = SPAWNS.hell;
+  assert.equal(zoneAt(x, z, 0), '三楼下');
+  assert.equal(zoneAt(SPAWNS.locker.x, SPAWNS.locker.z, 0), '更衣室');
+  const path = [[28, 29.5, 0], [28, z], [26.5, z], [26.5, 6, 0]];
+  assert.equal(walk(path), 0);
+  assert.equal(walk(path.toReversed()), 0);
+  assert.equal(zoneAt(26.5, 6, 0), '铁板大厅');
+  for (const px of [20.5, 31.5, 22.4, 29.6]) assert.ok(blockedAt(world, px, 24, 0.34, 0), '柜子和长凳挡人');
+  for (const px of [21, 24, 28, 31]) {
+    assert.ok(blockedAt(world, px, 30, 0.34, 0));
+    assert.ok(blockedAt(world, px, 30, 0.34, 1.5));
+  }
+  for (const [px, pz] of [[24, 18.7], [31, 18.7], [32, 24], [20, 24]]) {
+    assert.ok(blockedAt(world, px, pz, 0.34, 0), '更衣室只有北侧内门');
+  }
+});
+
+test('警家直行可抓天堂梯，梯顶可进 A 厅和东侧外廊', () => {
+  const { x, z, y } = SPAWNS.ct;
+  const ladder = world.ladders.find(l => l.top === SPAWNS.heaven.y);
+  assert.equal(ladder.z, z);
+  assert.equal(walk([[x, z, y], [ladder.x, z]]), ladder.bottom);
+  for (let h = 0; h < ladder.top; h += 0.2) {
+    assert.equal(ladderAt(world, ladder.x, z, h), ladder);
+    assert.equal(blockedAt(world, ladder.x, z, 0.34, h), false);
+  }
+  const { exitX, exitZ, top } = ladder;
+  assert.equal(ladderAt(world, exitX, exitZ, top), ladder);
+  assert.equal(groundAt(world, exitX, exitZ, 0.34, top), top);
+  assert.equal(walk([[exitX, exitZ, top], [18.5, z]]), top);
+  const balcony = [[exitX, exitZ, top], [exitX, 13.9], [27, 13.9], [27, 18.8, top]];
+  assert.equal(walk(balcony), top);
+  assert.equal(walk(balcony.toReversed()), top);
+  assert.equal(zoneAt(27, 18.8, top), '天堂');
+  assert.ok(blockedAt(world, 28, 15, 0.34, top));
+});

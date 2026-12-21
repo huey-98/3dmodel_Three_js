@@ -1,5 +1,5 @@
 // 楼板、楼梯、斜坡、顶棚和封边楼体。踏步规则与炙热沙城相同，板底按核电站的夹层来留空。
-import { FLOORS, STAIRS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB } from '../layout.js';
+import { FLOORS, STAIRS, CT_STAIR, HUT_STEPS, RAMPS, CEILS, MASS, WALL_H, VOID_Y, SLAB } from '../layout.js';
 
 const KIND_MAT = {
   concrete: 'concrete',
@@ -14,6 +14,8 @@ const KIND_MAT = {
   yard: 'yard',
   roof: 'roof',
   dark: 'dark',
+  craneYellow: 'craneYellow',
+  aFloor: 'aFloor',
 };
 
 export function maxTopNear(rects, x0, x1, z0, z1, pad = 1.4) {
@@ -40,7 +42,7 @@ export function buildFloors(ctx) {
     platform(f.x0, f.x1, f.z0, f.z1, f.top, bottom);
   }
 
-  for (const s of STAIRS) {
+  for (const s of [...STAIRS, CT_STAIR, ...HUT_STEPS]) {
     const along = s.dir.includes('x') ? 'x' : 'z';
     const len = along === 'x' ? s.x1 - s.x0 : s.z1 - s.z0;
     const rise = s.to - s.from;

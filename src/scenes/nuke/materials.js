@@ -161,6 +161,53 @@ function yardTex() {
   });
 }
 
+function fenceTex() {
+  const map = canvasTex(128, 128, (c, w, h) => {
+    for (const [color, dy] of [['#354453', 2], ['#acbdc7', 0]]) {
+      c.strokeStyle = color;
+      c.lineWidth = 3;
+      c.beginPath();
+      for (let x = -2 * w; x <= 3 * w; x += 32) {
+        c.moveTo(x, dy - h);
+        c.lineTo(x + 2 * w, dy + h);
+        c.moveTo(x, dy - h);
+        c.lineTo(x - 2 * w, dy + h);
+      }
+      c.stroke();
+    }
+  });
+  map.repeat.set(18, 2);
+  return map;
+}
+
+function voltageTex() {
+  return canvasTex(256, 128, (c, w, h) => {
+    c.fillStyle = '#f9f9f6';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffda29';
+    c.fillRect(6, 6, w - 12, h - 12);
+    c.fillStyle = c.strokeStyle = '#1f262b';
+    c.lineWidth = 5;
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(58, 19);
+    c.lineTo(13, 105);
+    c.lineTo(103, 105);
+    c.closePath();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(56, 41);
+    for (const [x, y] of [[68, 41], [57, 64], [71, 60], [54, 94], [57, 71], [45, 74]]) c.lineTo(x, y);
+    c.closePath();
+    c.fill();
+    c.textAlign = 'center';
+    c.font = 'bold 38px "Microsoft YaHei", sans-serif';
+    c.fillText('危险', 171, 54);
+    c.font = 'bold 28px "Microsoft YaHei", sans-serif';
+    c.fillText('高压设备', 171, 95);
+  });
+}
+
 function roofTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#d7dde2';
@@ -218,33 +265,21 @@ function blueDoorTex() {
 }
 
 function tankWhiteTex() {
-  return canvasTex(256, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#f3f6f8';
+  return canvasTex(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#e1dcca';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(150,162,172,0.65)';
-    ctx.lineWidth = 2;
-    for (let x = 24; x < w; x += 32) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    // 圆柱贴图上方对应画面上方。红箍画在距顶 28% 和 72% 处，对准罐身两道箍。A1 朝南。
-    ctx.fillStyle = '#d01218';
-    ctx.fillRect(0, Math.floor(h * 0.28) - 7, w, 14);
-    ctx.fillRect(0, Math.floor(h * 0.72) - 7, w, 14);
-    const pw = 62;
-    const ph = 36;
-    const px = 12;
-    const py = Math.floor(h * 0.40);
-    ctx.fillStyle = '#c81018';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.fillStyle = '#f7f8fa';
-    ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+    speckle(ctx, w, h, 1200, 0.065);
+    ctx.fillStyle = '#aa1822';
+    ctx.font = 'bold 33px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('A1', px + pw / 2, py + ph / 2 + 1);
-    speckle(ctx, w, h, 36, 0.08);
+    for (let x = 40; x < w; x += 128) {
+      ctx.fillText('A1', x, 136);
+      ctx.fillStyle = '#eec543';
+      ctx.fillRect(x + 43, 114, 33, 19);
+      ctx.fillStyle = '#332d26';
+      for (const y of [116, 119, 124, 128]) ctx.fillRect(x + 45, y, 29, 2);
+      ctx.fillStyle = '#aa1822';
+    }
   });
 }
 
@@ -347,6 +382,20 @@ function grateTex() {
   });
 }
 
+function eastSign(text) {
+  return std(canvasTex(256, 72, (c, w, h) => {
+    c.fillStyle = '#23495f';
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = c.fillStyle = '#f6f9ff';
+    c.lineWidth = 3;
+    c.strokeRect(3, 3, w - 6, h - 6);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = 'bold 44px "Microsoft YaHei", sans-serif';
+    c.fillText(text, w / 2, h / 2 + 1, w - 16);
+  }), 0.65, 0.2);
+}
+
 function toxicTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#3f8f46';
@@ -381,6 +430,8 @@ export function createNukeKit() {
     stepFace: new THREE.MeshStandardMaterial({ color: 0x545651 }),
     hazard: std(hazardTex(), 0.52, 0.18),
     yard: std(yardTex(), 0.9, 0.02),
+    fence: new THREE.MeshBasicMaterial({ map: fenceTex(), alphaTest: 0.26, side: THREE.DoubleSide }),
+    voltage: std(voltageTex(), 0.5, 0.15),
     roof: std(roofTex(), 0.55, 0.32),
     dark: new THREE.MeshStandardMaterial({ color: 0x262c32, roughness: 0.96, metalness: 0.05 }),
     crate: std(crateTex(), 0.88, 0.02),
@@ -388,6 +439,11 @@ export function createNukeKit() {
     blueBox: std(blueBoxTex(), 0.5, 0.42),
     door: std(doorTex(), 0.46, 0.36),
     blueDoor: std(blueDoorTex(), 0.46, 0.36),
+    lockerArrow: eastSign('← 更衣室'),
+    rampArrow: eastSign('铁板 →'),
+    lockerSign: eastSign('更衣室'),
+    rampSign: eastSign('铁板'),
+    heavenSign: eastSign('↑ 天堂'),
     reactorFloor: std(reactorFloorTex(), 0.32, 0.42),
     reactorLabel: std(canvasTex(288, 112, (c, w, h) => {
       c.fillStyle = '#f3f5fa';
@@ -404,6 +460,27 @@ export function createNukeKit() {
     safetyYellow: std(safetyYellowTex(), 0.55, 0.12),
     columnYellow: std(columnYellowTex(), 0.5, 0.28),
     greenWall: std(greenWallTex(), 0.72, 0.06),
+    lobbyBlue: new THREE.MeshStandardMaterial({ color: 0x377183 }),
+    lobbyGold: new THREE.MeshStandardMaterial({ color: 0xd18b25 }),
+    aFloor: std(canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#74736e';
+      c.fillRect(0, 0, w, h);
+      speckle(c, w, h, 2400, 0.1);
+      c.strokeStyle = '#686967';
+      c.strokeRect(0, 0, w, h);
+    }), 0.84, 0.12),
+    aWall: std(canvasTex(256, 256, (c, w, h) => {
+      c.fillStyle = '#a7a397';
+      c.fillRect(0, 0, w, h);
+      speckle(c, w, h, 1400, 0.09);
+      c.fillStyle = '#868476';
+      c.fillRect(0, 0, w, 2);
+      for (const x of [18, 236]) for (const y of [19, 235]) c.fillRect(x, y, 3, 3);
+    }), 0.9, 0.05),
+    lobbyLight: new THREE.MeshBasicMaterial({ color: 0xfff4db }),
+    aPaint: new THREE.MeshStandardMaterial({ color: 0xad2823 }),
+    escapeSign: eastSign('逃生梯'),
+    warningSign: eastSign('⚠  辐射危险'),
     aSign: std(aSignTex(), 0.5, 0.2),
     grate: std(grateTex(), 0.4, 0.55),
     glass: new THREE.MeshStandardMaterial({

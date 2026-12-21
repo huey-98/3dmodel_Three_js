@@ -20,6 +20,21 @@ function visible(from, to) {
     object.visible && object.material.depthWrite && !object.material.transparent);
 }
 
+test('警家能看清两层入口，室内能透过更衣室落地窗观察外场', () => {
+  const { x, y, z } = SPAWNS.ct;
+  const eye = [x, y + EYE_HEIGHT, z];
+  assert.ok(visible([x + 4.15, y + 3.22, z], eye), '初始机位在东墙内侧');
+  assert.ok(visible(eye, [24, EYE_HEIGHT, z]), '下层双开门正对梯子');
+  assert.ok(visible(eye, [25, SPAWNS.heaven.y + 1.8, 13.9]), '上层门洞不被夹层遮住');
+  for (const px of [21.5, 23.3, 25.1, 26.9, 28.7, 30.5]) {
+    const start = new THREE.Vector3(px, EYE_HEIGHT, 28);
+    const hits = new THREE.Raycaster(start, new THREE.Vector3(0, 0, 1), 0, 15).intersectObject(world.group, true);
+    assert.ok(hits.some(h => h.object.material.transparent && Math.abs(h.point.z - 30) < 0.1), '窗格有玻璃');
+    assert.ok(!hits.some(h => h.object.material.depthWrite && !h.object.material.transparent), '窗前没有实墙');
+    assert.ok(blockedAt(world, px, 30, PERSON_R, 0));
+  }
+});
+
 test('从东门进附房后向北过 Mini，双向可走且合批后门洞没有遮挡', () => {
   const route = [[24.8, 53], [24.8, 38], [13, 38], [13, 29]];
   for (let i = 1; i < route.length; i++) {

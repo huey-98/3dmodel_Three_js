@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 
-import { B_Y, LOWER_H, SLAB, GLASS_STAIR, SPAWNS, serviceRoof } from '../src/scenes/nuke/layout.js';
-import { roomAt, ceilingAt, maxRayInside } from '../src/scenes/nuke/physics.js';
+import { B_Y, LOWER_H, SLAB, GLASS_STAIR, HUT_FLOOR, HUT_Y, SPAWNS, MARKS, serviceRoof } from '../src/scenes/nuke/layout.js';
+import { roomAt, ceilingAt, maxRayInside, cameraReach, blockedAt, groundAt, zoneAt, ladderAt } from '../src/scenes/nuke/physics.js';
 
 const midEye = LOWER_H + 1.65;
 const bEye = B_Y + 1.65;
@@ -49,6 +49,64 @@ function clear(from, to) {
     object.visible && !object.material.transparent && object.material.depthWrite);
 }
 
+test('完整地图中匪厅经吱吱和黄房可分别双向进出 A，黄房不能直穿', () => {
+  function walk(route) {
+    let y = 0;
+    for (let i = 1; i < route.length; i++) {
+      const [x, z] = route[i - 1], [tx, tz, expected] = route[i];
+      const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.08);
+      for (let j = 1; j <= n; j++) {
+        const px = x + (tx - x) * j / n, pz = z + (tz - z) * j / n;
+        assert.ok(!blockedAt(world, px, pz, 0.34, y), `受阻于 ${px}, ${pz}, ${y}`);
+        const next = groundAt(world, px, pz, 0.34, y);
+        assert.ok(Math.abs(next - y) < 0.21);
+        y = next;
+      }
+      assert.equal(y, expected ?? 0);
+    }
+  }
+  for (const route of [
+    [[-2, 24.5], [0, 24.5], [0, 28.95], [7.25, 28.95], [7.25, 31.1]],
+    [[-2, 24.5], [7.72, 24.5, HUT_FLOOR], [7.72, 19.6, HUT_FLOOR], [7.72, 17], [13, 17]],
+  ]) {
+    walk(route);
+    walk([...route].reverse());
+  }
+  for (const [x, z, y] of [[6.3, 16.8, 0], [8.82, 24.5, HUT_FLOOR], [7.72, 26, HUT_FLOOR], [3, 26.3, 0]]) {
+    assert.ok(blockedAt(world, x, z, 0.34, y));
+  }
+  for (const key of ['lobby', 'squeaky', 'hut', 'aView', 'a']) {
+    const { x, y, z, label } = SPAWNS[key];
+    assert.equal(groundAt(world, x, z, 0.34, y), y);
+    assert.ok(!blockedAt(world, x, z, 0.34, y));
+    assert.equal(zoneAt(x, z, y), label);
+  }
+  const ladder = ladderAt(world, 3.9, 21.7, 0);
+  assert.equal(groundAt(world, ladder.exitX, ladder.exitZ, 0.34, HUT_Y), HUT_Y);
+  assert.ok(clear([3.9, 1, 21.7], [3.9, 5, 21.7]));
+  const c = MARKS.aCanisters;
+  for (const x of [c.x - c.offset, c.x + c.offset]) {
+    assert.ok(blockedAt(world, x, c.z, 0.34, 0));
+    assert.ok(groundAt(world, x, c.z, 0.34, 9.4) > c.height);
+  }
+});
+
+test('天桥俯视可见 Mini、管道井和两道入口，匪厅能透过左侧蓝门看见梯子', () => {
+  const { x, y, z } = SPAWNS.aView;
+  for (const target of [[13, 1.6, 32], [8.8, 0.1, 30.3], [6.65, 2.2, 29.45], [7.72, 1.65, 20.35]]) {
+    assert.ok(clear([x, y + 1.65, z], target), target.join(','));
+  }
+  assert.ok(clear([-2.05, 1.65, 28.95], [4.12, 1.65, 21.7]));
+  assert.ok(clear([-2.05, 1.65, 28.95], [12, 1.65, 28.95]));
+  assert.ok(clear([-2, 1.65, 24.5], [7.72, 2.19, 24.5]));
+  assert.ok(clear([7.72, 2.19, 24.5], [7.72, 1.65, 16]));
+  assert.ok(!clear([7.72, 2.19, 24.5], [10.5, 2.19, 24.5]));
+  for (const [px, pz, dx, dz] of [[6.7, 28.95, -1, 0], [4.8, 24.5, -1, 0], [7.72, 20.25, 0, 1]]) {
+    const room = roomAt(world, px, pz, 0.54);
+    assert.ok(cameraReach(world, new THREE.Vector3(px, 1.95, pz), new THREE.Vector3(dx, 0, dz), room, 4.2) >= 4.2);
+  }
+});
+
 test('南桥下跳跃和相机受板底限制，中央上方与玻璃房斜顶分别计算净高', () => {
   const hall = roomAt(world, 13, 28, B_Y);
   const up = new THREE.Vector3(0, 1, 0);
@@ -63,6 +121,19 @@ test('南桥下跳跃和相机受板底限制，中央上方与玻璃房斜顶�
   const slope = roomAt(world, 28, z, y);
   const roof = (serviceRoof(LOWER_H) + serviceRoof(B_Y)) / 2 - 0.28;
   assert.ok(Math.abs(ceilingAt(slope, { z }) - roof) < 1e-6);
+});
+
+test('第三人称穿过东门、更衣室和铁板门时保持视距，门框和窗户仍限制相机', () => {
+  function reach(x, z, dx, dz, height = 1.4) {
+    return cameraReach(world, new THREE.Vector3(x, height, z), new THREE.Vector3(dx, 0, dz),
+      roomAt(world, x, z, 0), 4.2);
+  }
+  for (const x of [32.59, 32.3, 31.99, 24.99]) assert.ok(reach(x, 15.6, 1, 0) >= 4.2);
+  assert.ok(reach(28, 18.91, 0, -1) >= 4.2);
+  assert.ok(reach(26.5, 11.99, 0, 1) >= 4.2);
+  assert.equal(reach(31, 18, 1, 0), 1);
+  assert.equal(reach(31, 15.6, 1, 0, 3), 1);
+  assert.equal(reach(28, 29, 0, 1), 1);
 });
 
 test('横廊第三人称镜头和角色之间没有吊灯遮挡', () => {

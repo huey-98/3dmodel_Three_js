@@ -186,6 +186,21 @@ export function maxRayInside(origin, dir, box) {
   return Number.isFinite(tExit) ? Math.max(0, tExit) : 0;
 }
 
+// 东楼和 A 厅只在相接的房间和门洞之间延续射线。楼板底、门楣或实墙仍会截断镜头。
+export function cameraReach(world, origin, dir, room, limit) {
+  let distance = maxRayInside(origin, dir, room);
+  while (room.connected && distance < limit) {
+    const t = distance + 0.001;
+    const next = roomAt(world, origin.x + dir.x * t, origin.z + dir.z * t, origin.y + dir.y * t);
+    if (!next?.connected || next === room) break;
+    const end = maxRayInside(origin, dir, next);
+    if (end <= t) break;
+    distance = end;
+    room = next;
+  }
+  return distance;
+}
+
 // 水平落在爬梯抓住体积里，且脚底还在梯身高度内。
 export function ladderAt(world, x, z, feet) {
   const ladders = world.ladders;
