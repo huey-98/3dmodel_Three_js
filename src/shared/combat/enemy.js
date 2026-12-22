@@ -50,8 +50,9 @@ export function deathSinkTarget(arena, x, z, r, feetY) {
 
 export function spawnEnemy({
   arena, scene, kind = 'walker', spawn, path, speed, interval, reaction: reactionTime = 0.3,
+  atlasCache,
 }) {
-  const body = createCsT({ armed: true });
+  const body = createCsT({ armed: true, atlasCache });
   const group = body.group;
   group.position.set(spawn.x, spawn.y, spawn.z);
   scene.add(group);
@@ -288,6 +289,21 @@ export function spawnEnemy({
     get alive() { return alive; },
     get state() { return state; },
     update,
+    dispose() {
+      const geometries = new Set();
+      const materials = new Set();
+      group.traverse((obj) => {
+        if (!obj.isMesh) return;
+        if (obj.geometry) geometries.add(obj.geometry);
+        for (const material of (Array.isArray(obj.material) ? obj.material : [obj.material])) {
+          // 命中盒材质是模块级共享资源，生命周期不属于单个敌人。
+          if (material && material !== hitMaterial) materials.add(material);
+        }
+        if (obj.customDepthMaterial) materials.add(obj.customDepthMaterial);
+      });
+      geometries.forEach((geometry) => geometry.dispose());
+      materials.forEach((material) => material.dispose());
+    },
     damage(mult) {
       if (!alive) return false;
       hp -= 33 * mult;

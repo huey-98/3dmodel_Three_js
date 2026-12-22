@@ -111,6 +111,72 @@ test('the attack carrier traverses Dust2 route waypoints to the selected site', 
   } finally { combat.dispose(); }
 });
 
+test('a bomb recovered inside A keeps the carrier in the plant zone', () => {
+  const combat = makeCombat({ world: setup.world, navigation, teamSpawns: setup.DUST2_TEAM_SPAWNS, traceWorld: () => ({ distance: 0 }) });
+  try {
+    const carrier = combat.getActor('attack-2');
+    const state = { round: 1, phase: 'live', bomb: { status: 'carried', carrierId: 'attack-1' } };
+    combat.update(0.05, state);
+    carrier.position.set(30.7, 5, 8);
+    state.bomb.carrierId = carrier.id;
+    for (let i = 0; i < 4; i++) combat.update(0.05, state);
+    assert.equal(carrier.role, 'carrier');
+    assert.equal(carrier.holding, true);
+    assert.deepEqual(carrier.order.via, [], 'a recovered bomb inside A does not replay the A-door route');
+    assert.ok(carrier.position.x >= setup.DUST2_SITES.A.minX && carrier.position.x <= setup.DUST2_SITES.A.maxX
+      && carrier.position.z >= setup.DUST2_SITES.A.minZ && carrier.position.z <= setup.DUST2_SITES.A.maxZ);
+    assert.ok(carrier.position.distanceTo(new THREE.Vector3(30.7, 5, 8)) < 0.01, 'handoff inside A keeps the carrier in place');
+  } finally { combat.dispose(); }
+});
+
+test('a dropped bomb picked up near A resumes from the pickup position', () => {
+  const combat = makeCombat({ world: setup.world, navigation, teamSpawns: setup.DUST2_TEAM_SPAWNS });
+  try {
+    combat.reset('defense');
+    const picker = combat.getActor('attack-2');
+    picker.position.set(28, 5, 11.9);
+    const state = { round: 1, phase: 'live', bomb: { status: 'dropped', position: { x: 28, y: 5, z: 11.9 } } };
+    combat.update(0.05, state);
+    assert.equal(picker.role, 'pickup');
+    state.bomb = { status: 'carried', carrierId: picker.id, position: picker.position };
+    for (let i = 0; i < 40 && !picker.holding; i++) combat.update(0.05, state);
+    assert.equal(picker.role, 'carrier');
+    assert.deepEqual(picker.order.via, []);
+    assert.equal(picker.holding, true, `recovered carrier did not start planting within 2 seconds: (${picker.position.x.toFixed(2)}, ${picker.position.z.toFixed(2)})`);
+  } finally { combat.dispose(); }
+});
+
+test('reset does not treat a new-round carrier as a mid-round pickup', () => {
+  const combat = makeCombat({ world: setup.world, navigation, teamSpawns: setup.DUST2_TEAM_SPAWNS });
+  try {
+    combat.reset('defense');
+    const actor = combat.getActor('attack-1');
+    const state = { round: 1, phase: 'live', bomb: { status: 'carried', carrierId: actor.id } };
+    combat.update(0.05, state);
+    assert.ok(actor.order.via.length > 0, 'opening carrier keeps its site route');
+    combat.reset('attack');
+    const newCarrier = combat.getActor('attack-2');
+    state.round = 2;
+    state.bomb.carrierId = newCarrier.id;
+    combat.update(0.05, state);
+    assert.ok(newCarrier.order.via.length > 0, 'a reset carrier follows the new round opening route');
+  } finally { combat.dispose(); }
+});
+
+test('an attack carrier at 144 FPS clears the real near-zero Dust2 waypoint', () => {
+  const combat = makeCombat({ world: setup.world, navigation, teamSpawns: setup.DUST2_TEAM_SPAWNS });
+  try {
+    combat.reset('defense');
+    const actor = combat.getActor('attack-1');
+    const state = { round: 1, phase: 'live', bomb: { status: 'carried', carrierId: actor.id, position: actor.position } };
+    for (let i = 0; i < 144 * 60; i++) combat.update(1 / 144, state);
+    assert.equal(actor.holding, true);
+    assert.ok(actor.position.x >= setup.DUST2_SITES.A.minX && actor.position.x <= setup.DUST2_SITES.A.maxX
+      && actor.position.z >= setup.DUST2_SITES.A.minZ && actor.position.z <= setup.DUST2_SITES.A.maxZ,
+    `carrier stopped at (${actor.position.x.toFixed(2)}, ${actor.position.y.toFixed(2)}, ${actor.position.z.toFixed(2)})`);
+  } finally { combat.dispose(); }
+});
+
 test('a CT retaking B can replan from the actual tread at the A Short stair seam', () => {
   let attempts = 0;
   const combat = makeCombat({

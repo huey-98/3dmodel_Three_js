@@ -81,6 +81,8 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   let controlledId = null;
   let viewedId = null;
   let roundPlan = '';
+  let previousBombStatus = null;
+  let previousCarrierId = null;
   let elapsed = 0;
   let reinforcement = null;
   let disposed = false;
@@ -128,6 +130,8 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   function reset(playerSide = 'attack') {
     if (disposed) return actors;
     clearTracers();
+    previousBombStatus = null;
+    previousCarrierId = null;
     if (!actors.length) {
       for (const side of ['attack', 'defense']) {
         for (let slot = 1; slot <= 5; slot++) actors.push(makeActor(scene, side, slot, createActorVisual, atlasCache));
@@ -296,7 +300,14 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     }
   }
   function bombStatus(state) { return state?.bomb?.status ?? state?.phase; }
-  function planAttack(bots, state) {
+  function inPlantZone(position) {
+    return Object.values(siteMap).some((site) => (
+      position.x >= site.minX && position.x <= site.maxX
+      && position.z >= site.minZ && position.z <= site.maxZ
+      && Math.abs(position.y - site.y) <= 0.22
+    ));
+  }
+  function planAttack(bots, state, recoveredCarry = false) {
     if (!bots.length) return;
     const bomb = state?.bomb;
     if (bombStatus(state) === 'dropped' && bomb?.position) {
@@ -327,7 +338,13 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
       ? getActor(carrierId)
       : currentCarrier ?? nearest(bots, (bot) => pathCost(bot.position, site.center));
     const routes = site.routes ?? [];
-    if (carrier && (!carrier.order || carrier.role !== 'carrier' || distance(carrier.order.goal, site.center) > 0.1)) setOrder(carrier, 'carrier', site.center, routes[0] ?? []);
+    if (carrier && (!carrier.order || carrier.role !== 'carrier' || distance(carrier.order.goal, site.center) > 0.1)) {
+      // A recovered bomb can change carrierId mid-round. Keep that bot's
+      // current position as its approach when it is already inside a plant zone.
+      setOrder(carrier, 'carrier', site.center,
+        recoveredCarry || inPlantZone(carrier.position) ? [] : routes[0] ?? []);
+      if (carrier.order) carrier.order.allowPlantAnywhere = recoveredCarry;
+    }
     const helpers = bots.filter((bot) => bot !== carrier);
     const posts = site.approaches ?? [site.center];
     // Keep attack lanes distinct. Dust2's route data gives T/CT entry points and
@@ -419,6 +436,12 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     const aliveSignature = actors.filter((actor) => actor.alive).map((actor) => actor.id).join(',');
     const dropped = ['dropped', 'planted'].includes(bombStatus(state)) ? state?.bomb?.position : null;
     const strategic = `${state?.round ?? ''}:${state?.phase ?? ''}:${bombStatus(state) ?? ''}:${state?.bomb?.siteId ?? ''}:${state?.bomb?.carrierId ?? ''}:${dropped?.x ?? ''},${dropped?.y ?? ''},${dropped?.z ?? ''}`;
+    const recoveredCarry = bombStatus(state) === 'carried' && (
+      previousBombStatus === 'dropped'
+      || (previousBombStatus === 'carried' && previousCarrierId && previousCarrierId !== state?.bomb?.carrierId)
+    );
+    previousBombStatus = bombStatus(state);
+    previousCarrierId = state?.bomb?.carrierId ?? null;
     const pressuredSite = bombStatus(state) === 'carried' ? pressureSite() : null;
     const humanDefusing = state.interaction?.kind === 'defuse' && state.interaction.actorId === controlledId;
     const signature = `${strategic}|${controlledId}:${aliveSignature}:${pressuredSite ?? ''}:${humanDefusing}`;
@@ -433,7 +456,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
         actor.order = null; actor.path = null; actor.role = '';
       }
     }
-    planAttack(attack, state); planDefense(defense, state, pressuredSite);
+    planAttack(attack, state, recoveredCarry); planDefense(defense, state, pressuredSite);
   }
   function canOccupy(actor, x, z, y) {
     if (blockedAt(world, x, z, BODY_RADIUS, y)) return false;
@@ -478,7 +501,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
     const waypoint = actor.path[actor.nextWaypoint];
     const dx = waypoint.x - actor.position.x; const dz = waypoint.z - actor.position.z;
     const horizontal = Math.hypot(dx, dz);
-    if (horizontal < 0.04) {
+    if (horizontal < 1e-5) {
       const floor = groundAt(world, actor.position.x, actor.position.z, BODY_RADIUS, actor.position.y);
       const verticalError = Math.abs(floor - actor.position.y);
       if (Number.isFinite(floor) && verticalError > 0.02 && verticalError <= 0.58 &&
@@ -578,14 +601,11 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   }
 
   function atObjective(actor, state) {
-    if (!actor.grounded || !actor.order || actor.order.via.length) return false;
+    if (!actor.grounded || !actor.order) return false;
     const position = actor.position;
     const bomb = state.bomb;
     if (actor.role === 'carrier' && bomb?.carrierId === actor.id) {
-      return distance(position, actor.order.goal) <= 1.35 && Object.values(siteMap).some((site) => (
-        position.x >= site.minX && position.x <= site.maxX && position.z >= site.minZ
-        && position.z <= site.maxZ && Math.abs(position.y - site.y) <= 0.22
-      ));
+      return inPlantZone(position) && (actor.order.allowPlantAnywhere || distance(position, actor.order.goal) <= 1.35);
     }
     const defusing = actor.role === 'defuser' && state.phase === 'planted'
       && !(state.interaction?.kind === 'defuse' && state.interaction.actorId === controlledId);

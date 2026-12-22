@@ -9,7 +9,7 @@ import { createNukeWorld } from './world.js';
 import { createSky } from './world/landscape.js';
 import { SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, ladderAt, stairAt } from './physics.js';
+import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, ladderAt, stairAt, slideMove, walkGround } from './physics.js';
 
 const scene = new THREE.Scene();
 scene.background = createSky();
@@ -113,22 +113,7 @@ let elapsed = 0;
 let last = performance.now();
 
 function tryMove(dx, dz) {
-  const p = person.group.position;
-  if (!blockedAt(world, p.x + dx, p.z + dz, PERSON_R, feetY)) {
-    p.x += dx;
-    p.z += dz;
-    return true;
-  }
-  let moved = false;
-  if (!blockedAt(world, p.x + dx, p.z, PERSON_R, feetY)) {
-    p.x += dx;
-    moved = true;
-  }
-  if (!blockedAt(world, p.x, p.z + dz, PERSON_R, feetY)) {
-    p.z += dz;
-    moved = true;
-  }
-  return moved;
+  return slideMove(world, person.group.position, dx, dz, PERSON_R, feetY);
 }
 
 function renderFrame() {
@@ -245,7 +230,10 @@ function animate(now) {
       && !wantDown
       && feetY >= mouth.top - 0.2
       && groundAt(world, p.x + dx, p.z + dz, PERSON_R, mouth.top) < mouth.top - 0.25;
-    if (!steppingOff) tryMove(dx, dz);
+    if (!steppingOff) {
+      if (grounded) feetY = walkGround(world, p, dx, dz, PERSON_R, feetY);
+      else tryMove(dx, dz);
+    }
     person.group.rotation.y = Math.atan2(move.x, move.z);
   }
   person.update(dt, moving);

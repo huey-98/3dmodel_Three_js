@@ -100,8 +100,7 @@ export function blockedAt(world, x, z, r, feet) {
 }
 
 // 水平移动一次：先试整步，再试只改 X、只改 Z，贴着墙滑过去。
-export function slideMove(world, position, dx, dz, r) {
-  const feet = position.y;
+export function slideMove(world, position, dx, dz, r, feet = position.y) {
   if (!Number.isFinite(dx) || !Number.isFinite(dz)) return false;
   if (!blockedAt(world, position.x + dx, position.z + dz, r, feet)) {
     position.x += dx;
@@ -118,6 +117,23 @@ export function slideMove(world, position, dx, dz, r) {
     moved = true;
   }
   return moved;
+}
+
+// 着地移动按短步前进并跟随相邻踏面；重力仍由调用方每帧只计算一次。
+export function walkGround(world, position, dx, dz, r, feet) {
+  const distance = Math.hypot(dx, dz);
+  if (!Number.isFinite(distance) || distance === 0) return feet;
+  const count = Math.ceil(distance / 0.1);
+  let y = feet;
+  for (let i = 0; i < count; i += 1) {
+    const stepX = dx / count;
+    const stepZ = dz / count;
+    if (!slideMove(world, position, stepX, stepZ, r, y)) break;
+    const floor = groundAt(world, position.x, position.z, r, y);
+    // groundAt 已限制上升高度；较低楼层不吸附，继续交给帧更新下落。
+    if (Number.isFinite(floor) && y - floor <= STEP_UP + 0.06) y = floor;
+  }
+  return y;
 }
 
 // 当前在哪个点位：区域要同时框住平面点和脚底高度，取面积最小者。

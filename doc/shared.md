@@ -70,9 +70,9 @@
 | `player` | `{ group, setVitals, refillAmmo, respawn }`，由场景接线到武器和角色 |
 | `hudRoot` / `getSound` | HUD 挂载的根节点、音效开关读取函数 |
 
-返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文；共享的几何与贴图不释放。
+返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文。敌人角色在单局 combat 内按阵营复用图集；移除敌人时释放其独占几何、蒙皮材质和深度材质，战斗销毁时释放该局持有的共享图集。
 
-`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、坐标与延迟有限、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction })` 只通过 arena 移动、落地和查遮挡；死亡时沉到脚下最低的地面，多层地图没有兜底时停在死亡瞬间的楼面。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
+`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、坐标与延迟有限、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction, atlasCache })` 只通过 arena 移动、落地和查遮挡；同局敌人使用 combat 持有的 `atlasCache` 复用角色图集。敌人移除时释放自身几何、蒙皮材质和深度材质，命中盒材质是模块共享资源，不由敌人释放。死亡时沉到脚下最低的地面，多层地图没有兜底时停在死亡瞬间的楼面。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
 
 ## 武器 `weapons/`
 

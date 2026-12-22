@@ -43,6 +43,8 @@ export function createCombat({
   let disposed = false;
   const raycaster = new THREE.Raycaster();
   const tmp = new THREE.Vector3();
+  // 同局敌人共用角色图集；Combat 独占缓存并在终止时释放。
+  const enemyAtlasCache = new Map();
 
   const combatFx = createCombatEffects({ scene });
   const toneShot = createCombatAudio();
@@ -119,17 +121,16 @@ export function createCombat({
       speed: waveTuningNow.speed,
       interval: waveTuningNow.interval,
       reaction: waveTuningNow.reaction,
+      atlasCache: enemyAtlasCache,
     });
     enemies.push(record);
     return record;
   }
 
-  // 敌人淡出后从场景摘掉并释放几何体：干员每个实例都新建几何，材质在模块内共享。
+  // 敌人淡出后释放独占几何与材质；图集由 combat 实例统一持有。
   function discardEnemy(e) {
     e.group.removeFromParent();
-    e.group.traverse((obj) => {
-      if (obj.isMesh && obj.geometry) obj.geometry.dispose();
-    });
+    e.dispose();
   }
 
   // 越界（掉出地图下界）的敌人直接回收：移出队列、释放活跃名额，不给击杀奖励。
@@ -394,6 +395,8 @@ export function createCombat({
       bannerTimer = 0;
       for (const e of enemies) discardEnemy(e);
       enemies = [];
+      for (const texture of enemyAtlasCache.values()) texture.dispose();
+      enemyAtlasCache.clear();
       combatFx.dispose();
       toneShot.dispose();
       over.removeEventListener('click', onOverClick);

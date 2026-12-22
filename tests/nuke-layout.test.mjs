@@ -9,7 +9,8 @@ import { buildBSite } from '../src/scenes/nuke/world/bsite.js';
 import { buildCtYard } from '../src/scenes/nuke/world/ctYard.js';
 import { buildEastWing } from '../src/scenes/nuke/world/eastWing.js';
 import { SPAWNS, B_Y, LOWER_H, VENT_LADDER, B_SOUTH, CROSS_HALL, SINGLE_DOOR, DOUBLE_DOOR, FIRST_RAMP, SECOND_RAMP } from '../src/scenes/nuke/layout.js';
-import { blockedAt, groundAt, indexWorld, ladderAt, stairAt, zoneAt } from '../src/scenes/nuke/physics.js';
+import { blockedAt, groundAt, indexWorld, ladderAt, stairAt, walkGround, zoneAt } from '../src/scenes/nuke/physics.js';
+import { PERSON_R, RUN_SPEED } from '../src/scenes/nuke/constants.js';
 
 const mat = new THREE.MeshBasicMaterial();
 const kit = new Proxy({}, { get: () => mat });
@@ -288,4 +289,50 @@ test('警家直行可抓天堂梯，梯顶可进 A 厅和东侧外廊', () => {
   assert.equal(walk(balcony.toReversed()), top);
   assert.equal(zoneAt(27, 18.8, top), '天堂');
   assert.ok(blockedAt(world, 28, 15, 0.34, top));
+});
+
+test('双门楼梯在 20/30 FPS 以 250% 跑速完整双向通行', () => {
+  for (const fps of [20, 30]) {
+    const p = { x: 24.7, y: B_Y, z: 25.3 };
+    let feet = B_Y;
+    const speed = RUN_SPEED * 2.5;
+    const walkDistance = (targetZ) => {
+      const startZ = p.z;
+      const total = Math.abs(targetZ - startZ);
+      const direction = Math.sign(targetZ - startZ);
+      const frameStep = speed / fps;
+      const frameCount = Math.ceil(total / frameStep);
+      for (let frame = 1; frame <= frameCount; frame += 1) {
+        const distance = Math.min(total, frame * frameStep) - Math.min(total, (frame - 1) * frameStep);
+        const expectedZ = startZ + direction * Math.min(total, frame * frameStep);
+        const dz = direction * distance;
+        feet = walkGround(world, p, 0, dz, PERSON_R, feet);
+        assert.ok(Math.abs(p.z - expectedZ) < 1e-8, `${fps} FPS 第 ${frame} 帧应到 z=${expectedZ.toFixed(3)}，实际 ${p.z.toFixed(3)}`);
+        const floor = groundAt(world, p.x, p.z, PERSON_R, feet);
+        assert.ok(Number.isFinite(floor), `${fps} FPS 在 z=${p.z.toFixed(2)} 有落脚面`);
+        assert.equal(feet, floor, `${fps} FPS 脚底跟随踏面 z=${p.z.toFixed(2)}`);
+      }
+    };
+    walkDistance(33.3);
+    assert.ok(Math.abs(p.z - 33.3) < 1e-8);
+    assert.equal(feet, LOWER_H, `${fps} FPS 到上层平台`);
+    walkDistance(25.3);
+    assert.ok(Math.abs(p.z - 25.3) < 1e-8);
+    assert.equal(feet, B_Y, `${fps} FPS 回到 B 层`);
+  }
+});
+
+test('走下高处边缘时保留脚高，由帧更新处理下落', () => {
+  const ledge = {
+    solids: [],
+    platforms: [
+      { minX: -1, maxX: 1, minZ: 0, maxZ: 1, bottom: 3.4, top: 4 },
+      { minX: -1, maxX: 1, minZ: 1.2, maxZ: 2.2, bottom: -0.6, top: 0 },
+    ],
+  };
+  const p = { x: 0, y: 4, z: 0.8 };
+  const feet = walkGround(ledge, p, 0, 0.6, PERSON_R, 4);
+  assert.ok(p.z > 1.2, '角色已走离高处边缘');
+  assert.equal(feet, 4, '脚高保留给后续下落更新');
+  assert.equal(groundAt(ledge, p.x, p.z, PERSON_R, feet), 0, '低层仍在脚下，但没有被吸附上去');
 });
