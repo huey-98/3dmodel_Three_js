@@ -5,7 +5,8 @@ export function canvasTex(w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext('2d'), w, h);
+  // 随后会缩放并读取像素打进图集，避免逐张从 GPU 回读。
+  draw(canvas.getContext('2d', { willReadFrequently: true }), w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;

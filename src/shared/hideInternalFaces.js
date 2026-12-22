@@ -5,6 +5,8 @@ export const FACE_TILE = 4;
 /** 沿法线探出一点，贴面相邻的盒子会把这张面吃掉。 */
 export const OCCLUDE_EPS = 0.08;
 const CONTACT_EPS = 1e-5;
+const CELL_SIZE = 8;
+const cell = (x) => Math.floor(x / CELL_SIZE);
 
 function applyBoxUv(geo, w, h, d, uvPerM) {
   const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -54,7 +56,8 @@ function isPlainBox(mesh) {
  * 外观只留并集体的外皮，碰撞仍用原来的 AABB 登记，不读这些网格。
  */
 export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_EPS, uvPerM = 0.48 } = {}) {
-  const occluders = [];
+  // 能完全覆盖三角形的盒子必然包含其包围盒的最小角。查询时只需检查这一格。
+  const columns = new Map();
   for (const mesh of meshes) {
     if (!isPlainBox(mesh) || !mesh.visible) continue;
     const mat = mesh.material;
@@ -63,15 +66,23 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
     const x = mesh.position.x;
     const y = mesh.position.y;
     const z = mesh.position.z;
-    occluders.push({
+    const box = {
       mesh,
-      minX: x - w / 2,
-      maxX: x + w / 2,
-      minY: y - h / 2,
-      maxY: y + h / 2,
-      minZ: z - d / 2,
-      maxZ: z + d / 2,
-    });
+      minX: x - w / 2 - CONTACT_EPS,
+      maxX: x + w / 2 + CONTACT_EPS,
+      minY: y - h / 2 - CONTACT_EPS,
+      maxY: y + h / 2 + CONTACT_EPS,
+      minZ: z - d / 2 - CONTACT_EPS,
+      maxZ: z + d / 2 + CONTACT_EPS,
+    };
+    for (let ix = cell(box.minX); ix <= cell(box.maxX); ix++) {
+      if (!columns.has(ix)) columns.set(ix, new Map());
+      const column = columns.get(ix);
+      for (let iz = cell(box.minZ); iz <= cell(box.maxZ); iz++) {
+        if (!column.has(iz)) column.set(iz, []);
+        column.get(iz).push(box);
+      }
+    }
   }
 
   const bounds = new THREE.Box3();
@@ -87,11 +98,13 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
       bounds.expandByPoint(point.addScaledVector(normal, eps));
     }
     const { min, max } = bounds;
-    for (const box of occluders) {
+    const candidates = columns.get(cell(min.x))?.get(cell(min.z));
+    if (!candidates) return false;
+    for (const box of candidates) {
       if (box.mesh === self) continue;
-      if (min.x >= box.minX - CONTACT_EPS && max.x <= box.maxX + CONTACT_EPS
-        && min.y >= box.minY - CONTACT_EPS && max.y <= box.maxY + CONTACT_EPS
-        && min.z >= box.minZ - CONTACT_EPS && max.z <= box.maxZ + CONTACT_EPS) return true;
+      if (min.x >= box.minX && max.x <= box.maxX
+        && min.y >= box.minY && max.y <= box.maxY
+        && min.z >= box.minZ && max.z <= box.maxZ) return true;
     }
     return false;
   }

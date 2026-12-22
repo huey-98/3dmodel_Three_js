@@ -4,11 +4,11 @@
 
 ## 共用贴图助手 `canvasTex.js`
 
-`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`，以及核子危机的 `materials.js`、`world/props.js` 与 `world/outside.js`。荒漠迷城的材质包仍有自己的方形贴图助手。
+`canvasTex(w, h, draw)` 创建宽 `w`、高 `h` 的 `CanvasTexture`，把 `(ctx, w, h)` 传给绘制回调，并设置 `SRGBColorSpace` 与 `anisotropy = 8`。调用方包括 `csT.js`、荒漠迷城的 `operator.js`、Dust2 的 `materials.js` 与 `world/backdrop.js`，以及核子危机的 `materials.js`、`world/props.js` 与 `world/outside.js`。荒漠迷城材质包的方形和矩形贴图助手也调用它，再设置各自的包裹模式。创建 2D 上下文时提示 `willReadFrequently: true`，减少生成图集时逐张从 GPU 读回像素的开销。
 
 ## 埋住的内面 `hideInternalFaces.js`
 
-`stripInternalBoxFaces(meshes)` 在炙热沙城与核子危机的 `commitBoxes()` 中处理轴对齐盒子，大面按最多 4 米分格。只有整个三角形和沿外法线平移 8 厘米后的三角形都落在同一个不透明实体内，才移除这片内面。这样能保留柱子周围的地板、墙边和有间隙的表面。带旋转的盒子不参与。碰撞仍用原来的 AABB。
+`stripInternalBoxFaces(meshes)` 在炙热沙城与核子危机的 `commitBoxes()` 中处理轴对齐盒子，大面按最多 4 米分格。遮挡盒按包含接触容差的范围登记到 8 米 XZ 网格，检测时只检查三角形及其外移副本的联合包围盒最小角所在格。只有整个三角形和沿外法线平移 8 厘米后的三角形都落在同一个不透明实体内，才移除这片内面。这样能保留柱子周围的地板、墙边和有间隙的表面。带旋转的盒子不参与。碰撞仍用原来的 AABB。
 
 ## 地图可见性
 
@@ -19,11 +19,11 @@
 `bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane, shadowProxy = false } = {})` 在四个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地标成地面以上 `|u` 和以下 `|d`。核子危机按包围盒质心 Y 归类、48 米 XZ 切块。炙热沙城传入 `chunkSize: 16` 与 `ySplitPlane: true`：沿 y=0 切开三角形（跨面切开），已经按 4 米切过的大地面顶点数会超过 72，不再细分，但仍按三角形质心进 16 米格。顺序：
 
 1. 默认直接跳过阴影代理。显式传入 `shadowProxy: true` 才会在合批前将静态投影体合成第 1 层的 `shadowProxy` 网格。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`，`toneMapped = false`：世界反照率已在 0–1，跳过 ACES 片元）；镂空、半透明仍是 `MeshStandardMaterial`，可以收阴影。蒙皮角色也走 `std|opaque`，但是 FrontSide 的 Standard（有光照、无 `alphaTest`、仍走 ACES），不再打进镂空双面管线。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（48 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景在共享合批阶段不分格。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**顶点按格号计算行号，再用格号减去前面各行的总格数得到列号，写成 `vAtlasBase`，片元用 `texture(map, uv)` 采样**：图集已关 mip，`minFilter` 是 `LinearFilter`，不必再 `textureGrad`。`fract` / `clamp` 仍在片元里做，Repeat 贴图跨整数 UV 才不会插坏。`anisotropy = 1`：只做 2×2 线性。同一管线的切块共用一份材质。拷贝贴图时保留透明度，空贴图或无法绘制的格子使用白色。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`，`toneMapped = false`：世界反照率已在 0–1，跳过 ACES 片元）；镂空、半透明仍是 `MeshStandardMaterial`，可以收阴影。蒙皮角色也走 `std|opaque`，但是 FrontSide 的 Standard（有光照、无 `alphaTest`、仍走 ACES），不再打进镂空双面管线。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明 MeshBasic 在烘焙后无需向片元传递 `matProps`，也不执行 `discard`，允许 GPU 提前进行深度测试。镂空材质保留透明度阈值。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（48 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景在共享合批阶段不分格。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**顶点按格号计算行号，再用格号减去前面各行的总格数得到列号，写成 `vAtlasBase`，片元用 `texture(map, uv)` 采样**：图集已关 mip，`minFilter` 是 `LinearFilter`，不必再 `textureGrad`。`fract` / `clamp` 仍在片元里做，Repeat 贴图跨整数 UV 才不会插坏。`anisotropy = 1`：只做 2×2 线性。同一管线的切块共用一份材质。拷贝贴图时保留透明度，空贴图或无法绘制的格子使用白色。
 3. `bakePalmBones` 把带 `obj` 的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。炙热沙城的树冠走 `noMerge` 加顶点着色器，不进这一步。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。只有这一步会传入 `collectRanges: true`，保留合并前的位置数组作为动画基准。静态和骨骼网格均跳过区间采集。
 
-`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。可选的 `enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。渲染器上的阴影贴图 pass 由 `playSettings` 关掉。`bakePointLightsIntoAtlas(root)`（`bakePointLights.js`）按 Lambert 点光把强度写进静态图集的 `atlasEmissive`，再把场景里的 `PointLight` 拿掉；核子危机和炙热沙城在 `bakeStaticWorld` 之后调用。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
+`skipFromAnimated(animated)` 会跳过树冠子树（并标 `dynamicTransform`）以及篷布/布帘的几何，避免被静态图集吃掉。可选的 `enableShadowProxyOn(light)` 让定向光阴影相机同时看到第 0、1 层，把阴影贴图收到 `SHADOW_MAP_SIZE`（512）并按比例收紧正交范围。渲染器上的阴影贴图 pass 由 `playSettings` 关掉。`bakePointLightsIntoAtlas(root)`（`bakePointLights.js`）在顶点循环前记录每盏灯的世界位置和作用半径平方，按 Lambert 点光把强度写进静态图集的 `atlasEmissive`，再把场景里的 `PointLight` 拿掉；核子危机和炙热沙城在 `bakeStaticWorld` 之后调用。`direct: true` 的按材质合批仍给角色四肢用，避免绑定时把关节组吃掉。碰撞 AABB 和 `traceWorld` 仍走原来的数据；阴影代理在第 1 层，默认射线不会打到它。
 
 ## CS 双方角色 `csT.js`
 
@@ -79,6 +79,7 @@
 `createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（含 3v3）。
 
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
+- 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指、扳机和枪口保留原有节点。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
 - `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的特效、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图不释放。
 

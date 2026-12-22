@@ -3,12 +3,17 @@ import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
 
 function noise(ctx, w, h, count, alpha, size = 2) {
+  // 固定颜色配合 globalAlpha，避免每个颗粒都构造并解析 CSS 字符串。
+  const previousAlpha = ctx.globalAlpha;
   for (let i = 0; i < count; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${(Math.random() * alpha).toFixed(3)})`;
+    ctx.fillStyle = '#000';
+    ctx.globalAlpha = Math.random() * alpha;
     ctx.fillRect(Math.random() * w, Math.random() * h, size, size);
-    ctx.fillStyle = `rgba(255,240,200,${(Math.random() * alpha * 0.8).toFixed(3)})`;
+    ctx.fillStyle = '#fff0c8';
+    ctx.globalAlpha = Math.random() * alpha * 0.8;
     ctx.fillRect(Math.random() * w, Math.random() * h, size, size);
   }
+  ctx.globalAlpha = previousAlpha;
 }
 
 // 稀疏的灰泥磨痕，不画砖缝；各墙面共用纹理并通过材质色区分。

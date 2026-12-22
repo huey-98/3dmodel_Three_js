@@ -30,10 +30,9 @@ function* buildDust2Navigation(world) {
   // has a center sample; a half-cell offset can miss that narrow passage.
   const xy = (ix, iz) => ({ x: x0 + ix * CELL, z: z0 + iz * CELL });
 
-  // Physics queries normally scan the full collider list. The planner samples
-  // thousands of points, so index colliders in coarse spatial buckets once.
+  // 采样半径固定，预先展开碰撞边界。按原来的 4 米格顺序枚举平台，
+  // 保留多层路面等代价分支的顺序。地面和阻挡检查共用一次候选查询。
   const BIN = 4;
-  const platformBins = new Map(); const solidBins = new Map();
   const colliderBounds = world.platforms.concat(world.solids).reduce((b, item) => ({
     minX: Math.min(b.minX, item.minX), maxX: Math.max(b.maxX, item.maxX),
     minZ: Math.min(b.minZ, item.minZ), maxZ: Math.max(b.maxZ, item.maxZ),
@@ -45,59 +44,65 @@ function* buildDust2Navigation(world) {
     const ix = bx - binX0; const iz = bz - binZ0;
     return ix < 0 || iz < 0 || ix >= binWidth || iz >= binHeight ? -1 : iz * binWidth + ix;
   };
-  const addToBins = (items, bins) => {
-    for (const item of items) {
-      const bx0 = Math.floor(item.minX / BIN); const bx1 = Math.floor(item.maxX / BIN);
-      const bz0 = Math.floor(item.minZ / BIN); const bz1 = Math.floor(item.maxZ / BIN);
-      for (let bz = bz0; bz <= bz1; bz++) for (let bx = bx0; bx <= bx1; bx++) {
-        const key = binKey(bx, bz); if (key < 0) continue;
-        if (!bins.has(key)) bins.set(key, []); bins.get(key).push(item);
+  const cells = new Map();
+  for (const kind of ['platforms', 'solids']) {
+    for (const item of world[kind]) {
+      const box = {
+        minX: item.minX - RADIUS, maxX: item.maxX + RADIUS,
+        minZ: item.minZ - RADIUS, maxZ: item.maxZ + RADIUS,
+        top: item.top, bottom: item.bottom,
+      };
+      for (let bz = Math.floor(item.minZ / BIN); bz <= Math.floor(item.maxZ / BIN); bz++) {
+        for (let bx = Math.floor(item.minX / BIN); bx <= Math.floor(item.maxX / BIN); bx++) {
+          const key = binKey(bx, bz);
+          if (!cells.has(key)) cells.set(key, { platforms: [], solids: [] });
+          cells.get(key)[kind].push(box);
+        }
       }
     }
-  };
-  addToBins(world.platforms, platformBins); addToBins(world.solids, solidBins);
-  const candidateRangeCache = new Map();
-  const candidates = (bins, x, z, r) => {
-    const bx0 = Math.floor((x - r) / BIN); const bx1 = Math.floor((x + r) / BIN);
-    const bz0 = Math.floor((z - r) / BIN); const bz1 = Math.floor((z + r) / BIN);
+  }
+  const empty = { platforms: [], solids: [] };
+  const ranges = new Map();
+  const cellAt = (x, z) => {
+    const bx0 = Math.floor((x - RADIUS) / BIN), bx1 = Math.floor((x + RADIUS) / BIN);
+    const bz0 = Math.floor((z - RADIUS) / BIN), bz1 = Math.floor((z + RADIUS) / BIN);
     const base = binKey(bx0, bz0);
-    const category = bins === platformBins ? 0 : 1;
-    // The fixed player radius spans at most two 4 m bins per axis. Encode the
-    // lower-left bin and the two crossing bits without allocating a string.
-    const cacheKey = base < 0 ? -1 : base * 8 + (bx1 - bx0) * 4 + (bz1 - bz0) * 2 + category;
-    const cached = cacheKey >= 0 ? candidateRangeCache.get(cacheKey) : undefined;
+    if (bx0 === bx1 && bz0 === bz1) return cells.get(base) ?? empty;
+    // 每轴至多跨两格。跨格时按首次出现的顺序去掉重复的盒子。
+    const key = base * 4 + (bx1 - bx0) * 2 + (bz1 - bz0);
+    const cached = ranges.get(key);
     if (cached) return cached;
-    const result = [];
-    for (let bz = bz0; bz <= bz1; bz++)
-      for (let bx = bx0; bx <= bx1; bx++) {
-        const key = binKey(bx, bz);
-        const list = key < 0 ? undefined : bins.get(key);
-        if (list) for (const item of list) result.push(item);
-      }
-    // FIFO bound: the map is local to one build and cannot grow with queries.
-    if (cacheKey >= 0) {
-      if (candidateRangeCache.size >= MAX_CANDIDATE_RANGES) candidateRangeCache.delete(candidateRangeCache.keys().next().value);
-      candidateRangeCache.set(cacheKey, result);
+    const platforms = new Set(), solids = new Set();
+    for (let bz = bz0; bz <= bz1; bz++) for (let bx = bx0; bx <= bx1; bx++) {
+      const cell = cells.get(binKey(bx, bz));
+      if (!cell) continue;
+      for (const box of cell.platforms) platforms.add(box);
+      for (const box of cell.solids) solids.add(box);
     }
-    return result;
+    const range = { platforms: [...platforms], solids: [...solids] };
+    if (base >= 0) {
+      if (ranges.size >= MAX_CANDIDATE_RANGES) ranges.delete(ranges.keys().next().value);
+      ranges.set(key, range);
+    }
+    return range;
   };
-  const overlaps = (x, z, box, r) => x > box.minX - r && x < box.maxX + r && z > box.minZ - r && z < box.maxZ + r;
-  const localGroundAt = (x, z, r, feet) => {
+  const overlaps = (x, z, box) => x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ;
+  const localGroundAt = (cell, x, z, feet) => {
     let y = -Infinity;
-    for (const p of candidates(platformBins, x, z, r)) {
-      if (p.top > feet + STEP_UP + 0.06 || !overlaps(x, z, p, r)) continue;
+    for (const p of cell.platforms) {
+      if (p.top > feet + STEP_UP + 0.06 || !overlaps(x, z, p)) continue;
       if (p.top > y) y = p.top;
     }
     return y;
   };
-  const localBlockedAt = (x, z, r, feet) => {
-    for (const s of candidates(solidBins, x, z, r)) {
+  const localBlockedAt = (cell, x, z, feet) => {
+    for (const s of cell.solids) {
       if (s.top <= feet + STEP_UP || s.bottom >= feet + EYE_HEIGHT) continue;
-      if (overlaps(x, z, s, r)) return true;
+      if (overlaps(x, z, s)) return true;
     }
-    for (const p of candidates(platformBins, x, z, r)) {
+    for (const p of cell.platforms) {
       if (p.top <= feet + STEP_UP || p.bottom >= feet + 0.55) continue;
-      if (overlaps(x, z, p, r)) return true;
+      if (overlaps(x, z, p)) return true;
     }
     return false;
   };
@@ -108,17 +113,18 @@ function* buildDust2Navigation(world) {
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     if (++buildWork % 256 === 0) yield;
     const { x, z } = xy(ix, iz);
+    const cell = cellAt(x, z);
     const tops = new Set();
-    for (const p of candidates(platformBins, x, z, RADIUS)) {
-      if (x >= p.minX - RADIUS && x <= p.maxX + RADIUS && z >= p.minZ - RADIUS && z <= p.maxZ + RADIUS) tops.add(p.top);
+    for (const p of cell.platforms) {
+      if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) tops.add(p.top);
     }
     for (const y of tops) {
-      if (localBlockedAt(x, z, RADIUS, y)) continue;
+      if (localBlockedAt(cell, x, z, y)) continue;
       // Ground must exist at the node height; checking with feet just above the
       // surface avoids higher overlapping floors being selected accidentally.
-      if (localGroundAt(x, z, RADIUS, y + 0.02) < y - 0.02) continue;
+      if (localGroundAt(cell, x, z, y + 0.02) < y - 0.02) continue;
       const key = nodeKey(ix, iz, y);
-      const node = { key, ix, iz, x, y, z, edges: [] };
+      const node = { key, id: nodes.get(key)?.id ?? nodes.size, ix, iz, x, y, z, edges: [] };
       nodes.set(key, node);
       const ck = cellKey(ix, iz);
       if (!buckets.has(ck)) buckets.set(ck, []);
@@ -134,12 +140,13 @@ function* buildDust2Navigation(world) {
       const t = i / steps;
       const x = a.x + (b.x - a.x) * t;
       const z = a.z + (b.z - a.z) * t;
+      const cell = cellAt(x, z);
       const expected = a.y + (b.y - a.y) * t;
       // groundAt accepts surfaces up to STEP_UP above its feet argument, so
       // offset down to prevent accidentally snapping onto an overlapping floor.
-      const y = localGroundAt(x, z, RADIUS, expected - STEP_UP - 0.06);
+      const y = localGroundAt(cell, x, z, expected - STEP_UP - 0.06);
       if (!Number.isFinite(y) || y - previousY > MAX_NAV_STEP_UP || previousY - y > MAX_NAV_STEP_DOWN) return false;
-      if (localBlockedAt(x, z, RADIUS, previousY)) return false;
+      if (localBlockedAt(cell, x, z, previousY)) return false;
       previousY = y;
     }
     return Math.abs(previousY - b.y) <= MAX_NAV_STEP_UP;
@@ -213,6 +220,11 @@ function* buildDust2Navigation(world) {
     return segmentWalkable(a, b);
   }
 
+  // 单次寻路是同步的。同一张图复用按节点编号索引的 A* 工作区，避免每次扩展都查字符串表。
+  const cost = new Float64Array(nodes.size);
+  const closed = new Uint8Array(nodes.size);
+  const came = new Array(nodes.size);
+
   function findPath(start, goal, options = {}) {
     const maxDistance = options.snapDistance ?? 4;
     const begin = nearestReachable(start, maxDistance);
@@ -266,29 +278,30 @@ function* buildDust2Navigation(world) {
     };
     const heuristic = (node) => Math.hypot(end.x - node.x, end.z - node.z);
     push({ node: begin, g: 0, f: heuristic(begin) });
-    const came = new Map();
-    const cost = new Map([[begin.key, 0]]);
-    const closed = new Set();
+    cost.fill(Infinity);
+    closed.fill(0);
+    cost[begin.id] = 0;
+    came[begin.id] = null;
     while (open.length) {
       const currentEntry = pop();
       const current = currentEntry.node;
-      if (currentEntry.g !== cost.get(current.key)) continue;
+      if (currentEntry.g !== cost[current.id]) continue;
       if (current === end) break;
-      closed.add(current.key);
+      closed[current.id] = 1;
       for (const edge of current.edges) {
         const next = edge.node;
-        if (closed.has(next.key)) continue;
-        const trial = cost.get(current.key) + edge.cost;
-        if (trial >= (cost.get(next.key) ?? Infinity)) continue;
-        came.set(next.key, current.key);
-        cost.set(next.key, trial);
+        if (closed[next.id]) continue;
+        const trial = currentEntry.g + edge.cost;
+        if (trial >= cost[next.id]) continue;
+        came[next.id] = current;
+        cost[next.id] = trial;
         push({ node: next, g: trial, f: trial + heuristic(next) });
       }
     }
-    if (!came.has(end.key)) { storePath([]); return []; }
+    if (!Number.isFinite(cost[end.id])) { storePath([]); return []; }
     const chain = [end];
     while (chain.at(-1) !== begin) {
-      const previous = nodes.get(came.get(chain.at(-1).key));
+      const previous = came[chain.at(-1).id];
       if (!previous) { storePath([]); return []; }
       chain.push(previous);
     }
@@ -333,9 +346,15 @@ export function createDust2Navigation(world) {
   return step.value;
 }
 
+function yieldForInput() {
+  // 浏览器的嵌套定时器会累计最小延时，支持任务调度时直接交还主线程。
+  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 // Async counterpart for browser startup. The graph is built in bounded batches
 // and yields to the event loop so the loading screen can paint and respond.
-export async function createDust2NavigationAsync(world, { batchSize = 4, yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0)) } = {}) {
+export async function createDust2NavigationAsync(world, { batchSize = 4, yieldToMain = yieldForInput } = {}) {
   if (!Number.isInteger(batchSize) || batchSize < 1) throw new RangeError('batchSize must be a positive integer');
   const build = buildDust2Navigation(world);
   let step;

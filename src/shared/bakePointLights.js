@@ -34,7 +34,12 @@ export function bakePointLightsIntoAtlas(root) {
   root.updateMatrixWorld(true);
   const worldPos = new THREE.Vector3();
   const worldNrm = new THREE.Vector3();
-  const lightPos = new THREE.Vector3();
+  // 烘焙期间灯位固定，避免每个顶点都沿父链更新世界矩阵。
+  const sources = lights.map((light) => ({
+    light,
+    position: light.getWorldPosition(new THREE.Vector3()),
+    cutoffSq: light.distance > 0 ? light.distance ** 2 : Infinity,
+  }));
   const toLight = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3();
 
@@ -64,16 +69,14 @@ export function bakePointLightsIntoAtlas(root) {
       const metal = props ? props.getY(i) : 0;
       const diffuse = 1 - metal;
 
-      for (const light of lights) {
-        light.getWorldPosition(lightPos);
-        toLight.subVectors(lightPos, worldPos);
-        const dist = toLight.length();
-        if (dist < 1e-5) continue;
-        if (light.distance > 0 && dist >= light.distance) continue;
-        const atten = distanceAttenuation(dist, light.distance, light.decay);
-        if (atten <= 0) continue;
+      for (const { light, position, cutoffSq } of sources) {
+        toLight.subVectors(position, worldPos);
+        const distSq = toLight.lengthSq();
+        if (distSq < 1e-10 || distSq >= cutoffSq) continue;
+        const dist = Math.sqrt(distSq);
         const nDotL = Math.max(0, worldNrm.dot(toLight.multiplyScalar(1 / dist)));
         if (nDotL <= 0) continue;
+        const atten = distanceAttenuation(dist, light.distance, light.decay);
         const scale = light.intensity * atten * nDotL * diffuse * RECIPROCAL_PI;
         extraR += albedoR * light.color.r * scale;
         extraG += albedoG * light.color.g * scale;

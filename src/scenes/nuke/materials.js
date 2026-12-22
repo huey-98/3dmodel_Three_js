@@ -3,12 +3,17 @@ import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
 
 function speckle(ctx, w, h, count, alpha) {
+  // 固定颜色配合 globalAlpha，避免每个颗粒都构造并解析 CSS 字符串。
+  const previousAlpha = ctx.globalAlpha;
   for (let i = 0; i < count; i++) {
-    ctx.fillStyle = `rgba(20,28,36,${(Math.random() * alpha).toFixed(3)})`;
+    ctx.fillStyle = '#141c24';
+    ctx.globalAlpha = Math.random() * alpha;
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
-    ctx.fillStyle = `rgba(236,242,246,${(Math.random() * alpha).toFixed(3)})`;
+    ctx.fillStyle = '#ecf2f6';
+    ctx.globalAlpha = Math.random() * alpha;
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
+  ctx.globalAlpha = previousAlpha;
 }
 
 function concreteTex() {

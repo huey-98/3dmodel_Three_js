@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canvasTex } from '@shared/canvasTex.js';
 
 // 荒漠迷城的全部程序化贴图绘制：固定种子随机、canvas 工具与各 draw* 函数，以及通用材质构造 mapped。
 export function mulberry32(seed) {
@@ -13,26 +14,13 @@ export function mulberry32(seed) {
 }
 
 export function makeTex(size, draw, { repeat = true } = {}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  draw(ctx, size);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const tex = canvasTex(size, size, draw);
   tex.wrapS = tex.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   return tex;
 }
 
 export function makeRectTex(w, h, draw) {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext('2d'), w, h);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  const tex = canvasTex(w, h, draw);
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
 }

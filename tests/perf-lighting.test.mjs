@@ -83,6 +83,8 @@ test('无光照图集片元把 atlasEmissive 加进漫反射，MeshBasic 没有 
   assert.ok(em.getX(0) > 0.5);
   const shader = compile(atlas.material, 'basic');
   assert.match(shader.fragmentShader, /diffuseColor\.rgb \+= vAtlasEmissive/);
+  assert.doesNotMatch(shader.fragmentShader, /discard|vMatProps/);
+  assert.doesNotMatch(shader.vertexShader, /matProps/);
   assert.equal(shader.fragmentShader.includes('#include <emissivemap_fragment>'), false);
   assert.equal(shader.fragmentShader.includes('totalEmissiveRadiance = vAtlasEmissive'), false);
 });
@@ -165,6 +167,7 @@ test('镂空 Standard 图集仍把 atlasEmissive 写进 totalEmissiveRadiance', 
   assert.equal(atlas.material.isMeshStandardMaterial, true);
   const shader = compile(atlas.material, 'standard');
   assert.match(shader.fragmentShader, /totalEmissiveRadiance = vAtlasEmissive/);
+  assert.match(shader.fragmentShader, /diffuseColor\.a < vMatProps\.w\) discard/);
 });
 
 test('bakePointLightsIntoAtlas 把点光累加进 atlasEmissive 并移出场景', () => {

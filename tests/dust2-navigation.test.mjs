@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDust2WorldForTest } from './helpers/dust2WorldTestSetup.mjs';
+import { createDust2Navigation } from '../src/scenes/dust2/navigation.js';
+
+test('跨格障碍分隔的目标不会复用上次可达路径的前驱', () => {
+  const navigation = createDust2Navigation({
+    platforms: [{ minX: -6, maxX: 6, minZ: -2, maxZ: 2, top: 0, bottom: -1 }],
+    solids: [{ minX: -0.1, maxX: 0.1, minZ: -3, maxZ: 3, top: 3, bottom: 0 }],
+  });
+  const left = { x: -5, y: 0, z: 0 };
+  const right = { x: 5, y: 0, z: 0 };
+  const goal = { x: 1, y: 0, z: 0 };
+  assert.ok(navigation.findPath(right, goal).length);
+  assert.deepEqual(navigation.findPath(left, goal), []);
+  assert.equal(navigation.canWalk(left, right), false);
+  assert.ok(navigation.findPath(goal, right).length);
+});
 
 test('Dust2 bot navigation connects every team spawn to both planting sites and route entrances', async () => {
   const { world, createDust2Navigation, DUST2_TEAM_SPAWNS, DUST2_SITES } = await loadDust2WorldForTest();

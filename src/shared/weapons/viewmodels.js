@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
 import { buildHand, pointHand, addArm } from './hands.js';
 import { daggerBladeGeo } from './knifeMotion.js';
@@ -231,6 +232,17 @@ export function createWeaponViews({ scene }) {
   pointHand(knifeHand.group, new THREE.Vector3(0.78, -0.38, 0.28), new THREE.Vector3(-0.18, 0.82, -0.52));
   addArm(knifeHand.group, cloth, new THREE.Vector3(-0.48, -0.12, -0.88), 0.36);
   remember(knifeHand.group);
+
+  // 只合并同一刚性部件的直接子网格。手指、扳机和枪口保持各自的变换层级。
+  const movingParts = new Set([pistolSlide, pistolMag]);
+  for (const group of [rifleView, rifleBolt, rifleMag, pistolView, knifeView]) {
+    mergeStaticMeshes(group, { direct: true, skip: movingParts });
+    for (const child of group.children) {
+      if (!child.isMesh) continue;
+      child.frustumCulled = false;
+      child.raycast = () => {};
+    }
+  }
 
   const flashLight = new THREE.PointLight(0xffa040, 0, 8, 2);
   scene.add(flashLight);

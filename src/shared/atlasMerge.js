@@ -30,7 +30,7 @@ function relativeMatrix(mesh, root) {
 function fill1(count, value) {
   const data = new Float32Array(count);
   data.fill(value);
-  return new THREE.Float32BufferAttribute(data, 1);
+  return new THREE.BufferAttribute(data, 1);
 }
 
 function fill3(count, x, y, z) {
@@ -40,7 +40,7 @@ function fill3(count, x, y, z) {
     data[i * 3 + 1] = y;
     data[i * 3 + 2] = z;
   }
-  return new THREE.Float32BufferAttribute(data, 3);
+  return new THREE.BufferAttribute(data, 3);
 }
 
 function fill4(count, x, y, z, w) {
@@ -51,7 +51,7 @@ function fill4(count, x, y, z, w) {
     data[i * 4 + 2] = z;
     data[i * 4 + 3] = w;
   }
-  return new THREE.Float32BufferAttribute(data, 4);
+  return new THREE.BufferAttribute(data, 4);
 }
 
 /** 把不同贴图/颜色压进少数几条绘制管线：标准不透明、镂空、半透明、Basic 远景。 */
@@ -198,6 +198,8 @@ function cloneForAtlas(mesh, root, layer, boneIndex) {
 }
 
 function patchAtlas(material, atlasTex, { skinned = false } = {}) {
+  // 不透明世界无需 alpha 测试。移除 discard 让 GPU 可以在采样前做深度剔除。
+  const opaqueWorld = material.isMeshBasicMaterial && !material.transparent && !material.alphaTest;
   const layout = atlasTex.userData.atlasLayout || { cols: 1, rows: 1, tileSize: ATLAS_TILE };
   const key = `atlas2d-${material.type}-${material.transparent ? 1 : 0}-${material.alphaTest > 0 ? 1 : 0}-${skinned ? MAX_BONES : 0}-${layout.cols}x${layout.rows}-tex`;
   material.customProgramCacheKey = () => key;
@@ -215,11 +217,11 @@ function patchAtlas(material, atlasTex, { skinned = false } = {}) {
 uniform vec2 atlasTiles;
 attribute float texLayer;
 attribute float texWrap;
-attribute vec4 matProps;
+${opaqueWorld ? '' : 'attribute vec4 matProps;'}
 attribute vec3 atlasEmissive;
 varying vec2 vAtlasBase;
 varying float vTexWrap;
-varying vec4 vMatProps;
+${opaqueWorld ? '' : 'varying vec4 vMatProps;'}
 varying vec3 vAtlasEmissive;
 ${skinned ? `attribute float boneIndex;
 uniform mat4 boneMatrices[${MAX_BONES}];` : ''}`,
@@ -249,7 +251,7 @@ ${skinned ? `{
   vAtlasBase = vec2(layer - row * atlasTiles.x, row) / atlasTiles;
 }
 vTexWrap = texWrap;
-vMatProps = matProps;
+${opaqueWorld ? '' : 'vMatProps = matProps;'}
 vAtlasEmissive = atlasEmissive;`,
     );
     shader.vertexShader = vertex;
@@ -262,7 +264,7 @@ uniform vec2 atlasTiles;
 uniform float atlasInset;
 varying vec2 vAtlasBase;
 varying float vTexWrap;
-varying vec4 vMatProps;
+${opaqueWorld ? '' : 'varying vec4 vMatProps;'}
 varying vec3 vAtlasEmissive;`,
     );
     // MeshBasic 没有 emissivemap_fragment；自发光加在漫反射上，灯具和点光烘焙才看得见。
@@ -278,7 +280,7 @@ varying vec3 vAtlasEmissive;`,
   vec2 uv = vAtlasBase + local / atlasTiles;
   vec4 sampledDiffuseColor = texture(map, uv);
   diffuseColor *= sampledDiffuseColor;
-  diffuseColor.a *= vMatProps.z;
+  ${opaqueWorld ? '' : 'diffuseColor.a *= vMatProps.z;'}
 ${unlitEmissive}}`,
     );
     if (fragment.includes('#include <roughnessmap_fragment>')) {
@@ -295,7 +297,7 @@ float metalnessFactor = vMatProps.y;`,
     );
     fragment = fragment.replace(
       '#include <alphatest_fragment>',
-      'if (vMatProps.w > 0.0 && diffuseColor.a < vMatProps.w) discard;',
+      opaqueWorld ? '' : 'if (vMatProps.w > 0.0 && diffuseColor.a < vMatProps.w) discard;',
     );
     shader.fragmentShader = fragment;
   };
@@ -482,11 +484,15 @@ function geometryFromTris(template, tris) {
   const rebuilt = new THREE.BufferGeometry();
   for (const name of names) {
     const item = template.getAttribute(name).itemSize;
-    const data = [];
+    const data = new Float32Array(tris.length * 3 * item);
+    let offset = 0;
     for (const tri of tris) {
-      for (const vert of tri) data.push(...vert[name]);
+      for (const vert of tri) {
+        data.set(vert[name], offset);
+        offset += item;
+      }
     }
-    rebuilt.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(data), item));
+    rebuilt.setAttribute(name, new THREE.BufferAttribute(data, item));
   }
   return rebuilt;
 }

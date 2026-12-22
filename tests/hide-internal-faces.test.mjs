@@ -33,6 +33,16 @@ test('两只并排盒子丢掉贴在一起的内墙', () => {
   assert.equal(triCount(right), 10);
 });
 
+test('跨负坐标格线的接缝保留接触容差，真实缝隙不剥面', () => {
+  for (const [gap, triangles] of [[0.000005, 10], [0.00002, 12]]) {
+    const left = boxMesh(4, 4, 4, -10 - gap, 0, -8);
+    const right = boxMesh(4, 4, 4, -6, 0, -8);
+    stripInternalBoxFaces([left, right]);
+    assert.equal(triCount(left), triangles);
+    assert.equal(triCount(right), triangles);
+  }
+});
+
 test('转过的门扇不参与剥离，避免半开扇 AABB 误删', () => {
   const wall = boxMesh(8, 4, 1, 0, 0, 0);
   const door = boxMesh(2, 4, 0.3, 1, 0, 1);
