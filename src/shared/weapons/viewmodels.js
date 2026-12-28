@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
 import { buildHand, pointHand, addArm } from './hands.js';
-import { daggerBladeGeo } from './knifeMotion.js';
+import { karambitBladeGeo, karambitEdgeGeo, karambitHandleGeo, karambitRingCenter } from './knifeMotion.js';
 import { RIFLE_MUZZLE_Z, PISTOL_MUZZLE_Z } from './constants.js';
 
-// 三把武器的近景几何：步枪、手枪、匕首与枪口闪光灯光源。
+// 三把武器的近景几何：M4A1、USP、爪子刀与枪口闪光灯光源。
 export function createWeaponViews({ scene }) {
   const rifleView = new THREE.Group();
   const pistolView = new THREE.Group();
@@ -25,7 +25,8 @@ export function createWeaponViews({ scene }) {
   });
   const blued = new THREE.MeshStandardMaterial({ color: 0x2a3140, metalness: 0.8, roughness: 0.34 });
   const magSteel = new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.62, roughness: 0.38 });
-  const bladeMetal = new THREE.MeshStandardMaterial({ color: 0xd5dbe3, metalness: 0.84, roughness: 0.18 });
+  const bladeSteel = new THREE.MeshStandardMaterial({ color: 0x5a626c, metalness: 0.5, roughness: 0.36 });
+  const bladeEdge = new THREE.MeshStandardMaterial({ color: 0xeef2f6, metalness: 0.35, roughness: 0.2 });
   const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.72, metalness: 0.04 });
   const cloth = new THREE.MeshStandardMaterial({ map: clothMap, roughness: 0.88, metalness: 0 });
   const sleeve = new THREE.MeshStandardMaterial({ map: clothMap, color: 0x23282e, roughness: 0.92, metalness: 0 });
@@ -207,30 +208,44 @@ export function createWeaponViews({ scene }) {
   pointHand(pistolSupport.group, new THREE.Vector3(0.35, -0.15, 0.9), new THREE.Vector3(-0.15, 0.35, -1));
   remember(pistolSupport.group);
 
-  knifeView.add(viewMesh(daggerBladeGeo(), bladeMetal));
-  part(knifeView, new THREE.BoxGeometry(0.016, 0.066, 0.013), gunMetal, 0, 0, 0.004);
-  const quillon = (y) => {
-    const ball = viewMesh(new THREE.SphereGeometry(0.008, 10, 8), gunMetal);
-    ball.position.set(0, y, 0.004);
-    knifeView.add(ball);
-  };
-  quillon(0.034);
-  quillon(-0.034);
-  tube(knifeView, 0.015, 0.016, gunMetal, 0, 0, -0.012);
-  tube(knifeView, 0.012, 0.078, leather, 0, 0, -0.056);
-  tube(knifeView, 0.0142, 0.007, gunDark, 0, 0, -0.026);
-  tube(knifeView, 0.0142, 0.007, gunDark, 0, 0, -0.056);
-  tube(knifeView, 0.0142, 0.007, gunDark, 0, 0, -0.086);
-  const pommel = viewMesh(new THREE.SphereGeometry(0.016, 12, 8), gunMetal);
-  pommel.scale.set(1.05, 1.05, 0.7);
-  pommel.position.set(0, 0, -0.11);
-  knifeView.add(pommel);
-  const knifeHand = buildHand(leather, cloth, 'right');
+  // 爪子刀：弧形刀身 + 弧形握柄 + 柄尾指环。刀身平面是局部 YZ，指环轴线沿 X。
+  // 刀单独放进一组放大，手保持原始尺寸，这样刀身相对手更醒目。
+  const knifeParts = new THREE.Group();
+  knifeParts.scale.setScalar(1.5);
+  knifeView.add(knifeParts);
+  knifeParts.add(viewMesh(karambitBladeGeo(), bladeSteel));
+  knifeParts.add(viewMesh(karambitEdgeGeo(), bladeEdge));
+  knifeParts.add(viewMesh(karambitHandleGeo(), polymer));
+  part(knifeParts, new THREE.BoxGeometry(0.014, 0.04, 0.01), gunMetal, 0, 0.002, 0.003);
+  const ringGeo = new THREE.TorusGeometry(0.0125, 0.0036, 10, 24);
+  ringGeo.rotateY(Math.PI / 2);
+  const ring = viewMesh(ringGeo, gunMetal);
+  const ringCenter = karambitRingCenter();
+  ring.position.set(0, ringCenter.y, ringCenter.z);
+  knifeParts.add(ring);
+  // 反握：食指穿过指环、刀身从小指一侧伸出。
+  // buildHand 的 'right' 在几何上是左手（拇指在 -X），反握要真正的右手，所以这里传 'left'：
+  // 它的拇指在 +X、小指在 -X，手指沿 +X、手背沿 +Y 时小指正好指向刀的 +Z（刀身一侧）。
+  const knifeHand = buildHand(leather, cloth, 'left');
   knifeView.add(knifeHand.group);
-  knifeHand.group.position.set(0.014, -0.006, -0.098);
-  pointHand(knifeHand.group, new THREE.Vector3(0.78, -0.38, 0.28), new THREE.Vector3(-0.18, 0.82, -0.52));
-  addArm(knifeHand.group, cloth, new THREE.Vector3(-0.48, -0.12, -0.88), 0.36);
+  // 手握在握柄靠指环的一段，把刀身根部让出来。
+  // 手指沿刀的 +Y、手背朝刀的 -X：手腕落在刀身下方，前臂从拳头下面伸出去，不会挡住朝右的刀身。
+  // 握持点（手局部约 y=-0.02、z=0.05）要对准握柄中心线，所以手原点放在握柄下方。
+  knifeHand.group.position.set(-0.02, -0.068, -0.09);
+  pointHand(knifeHand.group, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0));
+  // 前臂的朝向每帧在 createCarbine 里按视空间重算，这里只负责建出几何。
+  const knifeArm = addArm(knifeHand.group, cloth, new THREE.Vector3(0, 0, 1), 0.44);
   remember(knifeHand.group);
+
+  // 左手：张开放在画面左侧、掌心朝上，只在持刀时出现（CS2 的持刀视角是双手都在画面里）。
+  // 它不跟刀身转：createCarbine 每帧把 knifeOff 反向转回视空间，所以这里直接按视空间方向摆。
+  const knifeOff = new THREE.Group();
+  const knifeOffHand = buildHand(leather, cloth, 'right'); // 'right' 在几何上是左手
+  knifeOff.add(knifeOffHand.group);
+  pointHand(knifeOffHand.group, new THREE.Vector3(0.8, 0.35, -0.5), new THREE.Vector3(0, -1, 0));
+  knifeOffHand.pose({ curl: 0.28, trigger: 0, thumbCurl: 0.15 });
+  addArm(knifeOffHand.group, cloth, new THREE.Vector3(-0.5, -0.75, 0.45), 0.5);
+  knifeView.add(knifeOff);
 
   const flashLight = new THREE.PointLight(0xffa040, 0, 8, 2);
   scene.add(flashLight);
@@ -238,6 +253,6 @@ export function createWeaponViews({ scene }) {
   return {
     rifleView, pistolView, knifeView, rifleBolt, rifleTrigger, rifleMag, rifleMuzzle,
     rifleRight, rifleLeft, pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
-    pistolHand, pistolSupport, knifeHand, flashLight,
+    pistolHand, pistolSupport, knifeHand, knifeArm, knifeOff, flashLight,
   };
 }
