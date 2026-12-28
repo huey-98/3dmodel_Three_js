@@ -46,6 +46,7 @@ export function createCarbine({
   let swing = 0;
   let knifeAttack = 'slash';
   let knifeStruck = false;
+  const animatedKnifePose = { ...KNIFE_IDLE };
   let knifePose = KNIFE_IDLE;
   let viewKick = 0;
   let triggerPull = 0;
@@ -242,7 +243,6 @@ export function createCarbine({
       rifleMag.position.copy(rifleMag.userData.rest);
       rifleMag.position.y -= motionNow.mag * 0.18;
       rifleRight.group.position.copy(rifleRight.group.userData.rest);
-      rifleRight.group.position.y -= motionNow.mag * 0.1;
       rifleBolt.position.copy(rifleBolt.userData.rest);
       rifleBolt.position.z -= motionNow.bolt * 0.06;
       rifleLeft.group.position.copy(rifleLeft.group.userData.rest);
@@ -270,37 +270,30 @@ export function createCarbine({
       pistolSupport.group.position.y -= motionNow.mag * 0.1;
     } else {
       knifeHand.pose({ curl: knifePose.curl, trigger: 0, thumbCurl: 0.46 + knifePose.curl * 0.12 });
-      knifeHand.group.position.copy(knifeHand.group.userData.rest);
-      knifeHand.group.position.z += knifePose.wrist;
     }
   }
 
-  // 刀的前臂固定朝画面右下后方，不跟着刀身一起转：方向在视空间里给定，再换算到手的局部空间。
-  const armAway = new THREE.Vector3(0.6, -0.7, 0.4).normalize();
-  const armZ = new THREE.Vector3();
-  const armY = new THREE.Vector3();
-  const armX = new THREE.Vector3();
+  // 袖口是手腕的子节点。把画面右下方的袖外锚点换算到手局部，
+  // 肘部自然滞后、右手和道具不相互滑动。复用向量和矩阵。
+  const elbow = new THREE.Vector3(0.42, -0.34, -0.17);
+  const armEnd = new THREE.Vector3();
+  const armUp = new THREE.Vector3(0, 1, 0);
   const armBasis = new THREE.Matrix4();
-  const armQuat = new THREE.Quaternion();
-  const viewInverse = new THREE.Quaternion();
+  const offBase = new THREE.Vector3(-0.16, -0.147, -0.445);
 
-  function placeKnifeArm() {
-    armZ.copy(armAway).negate().applyQuaternion(viewInverse.copy(viewmodel.quaternion).invert()).normalize();
-    armY.set(0, 1, 0).addScaledVector(armZ, -armZ.y).normalize();
-    armX.crossVectors(armY, armZ).normalize();
-    armQuat.setFromRotationMatrix(armBasis.makeBasis(armX, armY, armZ));
-    knifeArm.quaternion.copy(knifeHand.group.quaternion).invert().multiply(armQuat);
-  }
-
-  // 左手单独挂在近景场景里，按视空间摆位：只跟着切枪下沉和走动晃动走，不跟刀身的位置和朝向。
-  const offBase = new THREE.Vector3(-0.114, -0.138, -0.37);
-
-  function placeKnifeOffhand() {
-    knifeOff.position.set(
-      offBase.x + (viewmodel.position.x - knifePose.x),
-      offBase.y + (viewmodel.position.y - knifePose.y),
-      offBase.z + (viewmodel.position.z - knifePose.z),
-    );
+  function placeKnifeArms() {
+    const hand = knifeHand.group;
+    armEnd.copy(elbow);
+    hand.worldToLocal(armEnd);
+    armBasis.lookAt(knifeArm.position, armEnd, armUp);
+    knifeArm.quaternion.setFromRotationMatrix(armBasis);
+    // 左手保留自己的屏幕锚点，只在主手横过时略向左下让位。
+    const sweep = THREE.MathUtils.clamp((KNIFE_IDLE.x - knifePose.x) / 0.3, 0, 1);
+    knifeOff.position.copy(offBase);
+    knifeOff.position.x += viewmodel.position.x - knifePose.x - 0.040 * sweep;
+    knifeOff.position.y += viewmodel.position.y - knifePose.y - 0.026 * sweep;
+    knifeOff.position.z += viewmodel.position.z - knifePose.z + 0.012 * sweep;
+    knifeOff.rotation.z = 0.075 * sweep;
   }
 
   function placeViewmodel() {
@@ -317,7 +310,7 @@ export function createCarbine({
     if (weapon === 'knife') {
       const attack = KNIFE_ATTACKS[knifeAttack];
       knifePose = swing > 0
-        ? sampleKnife(attack.time - swing, knifeAttack === 'stab' ? KNIFE_STAB : KNIFE_SLASH)
+        ? sampleKnife(attack.time - swing, knifeAttack === 'stab' ? KNIFE_STAB : KNIFE_SLASH, animatedKnifePose)
         : KNIFE_IDLE;
     }
     poseFingers();
@@ -360,8 +353,7 @@ export function createCarbine({
     const roll = weapon === 'knife' ? knifePose.roll : weapon === 'rifle' ? RIFLE_ROLL : 0;
     aimQuat(_origin, _aim, roll, viewmodel.quaternion);
     if (weapon === 'knife') {
-      placeKnifeArm();
-      placeKnifeOffhand();
+      placeKnifeArms();
     }
   }
 

@@ -9,13 +9,13 @@ export const KNIFE_ATTACKS = {
   slash: { time: 0.48, hit: 0.2, gap: 0.48 },
   stab: { time: 0.62, hit: 0.3, gap: 0.62 },
 };
-/** 武器近景层视野：对应 CS2 的 viewmodel_fov 默认 60，独立于世界视野。 */
+/** 武器近景层视野：Three.js 垂直 FOV，独立于世界视野。 */
 export const VIEWMODEL_FOV = 60;
 export const RIFLE_MUZZLE_Z = 0.9;
 export const RIFLE_ROLL = THREE.MathUtils.degToRad(2);
 export const PISTOL_MUZZLE_Z = 0.415;
 /** 静止姿态：近景层相机空间里的位置，以及枪口朝向（未归一化）。 */
-export const RIFLE_VIEW = { x: 0.3, y: -0.24, z: -0.58, dx: -0.14, dy: 0.04, dz: -1 };
+export const RIFLE_VIEW = { x: 0.176, y: -0.154, z: -0.535, dx: -0.235, dy: 0.05, dz: -1 };
 export const PISTOL_VIEW = { x: 0.24, y: -0.25, z: -0.52, dx: -0.26, dy: 0.02, dz: -0.96 };
 export const WEAPONS = {
   rifle: { label: 'M4A1', mag: 30, reserve: 90, auto: true, gap: 0.09, reload: 1.65, flame: 1, recoil: 0.028 },

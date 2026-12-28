@@ -14,7 +14,7 @@ export function createWeaponViews({ scene }) {
   const slideMetal = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.72, roughness: 0.26 });
   const gunDark = new THREE.MeshStandardMaterial({ color: 0x171b20, metalness: 0.5, roughness: 0.46 });
   const polymer = new THREE.MeshStandardMaterial({ color: 0x24282e, metalness: 0.08, roughness: 0.62 });
-  const bodyGray = new THREE.MeshStandardMaterial({ color: 0x33363c, metalness: 0.12, roughness: 0.68 });
+  const bodyGray = new THREE.MeshStandardMaterial({ color: 0x484b50, metalness: 0.12, roughness: 0.68 });
   const skinOrange = new THREE.MeshStandardMaterial({ color: 0xff6600, metalness: 0.42, roughness: 0.38 });
   const emblemRed = new THREE.MeshStandardMaterial({
     color: 0xc41e24,
@@ -29,7 +29,7 @@ export function createWeaponViews({ scene }) {
   const bladeEdge = new THREE.MeshStandardMaterial({ color: 0xeef2f6, metalness: 0.35, roughness: 0.2 });
   const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.72, metalness: 0.04 });
   const cloth = new THREE.MeshStandardMaterial({ map: clothMap, roughness: 0.88, metalness: 0 });
-  const sleeve = new THREE.MeshStandardMaterial({ map: clothMap, color: 0x23282e, roughness: 0.92, metalness: 0 });
+  const sleeve = new THREE.MeshStandardMaterial({ map: clothMap, color: 0x77818b, roughness: 0.92, metalness: 0 });
 
   const part = (parent, geo, mat, x, y, z, rx = 0, rz = 0) => {
     const mesh = viewMesh(geo, mat);
@@ -55,11 +55,15 @@ export function createWeaponViews({ scene }) {
   };
 
   // M4A1-S 造型：提把、消音器，枪管/缓冲管/扳机/拉机柄为橙色。+Z 朝枪口。
-  tube(rifleView, 0.011, 0.13, skinOrange, 0, 0.024, -0.31);
-  part(rifleView, new THREE.BoxGeometry(0.036, 0.078, 0.1), polymer, 0, 0.028, -0.39);
-  part(rifleView, new THREE.BoxGeometry(0.014, 0.058, 0.12), polymer, 0.016, 0.034, -0.36);
-  part(rifleView, new THREE.BoxGeometry(0.014, 0.058, 0.12), polymer, -0.016, 0.034, -0.36);
-  part(rifleView, new THREE.BoxGeometry(0.042, 0.098, 0.014), gunDark, 0, 0.006, -0.448);
+  // 拉开近景构图后后段会进入画面，收紧装饰网格之间原本藏在画外的空隙。
+  const rearSilhouette = new THREE.Group();
+  rearSilhouette.position.z = 0.125;
+  rifleView.add(rearSilhouette);
+  tube(rearSilhouette, 0.011, 0.13, skinOrange, 0, 0.024, -0.31);
+  part(rearSilhouette, new THREE.BoxGeometry(0.036, 0.078, 0.1), polymer, 0, 0.028, -0.39);
+  part(rearSilhouette, new THREE.BoxGeometry(0.014, 0.058, 0.12), polymer, 0.016, 0.034, -0.36);
+  part(rearSilhouette, new THREE.BoxGeometry(0.014, 0.058, 0.12), polymer, -0.016, 0.034, -0.36);
+  part(rearSilhouette, new THREE.BoxGeometry(0.042, 0.098, 0.014), gunDark, 0, 0.006, -0.448);
   part(rifleView, new THREE.BoxGeometry(0.046, 0.056, 0.19), bodyGray, 0, 0.012, -0.04);
   part(rifleView, new THREE.BoxGeometry(0.042, 0.034, 0.2), bodyGray, 0, 0.05, -0.03);
   part(rifleView, new THREE.BoxGeometry(0.046, 0.052, 0.1), bodyGray, 0, 0.022, 0.09);
@@ -67,10 +71,10 @@ export function createWeaponViews({ scene }) {
   part(rifleView, new THREE.BoxGeometry(0.008, 0.014, 0.034), gunMetal, -0.026, 0.052, -0.04);
   part(rifleView, new THREE.BoxGeometry(0.008, 0.01, 0.018), skinOrange, 0.026, 0.004, -0.04);
   part(rifleView, new THREE.BoxGeometry(0.004, 0.014, 0.026), gunDark, -0.026, -0.002, 0.045);
-  part(rifleView, new THREE.BoxGeometry(0.034, 0.048, 0.13), bodyGray, 0, 0.094, -0.06);
-  part(rifleView, new THREE.BoxGeometry(0.004, 0.044, 0.11), bodyGray, -0.018, 0.096, -0.02);
-  part(rifleView, new THREE.BoxGeometry(0.004, 0.044, 0.11), bodyGray, 0.018, 0.096, -0.02);
-  part(rifleView, new THREE.BoxGeometry(0.028, 0.008, 0.11), gunDark, 0, 0.118, -0.05);
+  // 近镜头下让提把中间透出背景，避免右下轮廓读成一整块实心方盒。
+  part(rifleView, new THREE.BoxGeometry(0.034, 0.052, 0.018), bodyGray, 0, 0.095, -0.108, -0.22);
+  part(rifleView, new THREE.BoxGeometry(0.034, 0.052, 0.018), bodyGray, 0, 0.095, 0.014, 0.22);
+  part(rifleView, new THREE.BoxGeometry(0.034, 0.012, 0.145), bodyGray, 0, 0.119, -0.047);
   part(rifleView, new THREE.BoxGeometry(0.01, 0.005, 0.008), gunMetal, 0, 0.122, -0.072);
   part(rifleView, new THREE.BoxGeometry(0.006, 0.02, 0.02), emblemRed, -0.022, 0.098, 0.01);
   part(rifleView, new THREE.BoxGeometry(0.024, 0.008, 0.008), gunMetal, 0, 0.122, -0.08);
@@ -81,7 +85,7 @@ export function createWeaponViews({ scene }) {
   part(rifleView, new THREE.BoxGeometry(0.044, 0.008, 0.03), gunDark, 0, -0.012, 0.015);
   part(rifleView, new THREE.BoxGeometry(0.042, 0.012, 0.016), gunMetal, 0, 0.018, -0.278);
   const rifleBolt = new THREE.Group();
-  rifleBolt.position.set(0, 0.108, -0.05);
+  rifleBolt.position.set(0, 0.073, -0.06);
   rifleView.add(rifleBolt);
   remember(rifleBolt);
   part(rifleBolt, new THREE.BoxGeometry(0.012, 0.008, 0.034), skinOrange, 0, 0, 0);
@@ -151,17 +155,16 @@ export function createWeaponViews({ scene }) {
   const rifleMuzzle = new THREE.Object3D();
   rifleMuzzle.position.set(0, 0.032, RIFLE_MUZZLE_Z);
   rifleView.add(rifleMuzzle);
-  const rifleRight = buildHand(leather, cloth, 'right');
-  const rifleLeft = buildHand(leather, cloth, 'left');
+  const rifleRight = buildHand(leather, cloth, 'right', true);
+  const rifleLeft = buildHand(leather, cloth, 'left', true);
   rifleView.add(rifleRight.group, rifleLeft.group);
-  rifleRight.group.position.set(-0.02, -0.062, -0.015);
+  rifleRight.group.position.set(-0.028, -0.057, -0.106);
   pointHand(rifleRight.group, new THREE.Vector3(0.1, -0.1, 1), new THREE.Vector3(0.1, 0.45, -1));
-  addArm(rifleRight.group, sleeve, new THREE.Vector3(-0.35, -1, -0.04), 0.4);
-  rifleRight.group.visible = false;
+  addArm(rifleRight.group, sleeve, new THREE.Vector3(-0.56, -0.42, -0.62), 0.44);
   remember(rifleRight.group);
   rifleLeft.group.position.set(0, -0.038, 0.26);
   pointHand(rifleLeft.group, new THREE.Vector3(0.04, 0.4, 1), new THREE.Vector3(-0.2, -0.7, -0.6));
-  addArm(rifleLeft.group, sleeve, new THREE.Vector3(0.42, -1, -0.05), 0.16);
+  addArm(rifleLeft.group, sleeve, new THREE.Vector3(0.86, -0.39, -0.66), 0.54);
   remember(rifleLeft.group);
 
   part(pistolView, new THREE.BoxGeometry(0.032, 0.036, 0.2), slideMetal, 0, 0.045, 0.05);
@@ -223,28 +226,23 @@ export function createWeaponViews({ scene }) {
   const ringCenter = karambitRingCenter();
   ring.position.set(0, ringCenter.y, ringCenter.z);
   knifeParts.add(ring);
-  // 反握：食指穿过指环、刀身从小指一侧伸出。
-  // buildHand 的 'right' 在几何上是左手（拇指在 -X），反握要真正的右手，所以这里传 'left'：
-  // 它的拇指在 +X、小指在 -X，手指沿 +X、手背沿 +Y 时小指正好指向刀的 +Z（刀身一侧）。
-  const knifeHand = buildHand(leather, cloth, 'left');
+  // 手与刀的组节点固定相对姿态，食指侧留出环形轮廓。
+  const knifeHand = buildHand(leather, cloth, 'left', true);
   knifeView.add(knifeHand.group);
-  // 手握在握柄靠指环的一段，把刀身根部让出来。
-  // 手指沿刀的 -Y（画面朝上）、手背朝刀的 +X（朝向镜头）：手腕落在刀身下方，前臂从拳头下面伸出去。
-  // 握持点（手局部约 y=-0.02、z=0.05）要对准握柄中心线，所以手原点放在握柄中心线的 -X/-Y 侧。
-  knifeHand.group.position.set(0.02, 0.028, -0.101);
-  pointHand(knifeHand.group, new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0));
+  // 手背朝镜头，手指沿画面左上方向收拢。
+  knifeHand.group.position.set(0.013, -0.002, -0.088);
+  pointHand(knifeHand.group, new THREE.Vector3(0, -0.58, -0.81), new THREE.Vector3(1, 0, 0));
   // 前臂的朝向每帧在 createCarbine 里按视空间重算，这里只负责建出几何。
   const knifeArm = addArm(knifeHand.group, cloth, new THREE.Vector3(0, 0, 1), 0.44);
-  remember(knifeHand.group);
 
-  // 左手：张开放在画面左下方、掌心朝上，五指自然微弯，只在持刀时出现。
+  // 左手：张开放在画面左下方、手背朝镜头，五指自然微弯，只在持刀时出现。
   // 它不跟刀身转，也不跟刀的原点走：createCarbine 把它单独挂在近景场景里按视空间摆位。
   const knifeOff = new THREE.Group();
-  const knifeOffHand = buildHand(leather, cloth, 'right'); // 'right' 在几何上是左手
+  const knifeOffHand = buildHand(leather, cloth, 'right', true); // 'right' 在几何上是左手
   knifeOff.add(knifeOffHand.group);
-  pointHand(knifeOffHand.group, new THREE.Vector3(0.8, 0.35, -0.5), new THREE.Vector3(0, -1, 0));
-  knifeOffHand.pose({ curl: 0.3, trigger: 0, thumbCurl: 0.15 });
-  addArm(knifeOffHand.group, cloth, new THREE.Vector3(-0.5, -0.75, 0.45), 0.5);
+  pointHand(knifeOffHand.group, new THREE.Vector3(0.67, 0.22, -0.71), new THREE.Vector3(0.1, 0.86, 0.65));
+  knifeOffHand.pose({ curl: 0.16, trigger: 0, thumbCurl: 0.20 });
+  addArm(knifeOffHand.group, cloth, new THREE.Vector3(-0.70, -0.48, 0.48), 0.5);
 
   const flashLight = new THREE.PointLight(0xffa040, 0, 8, 2);
   scene.add(flashLight);
