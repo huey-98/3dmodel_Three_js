@@ -38,10 +38,14 @@ export const PISTOL_MUZZLE_Z = 0.415;
 export const RIFLE_VIEW = { x: 0.209, y: -0.239, z: -0.46, dx: -0.057, dy: 0.039, dz: -1 };
 export const PISTOL_VIEW = { x: 0.178, y: -0.163, z: -0.465, dx: -0.12, dy: 0.016, dz: -1 };
 export const WEAPONS = {
-  rifle: { label: 'M4A1', mag: 30, reserve: 90, auto: true, gap: 0.09, reload: 1.65, flame: 1, recoil: 0.028 },
-  pistol: { label: 'USP', mag: 12, reserve: 36, auto: false, gap: 0.2, reload: 1.3, flame: 0.62, recoil: 0.018 },
+  rifle: { slot: 'rifle', label: 'M4A1', mag: 30, reserve: 90, auto: true, gap: 0.09, reload: 1.65, flame: 1, recoil: 0.028 },
+  ak47: { slot: 'rifle', label: 'AK-47', mag: 30, reserve: 90, auto: true, gap: 0.1, reload: 2.1, flame: 1.16, recoil: 0.041 },
+  pistol: { slot: 'pistol', label: 'USP', mag: 12, reserve: 36, auto: false, gap: 0.2, reload: 1.3, flame: 0.62, recoil: 0.018 },
+  glock: { slot: 'pistol', label: '格洛克 18', mag: 20, reserve: 120, auto: false, gap: 0.16, reload: 1.45, flame: 0.68, recoil: 0.016 },
+  deagle: { slot: 'pistol', label: '沙漠之鹰', mag: 7, reserve: 35, auto: false, gap: 0.32, reload: 1.8, flame: 1.24, recoil: 0.065 },
   // 刀的时长、命中时刻与冷却统一放在 KNIFE_ATTACKS，这里不再重复一份 gap。
-  knife: { label: '爪子刀', auto: false },
+  knife: { slot: 'knife', label: '爪子刀', auto: false },
+  butterfly: { slot: 'knife', label: '蝴蝶刀', auto: false },
 };
 
 export const FLAME_LEN = 0.4;

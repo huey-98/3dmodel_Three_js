@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RIFLE_VIEW, RIFLE_ROLL, PISTOL_VIEW } from './constants.js';
 import { KNIFE_IDLE } from './knifeMotion.js';
 import { samplePose } from './poseTrack.js';
+import { firearmTracks } from './firearmTracks.js';
+import { butterflyTracks } from './butterflyTracks.js';
 
 // 相机空间中的手持姿态。show 控制检视取景与前臂，withdraw 单独控制副手先松开、后接住。
 const rifle = { ...RIFLE_VIEW, roll: RIFLE_ROLL, show: 0, withdraw: 0 };
@@ -9,6 +11,8 @@ const pistol = { ...PISTOL_VIEW, roll: 0, show: 0, withdraw: 0 };
 const knife = { ...KNIFE_IDLE, show: 0 };
 
 const tracks = {
+  ...firearmTracks,
+  butterfly: butterflyTracks.inspect,
   // 横过枪身，略向自己倾斜，再转动手腕看一眼上机匣。
   rifle: [
     { t: 0, ...rifle },
@@ -45,12 +49,17 @@ const tracks = {
   ],
 };
 
+export function idlePose(weapon) {
+  return tracks[weapon][0];
+}
+
 export function inspectDuration(weapon) {
   return tracks[weapon].at(-1).t;
 }
 
 export function sampleInspect(weapon, time, out = {}) {
   const pose = samplePose(time, tracks[weapon], out);
+  if (weapon === 'butterfly' && time >= inspectDuration(weapon)) pose.spin = 0;
   if (weapon === 'knife') {
     const turn = THREE.MathUtils.smoothstep;
     pose.spin = Math.PI * 2 * (turn(time, 0.11, 0.54) - turn(time, 2.04, 2.53));

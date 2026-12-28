@@ -84,7 +84,7 @@ export function buildHand(leather, cloth, side, softGlove = false) {
   }
 
   pose({});
-  return { group: root, pose, indexJoint: fingers[3][1] };
+  return { group: root, pose, indexJoint: fingers[3][1], fingers, thumb };
 }
 
 // 手指沿 fingerDir，手背沿 backDir。两者不必正交，手背会投到手指的垂直面上。

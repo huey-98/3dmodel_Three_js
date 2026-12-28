@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 import { inspectDuration, sampleInspect } from '../src/shared/weapons/inspectMotion.js';
 import { karambitEdgeGeo } from '../src/shared/weapons/knifeMotion.js';
-import { KNIFE_SCALE } from '../src/shared/weapons/constants.js';
+import { KNIFE_ATTACKS, KNIFE_SCALE, WEAPONS } from '../src/shared/weapons/constants.js';
+import { butterflyTracks } from '../src/shared/weapons/butterflyTracks.js';
 
 setupWorldTestEnvironment();
 const makeElement = document.createElement;
 document.createElement = tag => Object.assign(makeElement(tag), {
-  style: {}, append() {}, appendChild() {}, remove() {},
+  style: {}, children: [], append(...nodes) { this.children.push(...nodes); },
+  appendChild(node) { this.children.push(node); }, remove() {},
 });
 const { createCarbine } = await import('../src/shared/weapons/createCarbine.js');
 
@@ -19,12 +21,14 @@ function setup(t) {
   globalThis.addEventListener = events.addEventListener.bind(events);
   globalThis.removeEventListener = events.removeEventListener.bind(events);
   const shots = [];
+  const hits = [];
+  const hudRoot = document.createElement('div');
   const camera = new THREE.PerspectiveCamera(90, 811 / 850);
   let active = true;
   const gun = createCarbine({
-    scene: new THREE.Scene(), camera, domElement: canvas, hudRoot: document.createElement('div'),
+    scene: new THREE.Scene(), camera, domElement: canvas, hudRoot,
     isFirstPerson: () => active, getSound: () => false,
-    onShot(shot) { shots.push(shot.weapon); return { kind: 'miss' }; },
+    onShot(shot) { shots.push(shot.weapon); hits.push(shot); return { kind: 'miss' }; },
   });
   t.after(() => gun.dispose());
   let model, viewCamera;
@@ -43,7 +47,14 @@ function setup(t) {
   }
   step(0.01);
   return {
-    model, shots, camera, viewCamera, step, render,
+    model, shots, hits, camera, viewCamera, step, render, gun,
+    ammo() {
+      const hud = hudRoot.children.find(node => node.id === 'ammo');
+      const readout = hud.children.find(node => node.children?.some(child => child.textContent === '/'));
+      return [readout.children[0], readout.children[2]].map(node => Number(node.textContent));
+    },
+    down(button) { canvas.dispatchEvent(Object.assign(new Event('mousedown'), { button })); },
+    up() { events.dispatchEvent(Object.assign(new Event('mouseup'), { button: 0 })); },
     key(code, options) { events.dispatchEvent(Object.assign(new Event('keydown'), { code }, options)); },
     fire(button) {
       canvas.dispatchEvent(Object.assign(new Event('mousedown'), { button }));
@@ -54,17 +65,198 @@ function setup(t) {
   };
 }
 
+test('面板选枪后按槽位切回，弹匣和备弹按型号独立保存，可补给全部型号', t => {
+  const { key, ammo, gun, step, model, fire, hits, down, up } = setup(t);
+  const choose = digit => {
+    key('KeyB');
+    key('Digit' + digit);
+    step(0.4);
+  };
+  choose(2);
+  assert.equal(model.children[0].name, 'ak47');
+  down(0);
+  step(0.15);
+  key('KeyB');
+  step(0.4);
+  up();
+  assert.deepEqual(ammo(), [28, 90]);
+  key('Digit4');
+  step(0.4);
+  down(0);
+  step(0.5);
+  up();
+  assert.deepEqual(ammo(), [19, 120]);
+  choose(5);
+  fire(0);
+  key('KeyR');
+  step(1.9);
+  assert.deepEqual(ammo(), [7, 34]);
+  assert.deepEqual(hits.map(hit => [hit.weapon, hit.weaponId]), [
+    ['rifle', 'ak47'], ['rifle', 'ak47'], ['pistol', 'glock'], ['pistol', 'deagle'],
+  ]);
+  key('Digit1');
+  assert.deepEqual(ammo(), [28, 90]);
+  key('Digit2');
+  assert.deepEqual(ammo(), [7, 34]);
+  choose(4);
+  assert.deepEqual(ammo(), [19, 120]);
+  choose(3);
+  assert.deepEqual(ammo(), [12, 36]);
+  gun.refillAmmo();
+  choose(4);
+  assert.deepEqual(ammo(), [20, 120]);
+  key('Digit1');
+  assert.deepEqual(ammo(), [30, 90]);
+});
+
+test('蝴蝶刀轻重击各命中一次，检视和取消挥刀不产生额外命中', t => {
+  const { key, fire, step, hits, model } = setup(t);
+  key('KeyB');
+  key('Digit7');
+  step(butterflyTracks.draw.at(-1).t + 0.01);
+  const idle = model.position.clone();
+  for (const [type, button] of [['slash', 0], ['stab', 2]]) {
+    const track = butterflyTracks[type];
+    const attack = KNIFE_ATTACKS[type];
+    assert.equal(track.at(-1).t, attack.time);
+    assert.deepEqual(track[0], { ...track.at(-1), t: 0 });
+    key('KeyF');
+    step(0.7);
+    const before = hits.length;
+    fire(button);
+    step(attack.hit - 0.01);
+    assert.equal(hits.length, before);
+    step(0.02);
+    assert.equal(hits.length, before + 1);
+    assert.equal(hits.at(-1).weaponId, 'butterfly');
+    assert.equal(hits.at(-1).weapon, 'knife');
+    assert.equal(hits.at(-1).reach, 2.1);
+    step(0.6);
+    assert.ok(model.position.distanceTo(idle) < 0.01);
+  }
+  fire(2);
+  step(0.1);
+  key('Digit1');
+  step(0.6);
+  key('Digit3');
+  step(0.5);
+  assert.equal(model.children[0].name, 'butterfly');
+  assert.equal(hits.length, 2);
+});
+
+test('蝴蝶刀轻击翻掌斜挥，重击换向伸腕，命中时双柄合拢且刀尖靠近准星', t => {
+  const { key, fire, step, model, camera, viewCamera } = setup(t);
+  key('KeyB');
+  key('Digit7');
+  step(butterflyTracks.draw.at(-1).t + 0.01);
+  const blade = model.getObjectByName('butterfly-steel');
+  const turn = model.getObjectByName('butterfly-palm-turn');
+  const thumb = model.getObjectByName('butterfly-thumb');
+  const rest = thumb.quaternion.clone();
+  const tip = () => blade.localToWorld(new THREE.Vector3(0, 0.003, 0.245)).project(viewCamera);
+  for (const aspect of [640 / 268, 16 / 9, 4 / 3, 811 / 850]) {
+    camera.aspect = aspect;
+    step(0.01);
+    const start = tip();
+    assert.ok(Math.abs(start.x) < 0.1 && start.y < 0);
+    for (const [button, type] of [[0, 'slash'], [2, 'stab']]) {
+      const { hit, time } = KNIFE_ATTACKS[type];
+      fire(button);
+      step(hit - 0.04);
+      const before = tip();
+      step(0.04);
+      const contact = tip();
+      assert.ok(Math.abs(contact.x) < 0.1 && Math.abs(contact.y) < 0.16,
+        `${type} @ ${aspect}: ${contact.toArray()}`);
+      assert.ok(thumb.quaternion.angleTo(rest) > 0.5);
+      assert.equal(model.getObjectByName('butterfly-free').rotation.x, 0);
+      assert.equal(model.getObjectByName('butterfly-blade').rotation.x, 0);
+      assert.equal(turn.rotation.x, button === 0 ? 0 : Math.PI);
+      const back = new THREE.Vector3(1, 0, 0).applyQuaternion(model.quaternion);
+      step(0.04);
+      const after = tip();
+      if (button === 0) {
+        assert.ok(back.z < 0 && before.x > contact.x && after.x < contact.x);
+      } else {
+        assert.ok(back.z > 0 && before.y < contact.y && model.position.z < -0.65);
+      }
+      step(time - hit);
+      assert.equal(turn.rotation.x, 0);
+      assert.ok(thumb.quaternion.angleTo(rest) < 1e-6);
+      assert.ok(tip().distanceTo(start) < 0.012);
+    }
+  }
+});
+
+test('蝴蝶刀切出后接检视，双销轴间距不变，扇形展示时拇指压住主柄', t => {
+  const { key, model, step, camera, viewCamera, render, hits } = setup(t);
+  key('KeyB');
+  key('Digit7');
+  key('KeyF');
+  const part = name => model.getObjectByName('butterfly-' + name);
+  const held = part('held'), free = part('free'), grip = part('grip'), blade = part('blade');
+  const steel = part('steel'), thumb = part('thumb');
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  const drawFrames = Math.round(100 * butterflyTracks.draw.at(-1).t);
+  for (let i = 1; i <= drawFrames + 260; i++) {
+    step(0.01);
+    const elapsed = (i - drawFrames) / 100;
+    if (elapsed < 0) assert.equal(grip.rotation.x, 0);
+    if (i === 2) assert.ok(blade.rotation.x > 3.1);
+    if (i === drawFrames) assert.ok(blade.rotation.x < 0.01);
+    if (elapsed === 0.68) assert.ok(grip.rotation.x < -3);
+    const spacing = held.getWorldPosition(a).distanceTo(free.getWorldPosition(b));
+    assert.ok(Math.abs(spacing - 0.019) < 1e-6);
+    if (elapsed >= 1.3 && elapsed <= 1.88) {
+      const pad = grip.worldToLocal(thumb.localToWorld(a.set(0, 0, 0.02)));
+      assert.ok(pad.x < -0.01 && pad.length() < 0.029);
+      assert.ok(free.rotation.x > 0.35);
+    }
+    if (i < 17) continue;
+    for (const aspect of [16 / 9, 4 / 3, 811 / 850]) {
+      camera.aspect = aspect;
+      render();
+      const tip = steel.localToWorld(a.set(0, 0.003, 0.245)).project(viewCamera);
+      assert.ok(Math.max(Math.abs(tip.x), Math.abs(tip.y), Math.abs(tip.z)) < 1,
+        `frame ${i} @ ${aspect} ${tip.toArray()}`);
+    }
+  }
+  assert.equal(grip.rotation.x, 0);
+  assert.equal(blade.rotation.x, 0);
+  assert.equal(free.rotation.x, 0);
+  assert.equal(hits.length, 0);
+});
+
+test('蝴蝶刀切出中抢攻会平滑接柄，仍在原命中帧结算', t => {
+  const { key, model, step, fire, hits } = setup(t);
+  key('KeyB');
+  key('Digit7');
+  step(0.32);
+  const blade = model.getObjectByName('butterfly-blade');
+  const before = blade.rotation.x;
+  fire(0);
+  step(0.01);
+  assert.ok(before > 2 && Math.abs(blade.rotation.x - before) < 0.1);
+  step(0.18);
+  assert.equal(blade.rotation.x, 0);
+  assert.equal(hits.length, 0);
+  step(0.02);
+  assert.equal(hits.length, 1);
+});
+
 test('F 只播放一次，各武器回到待机，检视不触发命中', t => {
   const { key, step, model, shots } = setup(t);
-  for (const [i, weapon] of ['rifle', 'pistol', 'knife'].entries()) {
+  for (const [i, weapon] of Object.keys(WEAPONS).entries()) {
+    key('KeyB');
     key('Digit' + (i + 1));
-    step(0.4);
+    step(weapon === 'butterfly' ? butterflyTracks.draw.at(-1).t + 0.01 : 0.4);
+    assert.equal(model.children[0].name, weapon);
     const idle = model.position.clone();
     const duration = inspectDuration(weapon);
     assert.deepEqual(sampleInspect(weapon, 0), sampleInspect(weapon, duration));
     key('KeyF');
     step(1);
-    assert.ok(model.position.distanceTo(idle) > 0.1);
+    assert.ok(model.position.distanceTo(idle) > 0.08, weapon);
     key('KeyF');
     step(duration - 0.98);
     key('KeyF', { repeat: true });

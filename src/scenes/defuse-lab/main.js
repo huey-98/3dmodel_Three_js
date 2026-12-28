@@ -139,6 +139,8 @@ const gun = createCarbine({
   camera,
   domElement: renderer.domElement,
   isFirstPerson: canUseGun,
+  canSelect: () => mode === '3v3' && ruleAt !== null
+    && controlledActor()?.hp > 0 && rules.getState().phase !== 'ended',
   traceWorld: arena.traceWorld,
   hudRoot: document.body,
   getSound: () => true,
