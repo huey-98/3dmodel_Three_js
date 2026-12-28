@@ -10,8 +10,8 @@ test('近景合批只合并固定部件，换弹、扳机和枪口仍随各自�
   const views = createWeaponViews({ scene: new THREE.Scene() });
   const { rifleView, pistolView, knifeParts, rifleBolt, rifleMag, pistolSlide, pistolMag } = views;
   assert.equal(knifeParts.parent, views.knifeView);
-  for (const group of [rifleView, rifleBolt, rifleMag, pistolView, knifeParts]) {
-    const meshes = group.children.filter((obj) => obj.isMesh && obj !== pistolSlide && obj !== pistolMag);
+  for (const group of [rifleView, rifleBolt, rifleMag, pistolView, pistolSlide, pistolMag, knifeParts]) {
+    const meshes = group.children.filter((obj) => obj.isMesh);
     assert.ok(meshes.length > 0);
     assert.equal(new Set(meshes.map((mesh) => mesh.material)).size, meshes.length);
     assert.ok(meshes.every((mesh) => !mesh.frustumCulled));
@@ -23,7 +23,19 @@ test('近景合批只合并固定部件，换弹、扳机和枪口仍随各自�
     assert.equal(part.parent, pistolView);
   }
   const muzzle = views.pistolMuzzle.getWorldPosition(new THREE.Vector3());
+  const mark = pistolSlide.children.find(obj => obj.material?.alphaTest > 0);
+  assert.equal(mark.material.map.colorSpace, THREE.SRGBColorSpace);
+  const slideBounds = new THREE.Box3().setFromObject(pistolSlide);
+  assert.ok(slideBounds.min.z <= -0.05 && slideBounds.max.z >= 0.149);
+  assert.ok(slideBounds.max.y > 0.07, '照门与套筒一起后移');
+  const markBefore = mark.getWorldPosition(new THREE.Vector3());
+  const magBefore = pistolMag.getWorldPosition(new THREE.Vector3());
   pistolSlide.position.z -= 0.045;
-  pistolMag.position.y -= 0.12;
+  pistolMag.translateY(-0.12);
+  // 和渲染帧一样，向合批后的静态子网格传播父节点变换。
+  pistolView.updateMatrixWorld(true);
+  const markAfter = mark.getWorldPosition(new THREE.Vector3());
+  assert.ok(Math.abs(markAfter.z - markBefore.z + 0.045) < 1e-6);
+  assert.ok(Math.abs(pistolMag.getWorldPosition(new THREE.Vector3()).distanceTo(magBefore) - 0.12) < 1e-6);
   assert.deepEqual(views.pistolMuzzle.getWorldPosition(new THREE.Vector3()), muzzle);
 });

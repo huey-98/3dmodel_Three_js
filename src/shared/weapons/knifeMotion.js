@@ -78,7 +78,7 @@ function sweepGeometry(rings) {
 // 刀身截面：外弧是刀背（厚），内弧是刃口（收成一条线），从根部向刀尖逐渐收窄。
 function bladeRings(pick) {
   const rings = [];
-  const steps = 12;
+  const steps = 32;
   for (let i = 0; i <= steps; i += 1) {
     const u = i / steps;
     const spine = 0.015 * (1 - u ** 1.6) + 0.0004;
@@ -89,10 +89,19 @@ function bladeRings(pick) {
   return rings;
 }
 
-// 刀体：刀背到开刃线之间，用深色钢。
-export function karambitBladeGeo() {
+// 刀脊与主磨面共用接缝。切出和检视时，两组不同斜率的面分别受光。
+export function karambitSpineGeo() {
   return sweepGeometry(bladeRings((spine, edge, thick) => [
     { x: 0, r: spine },
+    { x: thick * 0.86, r: spine * 0.75 },
+    { x: thick, r: spine * 0.3 },
+    { x: -thick, r: spine * 0.3 },
+    { x: -thick * 0.86, r: spine * 0.75 },
+  ]));
+}
+
+export function karambitBladeGeo() {
+  return sweepGeometry(bladeRings((spine, edge, thick) => [
     { x: thick, r: spine * 0.3 },
     { x: thick * 0.5, r: -edge * 0.5 },
     { x: -thick * 0.5, r: -edge * 0.5 },
@@ -113,16 +122,18 @@ export function karambitEdgeGeo() {
 // 握柄：与刀身同侧弯曲的椭圆截面，中段略鼓，握持处贴着掌心。
 export function karambitHandleGeo() {
   const rings = [];
-  const steps = 8;
+  const steps = 40;
   for (let i = 0; i <= steps; i += 1) {
     const u = i / steps;
     const swell = 1 + 0.12 * Math.sin(u * Math.PI);
+    const scallop = 0.003 * Math.sin(u * 4 * Math.PI) ** 2;
     const tx = 0.0095 * swell;
     const tr = 0.0135 * swell;
     const section = [];
-    for (let k = 0; k < 8; k += 1) {
-      const angle = (k / 8) * Math.PI * 2;
-      section.push({ x: tx * Math.cos(angle), r: tr * Math.sin(angle) });
+    for (let k = 0; k < 16; k += 1) {
+      const angle = (k / 16) * Math.PI * 2;
+      const radius = Math.sin(angle) < 0 ? tr - scallop : tr;
+      section.push({ x: tx * Math.cos(angle), r: radius * Math.sin(angle) });
     }
     rings.push(ringAt(arcPoint(HANDLE_RADIUS, -u * HANDLE_SWEEP), section));
   }
@@ -144,6 +155,22 @@ export const KNIFE_IDLE = {
   x: 0.218, y: -0.174, z: -0.46, dx: 0.98, dy: -0.15, dz: 0.06,
   roll: 2.37, curl: 0.94, elbowX: 0.36, withdraw: 0,
 };
+
+// 从右边缘提腕。刀先垂在食指下方，再沿屏幕顺时针从左上翻过，接柄后落回反握。
+// spin 是绕指环的连续角度，单独驱动刀体，手腕只负责送出和回收。
+const drawKey = (t, spin, changes) => ({ t, ...KNIFE_IDLE, spin, ...changes });
+export const KNIFE_DRAW = [
+  drawKey(0, 5.18, { x: 0.68, y: -0.31, z: -0.48, roll: 2.86, curl: 0.4, elbowX: 0.57, withdraw: 1 }),
+  drawKey(0.09, 5.03, { x: 0.54, y: -0.12, z: -0.52, roll: 2.74, curl: 0.25, elbowX: 0.55, withdraw: 1 }),
+  drawKey(0.15, 4.48, { x: 0.412, y: -0.044, z: -0.54, roll: 2.63, curl: 0.13, elbowX: 0.49, withdraw: 1 }),
+  drawKey(0.20, 3.37, { x: 0.378, y: -0.052, z: -0.56, roll: 2.57, curl: 0.1, elbowX: 0.46, withdraw: 1 }),
+  drawKey(0.26, 2.12, { x: 0.373, y: -0.079, z: -0.565, roll: 2.55, curl: 0.16, elbowX: 0.44, withdraw: 1 }),
+  drawKey(0.32, 0.69, { x: 0.399, y: -0.092, z: -0.55, roll: 2.39, curl: 0.45, elbowX: 0.44, withdraw: 0.94 }),
+  drawKey(0.39, 0, { x: 0.357, y: -0.114, z: -0.526, roll: 2.19, curl: 0.97, elbowX: 0.46, withdraw: 0.8 }),
+  drawKey(0.49, 0, { x: 0.26, y: -0.158, z: -0.48, roll: 2.32, curl: 1, elbowX: 0.4, withdraw: 0.19 }),
+  drawKey(0.57, 0, { x: 0.207, y: -0.182, roll: 2.42, curl: 0.97 }),
+  drawKey(0.66, 0),
+];
 
 // 轻击先沉腕换向，握拳从左下带刃向右扫，出画后在低位解腕。
 // 主挥段刀尖朝左，手肘晚于拳头经过中线。

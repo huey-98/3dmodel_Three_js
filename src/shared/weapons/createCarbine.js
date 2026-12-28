@@ -7,7 +7,7 @@ import {
   chipGeo, holeGeo, slashGeo, flameGeo, tracerGeo,
   _origin, _aim, _dir, _muzzleLocal, aimQuat,
 } from './resources.js';
-import { KNIFE_IDLE, KNIFE_SLASH, KNIFE_STAB, sampleKnife } from './knifeMotion.js';
+import { KNIFE_IDLE, KNIFE_DRAW, KNIFE_SLASH, KNIFE_STAB, sampleKnife } from './knifeMotion.js';
 import { createFirearm } from './firearmVariants.js';
 import { createButterfly } from './butterfly.js';
 import { butterflyTracks } from './butterflyTracks.js';
@@ -17,6 +17,7 @@ import { createHudDom, drawWeaponIcon } from './hud.js';
 import { createTone } from './audio.js';
 import { createGunEffects } from './effects.js';
 import { createWeaponViews } from './viewmodels.js';
+import { createMetalReflection } from './finish.js';
 import { traceWorldShot, WALL_OPTIONS } from '../shotResult.js';
 
 // 第一人称武器：1 步枪连发，2 手枪单点，3 刀具轻击 / 重击。B 选择各槽位的装备。
@@ -25,6 +26,7 @@ import { traceWorldShot, WALL_OPTIONS } from '../shotResult.js';
 
 // 这些几何来自 resources.js 的模块级缓存，多个实例共用，退出时不释放。
 const SHARED_GEOS = new Set([chipGeo, holeGeo, slashGeo, flameGeo, tracerGeo]);
+const knifeDraws = { knife: KNIFE_DRAW, butterfly: butterflyTracks.draw };
 
 export function createCarbine({
   scene,
@@ -54,6 +56,8 @@ export function createCarbine({
   let holding = false;
   let swing = 0;
   let knifeAttack = 'slash';
+  let knifeTrack = KNIFE_SLASH;
+  let followUpLeft = 0;
   let knifeStruck = false;
   const animatedKnifePose = { ...KNIFE_IDLE };
   let interruptedFlip = null;
@@ -73,6 +77,7 @@ export function createCarbine({
   const missEnd = new THREE.Vector3();
 
   const viewScene = new THREE.Scene();
+  const reflection = createMetalReflection();
   viewScene.add(new THREE.HemisphereLight(0xfff6ea, 0x8a7560, 1.05));
   const viewKey = new THREE.DirectionalLight(0xfff3e2, 1.45);
   viewKey.position.set(0.35, 1.2, 2.4);
@@ -93,6 +98,11 @@ export function createCarbine({
     if (views.has(key)) return views.get(key);
     const kind = WEAPONS[key].slot;
     const parts = key === kind ? defaults : key === 'butterfly' ? createButterfly() : createFirearm(key);
+    parts[kind + 'View'].traverse(obj => {
+      if (!obj.isMesh || !(obj.material.metalness >= 0.2)) return;
+      obj.material.envMap = reflection;
+      obj.material.envMapIntensity = 0.82;
+    });
     const arm = parts[kind + 'Arm'];
     const view = {
       parts, root: parts[kind + 'View'], muzzle: parts[kind + 'Muzzle'],
@@ -137,6 +147,7 @@ export function createCarbine({
   }
 
   function refillAmmo() {
+    followUpLeft = 0;
     inspectTime = null;
     for (const key of Object.keys(WEAPONS)) {
       if (WEAPONS[key].slot === 'knife') continue;
@@ -248,7 +259,8 @@ export function createCarbine({
   }
 
   function applyBob(origin, knife = false) {
-    const amp = motion.moving ? (motion.running ? 0.016 : 0.01) : 0.003;
+    const amp = (motion.moving ? (motion.running ? 0.016 : 0.01) : 0.003)
+      * (id === 'butterfly' && swing > 0 && knifeAttack === 'slash' ? 1 - knifePose.withdraw : 1);
     const scale = knife ? 0.62 : 1;
     const side = knife ? 0.45 : 1;
     origin.x += Math.sin(bob) * amp * scale * side;
@@ -256,7 +268,7 @@ export function createCarbine({
     if (knife && motion.moving) origin.z -= Math.sin(bob * 2) * amp * 0.35;
   }
 
-  function poseFingers(ready, motionNow) {
+  function poseFingers(ready, motionNow, ringGrip) {
     const grip = 0.38 + ready * 0.4;
     if (slot === 'rifle') {
       const { rifleRight, rifleLeft, rifleTrigger, rifleMag, rifleBolt } = view.parts;
@@ -292,7 +304,7 @@ export function createCarbine({
       pistolHand.group.position.copy(pistolHand.group.userData.rest);
       pistolHand.group.position.z -= motionNow.bolt * 0.02;
       pistolMag.position.copy(pistolMag.userData.rest);
-      pistolMag.position.y -= motionNow.mag * 0.12;
+      pistolMag.translateY(-motionNow.mag * 0.12);
       pistolSupport.pose({
         curl: 0.58 + motionNow.support * 0.12 - motionNow.mag * 0.2,
         thumbCurl: 0.42 + motionNow.mag * 0.4,
@@ -302,10 +314,10 @@ export function createCarbine({
     } else if (id === 'butterfly') {
       view.parts.animate(knifePose);
     } else {
-      const open = inspectTime === null ? 0 : (1 - knifePose.curl) * knifePose.withdraw;
+      const open = (1 - knifePose.curl) * ringGrip;
       view.parts.knifeHand.pose({
         curl: knifePose.curl, thumbCurl: 0.58 - 0.45 * open, tuck: 0.92 - open,
-        index: inspectTime === null ? null : THREE.MathUtils.lerp(knifePose.curl, 0.85, knifePose.withdraw),
+        index: THREE.MathUtils.lerp(knifePose.curl, 0.85, ringGrip),
       });
     }
   }
@@ -336,29 +348,33 @@ export function createCarbine({
     arm.quaternion.slerp(armRotation.setFromRotationMatrix(armBasis), inspect.show);
   }
 
-  function placeKnifeArms(lift, inspecting) {
+  function placeKnifeArms(lift, inspecting, ringGrip) {
     const { knifeHand, knifeArm, knifeParts, knifeOff, knifeView } = view.parts;
     const hand = knifeHand.group;
     hand.position.copy(hand.userData.rest);
-    if (knifeParts && inspecting) {
+    if (knifeParts && ringGrip > 0) {
       // 用实际食指关节对齐指环。先还原手的位置，避免每帧叠加位移。
       knifeHand.indexJoint.getWorldPosition(ringDelta);
       knifeView.worldToLocal(ringDelta);
       ringDelta.sub(knifeParts.pivot);
-      hand.position.addScaledVector(ringDelta, -THREE.MathUtils.smoothstep(knifePose.withdraw, 0, 0.8));
+      hand.position.addScaledVector(ringDelta, -THREE.MathUtils.smoothstep(ringGrip, 0, 0.8));
     }
     elbow.x = knifePose.elbowX;
-    armEnd.copy(elbow);
-    hand.worldToLocal(armEnd);
-    armBasis.lookAt(knifeArm.position, armEnd, armUp);
-    knifeArm.quaternion.setFromRotationMatrix(armBasis);
+    if (knifeHand.aimSleeve) {
+      knifeHand.aimSleeve(elbow);
+    } else {
+      armEnd.copy(elbow);
+      hand.worldToLocal(armEnd);
+      armBasis.lookAt(knifeArm.position, armEnd, armUp);
+      knifeArm.quaternion.setFromRotationMatrix(armBasis);
+    }
     // 左手先让出刀路，再略早于主手回位。
     const sweep = knifePose.withdraw;
     knifeOff.visible = !inspecting || sweep < 1;
     knifeOff.position.copy(offBase);
     knifeOff.position.x += viewmodel.position.x - knifePose.x - 0.075 * sweep;
     knifeOff.position.y += viewmodel.position.y - lift - knifePose.y - 0.24 * sweep;
-    if (inspecting) knifeOff.position.y -= 0.24 * sweep;
+    if (inspecting || id === 'butterfly') knifeOff.position.y -= 0.24 * sweep;
     knifeOff.position.z += viewmodel.position.z - knifePose.z + 0.065 * sweep;
     knifeOff.rotation.z = -0.25 * sweep;
   }
@@ -372,37 +388,38 @@ export function createCarbine({
     const dip = 1 - ready;
     const reload = reloadMotion();
     const inspect = inspectTime === null || equip < 1 ? null : sampleInspect(id, inspectTime, inspectPose);
+    let ringGrip = 0;
     if (slot === 'knife') {
       const attack = KNIFE_ATTACKS[knifeAttack];
-      const track = id === 'butterfly' ? butterflyTracks[knifeAttack]
-        : knifeAttack === 'stab' ? KNIFE_STAB : KNIFE_SLASH;
-      if (id === 'butterfly' && equip < 1) {
-        const draw = butterflyTracks.draw;
+      if (equip < 1) {
+        const draw = knifeDraws[id];
         knifePose = sampleKnife(equip * draw.at(-1).t, draw, animatedKnifePose);
       } else if (swing > 0) {
         const elapsed = attack.time - swing;
-        knifePose = sampleKnife(elapsed, track, animatedKnifePose);
+        // 爪子刀攻击轨道没有 spin 通道，清掉上次切出留下的角度。
+        animatedKnifePose.spin = 0;
+        knifePose = sampleKnife(elapsed, knifeTrack, animatedKnifePose);
         // 抢攻时在命中前完成接柄，保持原有判定时间。
-        if (interruptedFlip && elapsed < 0.12) {
-          const blend = THREE.MathUtils.smoothstep(elapsed, 0, 0.12);
+        const catchTime = knifeAttack === 'slash' ? knifeTrack[1].t : 0.12;
+        if (interruptedFlip && elapsed < catchTime) {
+          const blend = THREE.MathUtils.smoothstep(elapsed, 0, catchTime);
+          ringGrip = interruptedFlip.withdraw * (1 - blend);
           for (const channel in interruptedFlip) {
             knifePose[channel] = THREE.MathUtils.lerp(interruptedFlip[channel], knifePose[channel], blend);
           }
         }
       } else knifePose = inspect ?? idlePose(id);
-      if (id !== 'butterfly') view.parts.knifeParts.rotation.x = inspect?.spin ?? 0;
+      if (id === 'knife') {
+        if (equip < 1 || inspect) ringGrip = knifePose.withdraw;
+        view.parts.knifeParts.rotation.x = knifePose.spin ?? 0;
+      }
     }
-    poseFingers(ready, reload);
+    poseFingers(ready, reload, ringGrip);
 
     const pose = slot === 'knife' ? knifePose : inspect ?? idlePose(id);
     _origin.set(pose.x, pose.y, pose.z);
     _dir.set(pose.dx, pose.dy, pose.dz);
-    if (slot === 'knife') {
-      if (id !== 'butterfly') {
-        _origin.y -= dip * 0.2;
-        _origin.x += dip * 0.06;
-      }
-    } else {
+    if (slot !== 'knife') {
       _aim.copy(_origin).addScaledVector(_dir, view.muzzle.position.z);
       _origin.y -= dip * 0.26;
       _origin.z += dip * 0.08;
@@ -433,9 +450,10 @@ export function createCarbine({
     viewmodel.position.copy(_origin);
     aimQuat(_origin, _aim, pose.roll - (id !== slot ? reload.drop * 0.45 : 0), viewmodel.quaternion);
     if (slot === 'knife') {
-      const lift = inspect || id === 'butterfly' && equip < 1 ? 0 : knifeLift(knifePose, camera.aspect);
+      // 蝴蝶刀的窄屏补偿由近景相机完成，双手一起抬高，避免撞到下方 HUD。
+      const lift = inspect || id === 'butterfly' ? 0 : knifeLift(knifePose, camera.aspect);
       viewmodel.position.y += lift;
-      placeKnifeArms(lift, Boolean(inspect));
+      placeKnifeArms(lift, Boolean(inspect), ringGrip);
     } else {
       placeGunArms(inspect);
     }
@@ -445,18 +463,26 @@ export function createCarbine({
     if (disposed || !isFirstPerson() || gap > 0) return;
     if (slot === 'knife') {
       interruptedFlip = null;
-      if (id === 'butterfly' && (equip < 1 || inspectTime !== null)) {
+      if (equip < 1 || inspectTime !== null) {
         interruptedFlip = {};
-        for (const channel in idlePose(id)) {
+        for (const channel in knifeDraws[id][0]) {
           if (channel !== 't') interruptedFlip[channel] = knifePose[channel];
         }
         // 整圈后的夹持角取最近的等价角，避免在收回时倒转一整圈。
-        interruptedFlip.spin = Math.atan2(Math.sin(knifePose.spin), Math.cos(knifePose.spin));
+        const spin = knifePose.spin ?? 0;
+        interruptedFlip.spin = Math.atan2(Math.sin(spin), Math.cos(spin));
       }
       inspectTime = null;
-      if (id === 'butterfly') equip = 1;
+      equip = 1;
       knifeAttack = button === 2 ? 'stab' : 'slash';
       const attack = KNIFE_ATTACKS[knifeAttack];
+      // 只在有效出刀时切换轨道。首刀冷却结束后留 0.32 秒接反向挥刀。
+      if (id === 'butterfly') {
+        knifeTrack = button === 0 && followUpLeft > 0 ? butterflyTracks.backslash : butterflyTracks[knifeAttack];
+        followUpLeft = knifeTrack === butterflyTracks.slash ? attack.gap + 0.32 : 0;
+      } else {
+        knifeTrack = button === 2 ? KNIFE_STAB : KNIFE_SLASH;
+      }
       gap = attack.gap;
       swing = attack.time;
       knifeStruck = false;
@@ -504,8 +530,9 @@ export function createCarbine({
     slot = spec().slot;
     loadout[slot] = id;
     view = getView(id);
-    if (id === 'butterfly') knifePose = butterflyTracks.draw[0];
+    if (slot === 'knife') knifePose = knifeDraws[id][0];
     interruptedFlip = null;
+    followUpLeft = 0;
     viewmodel.add(view.root);
     if (view.off) viewScene.add(view.off);
     inspectTime = null;
@@ -525,6 +552,7 @@ export function createCarbine({
     inspectTime = null;
     swing = 0;
     picking = true;
+    followUpLeft = 0;
     restoreLock = document.pointerLockElement === domElement;
     if (restoreLock) document.exitPointerLock();
     picker.open(id, loadout);
@@ -564,6 +592,7 @@ export function createCarbine({
     event.preventDefault();
   }
   function onBlur() {
+    followUpLeft = 0;
     closePicker(false);
     holding = false;
     inspectTime = null;
@@ -590,6 +619,7 @@ export function createCarbine({
     else if (event.code === 'KeyF' && isFirstPerson() && inspectTime === null
       && !reloading && !holding && gap <= 0 && swing <= 0) {
       inspectTime = 0;
+      followUpLeft = 0;
     }
   }
 
@@ -606,14 +636,17 @@ export function createCarbine({
       running: Boolean(nextMotion.running),
       airborne: Boolean(nextMotion.airborne),
     };
-    bob += dt * (motion.moving ? 8.5 : 1.6);
+    // 首刀收回时恢复同一相位的起伏，避免跑动把回程的末端带向上方。
+    if (swing <= 0 || knifeTrack !== butterflyTracks.slash) bob += dt * (motion.moving ? 8.5 : 1.6);
     gap = Math.max(0, gap - dt);
-    const drawDuration = id === 'butterfly' ? butterflyTracks.draw.at(-1).t : 0.32;
+    followUpLeft = Math.max(0, followUpLeft - dt);
+    const drawDuration = slot === 'knife' ? knifeDraws[id].at(-1).t : 0.32;
     equip = Math.min(1, equip + dt / drawDuration);
     triggerPull = Math.max(0, triggerPull - dt * 7);
     shotSpread = Math.max(0, shotSpread - dt * 36);
     if (picking && (!canSelect() || vitals.hp <= 0)) closePicker(false);
     if (!isFirstPerson() || picking) {
+      followUpLeft = 0;
       inspectTime = null;
       holding = false;
       swing = 0;
@@ -684,8 +717,15 @@ export function createCarbine({
 
   function render(renderer) {
     if (disposed || !isFirstPerson()) return;
-    // 窄窗口按底边对齐扩展上方留白，保持近景比例和刀尖余量。
-    frameViewmodel(viewCamera, camera.aspect, slot === 'knife', inspectTime === null || equip < 1 ? 0 : inspectPose.show);
+    const show = inspectTime === null || equip < 1 ? 0 : inspectPose.show;
+    // 窄屏待机时把四分之一的额外空间留在下方，挥刀途中随手腕升高逐渐居中。
+    let anchor = 1;
+    if (id === 'butterfly') {
+      const lift = knifeAttack === 'slash' ? 1 : THREE.MathUtils.smoothstep(knifePose.y, -0.31, -0.15);
+      const contact = swing > 0 ? knifePose.withdraw * lift : 0;
+      anchor = THREE.MathUtils.lerp(0.75, 0.5, contact);
+    }
+    frameViewmodel(viewCamera, camera.aspect, slot === 'knife', show, anchor);
     const prev = renderer.autoClear;
     renderer.autoClear = false;
     renderer.clearDepth();
@@ -719,10 +759,12 @@ export function createCarbine({
     vitalsEl.remove();
     picker.dispose();
     const roots = new Set([defaults.rifleView, defaults.pistolView, defaults.knifeView, defaults.knifeOff]);
+    reflection.dispose();
+    for (const texture of defaults.textures) texture.dispose();
     for (const cached of views.values()) {
       roots.add(cached.root);
       if (cached.off) roots.add(cached.off);
-      for (const texture of cached.parts.textures ?? []) texture.dispose();
+      if (cached.parts !== defaults) for (const texture of cached.parts.textures ?? []) texture.dispose();
     }
     for (const root of roots) {
       root.traverse((obj) => {

@@ -17,11 +17,11 @@ function viewmodelAspect(aspect, knife) {
   return Math.max(aspect, knife ? 1.55 : 1.15);
 }
 
-export function frameViewmodel(camera, aspect, knife, show = 0) {
+export function frameViewmodel(camera, aspect, knife, show = 0, anchor = 1) {
   // 检视时窄屏逐渐拉开取景并靠近画面中间，避免横放的消音器和转刀被边缘裁切。
   const width = THREE.MathUtils.lerp(viewmodelAspect(aspect, knife), Math.max(1.7, aspect), show);
   const height = width / aspect;
-  camera.setViewOffset(width, 1, 0, (1 - height) * (1 - 0.5 * show), width, height);
+  camera.setViewOffset(width, 1, 0, (1 - height) * THREE.MathUtils.lerp(anchor, 0.5, show), width, height);
 }
 
 const halfHeight = Math.tan(THREE.MathUtils.degToRad(VIEWMODEL_FOV / 2));

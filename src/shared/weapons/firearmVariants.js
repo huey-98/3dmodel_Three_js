@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
+import { block, collar, pistolDetails, pistolGrip, stamp, stud } from './finish.js';
 import { buildHand, pointHand, addArm } from './hands.js';
 
 // 枪口朝局部 +Z。活动组件单独成组，以便换弹和扳机动画沿用现有控制器。
@@ -10,10 +11,10 @@ export function createFirearm(id) {
   const rifle = id === 'ak47';
   const heavy = id === 'deagle';
   const view = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: heavy ? 0xc6cdd2 : 0x666e72, metalness: 0.12, roughness: 0.58 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x41464a, metalness: 0.08, roughness: 0.72 });
-  const edge = new THREE.MeshStandardMaterial({ color: heavy ? 0xe0e4e6 : 0x929b9e, metalness: 0.08, roughness: 0.55 });
-  const polymer = new THREE.MeshStandardMaterial({ color: 0x44484a, roughness: 0.78, metalness: 0.08 });
+  const metal = new THREE.MeshStandardMaterial({ color: heavy ? 0xc3cdd6 : 0x596673, metalness: heavy ? 0.74 : 0.47, roughness: heavy ? 0.26 : 0.43 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x303842, metalness: 0.32, roughness: 0.56 });
+  const edge = new THREE.MeshStandardMaterial({ color: heavy ? 0xe0e4e6 : 0x909fa9, metalness: 0.54, roughness: 0.34 });
+  const polymer = new THREE.MeshStandardMaterial({ color: 0x33383d, roughness: 0.78, metalness: 0.08 });
   const textures = [];
   let woodMap;
   if (rifle) {
@@ -33,7 +34,7 @@ export function createFirearm(id) {
     woodMap.colorSpace = THREE.SRGBColorSpace;
     textures.push(woodMap);
   }
-  const wood = new THREE.MeshStandardMaterial({ map: woodMap || null, color: 0xffffff, roughness: 0.8 });
+  const wood = rifle && new THREE.MeshStandardMaterial({ map: woodMap, roughness: 0.54 });
   const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.52, metalness: 0.04 });
   const cloth = new THREE.MeshStandardMaterial({ map: clothMap, roughness: 0.88 });
   const sleeve = new THREE.MeshStandardMaterial({ map: clothMap, color: 0x77818b, roughness: 0.92 });
@@ -52,11 +53,29 @@ export function createFirearm(id) {
   const group = (parent, pos) => { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); return remember(g); };
   let moving, trigger, mag, muzzle, right, left, arm;
   if (rifle) {
-    box(view, wood, [0.043, 0.07, 0.21], [0, 0.015, -0.25], -0.08);
-    box(view, dark, [0.046, 0.076, 0.012], [0, 0.012, -0.355]);
+    block(view, wood, 43, 70, 218, 0, 15, -250, 9).rotation.x = -0.08;
+    block(view, dark, 46, 76, 12, 0, 7, -358, 4).rotation.x = -0.08;
+    block(view, dark, 48, 65, 18, 0, 21, -145, 5);
+    stud(view, metal, 4, 50, 0, 25, -145);
     bevel(view, metal, [0.052, 0.064, 0.20], [0, 0.018, -0.045], 0.004);
-    bevel(view, edge, [0.046, 0.022, 0.19], [0, 0.06, -0.04], 0.005);
-    box(view, metal, [0.043, 0.014, 0.18], [0, 0.061, -0.04]);
+    // 薄壳顶盖的拱面和横向加强筋，沿枪管轴向延伸。
+    const cover = new THREE.Shape();
+    cover.moveTo(-0.024, 0.044);
+    cover.lineTo(-0.021, 0.06);
+    cover.bezierCurveTo(-0.018, 0.079, 0.018, 0.079, 0.021, 0.06);
+    cover.lineTo(0.024, 0.044);
+    cover.closePath();
+    const shell = new THREE.ExtrudeGeometry(cover, { depth: 0.192, bevelEnabled: false });
+    shell.translate(0, 0, -0.137);
+    view.add(viewMesh(shell, metal));
+    for (const z of [-116, -64, -15, 36]) {
+      const band = new THREE.ExtrudeGeometry(cover, { depth: 0.005, bevelEnabled: false });
+      band.scale(1.055, 1.027, 1);
+      band.translate(0, 0, z / 1000);
+      view.add(viewMesh(band, dark));
+    }
+    block(view, dark, 23, 12, 13, 0, 56, -139, 2);
+    stamp(view, textures, 'AK-47   7.62', 26.3, 5, -36, 60);
     box(view, dark, [0.053, 0.008, 0.055], [0, 0.025, 0.063]);
     box(view, dark, [0.052, 0.041, 0.038], [0, 0.02, 0.082]);
     box(view, dark, [0.004, 0.029, 0.12], [-0.027, 0.025, -0.04]);
@@ -79,11 +98,23 @@ export function createFirearm(id) {
     const magGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.002, bevelThickness: 0.002, curveSegments: 16 });
     magGeo.rotateY(Math.PI / 2); magGeo.translate(-0.015, 0, 0);
     mag.add(viewMesh(magGeo, dark));
-    for (const x of [-0.016, 0.016]) {
-      box(mag, metal, [0.002, 0.12, 0.003], [x, -0.084, 0.025], -0.22);
+    for (const s of [-1, 1]) {
+      for (const offset of [-24, -8, 8, 24]) {
+        const path = new THREE.CatmullRomCurve3([[0, -8], [5, -63], [18, -119], [38, -165]]
+          .map(([z, y]) => new THREE.Vector3(s * 0.017, y / 1000, (offset + z) / 1000)));
+        mag.add(viewMesh(new THREE.TubeGeometry(path, 12, 0.0021, 8), metal));
+      }
     }
+    block(mag, metal, 37, 9, 68, 0, -175, 46, 2).rotation.x = -0.2;
     bevel(view, wood, [0.054, 0.05, 0.22], [0, 0.018, 0.20], 0.005);
-    bevel(view, wood, [0.038, 0.026, 0.20], [0, 0.064, 0.19], 0.004);
+    bevel(view, wood, [0.041, 0.032, 0.171], [0, 0.064, 0.204], 0.012);
+    block(view, dark, 44, 37, 13, 0, 63, 290, 5);
+    block(view, dark, 44, 37, 10, 0, 63, 122, 5);
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 6; j++) block(view, dark, 3, 9, 16, s * 17, 50, 146 + j * 23, 1.5);
+      block(view, wood, 7, 18, 157, s * 26, 21, 205, 3);
+      for (const z of [111, 305]) stud(view, dark, 3, 3, s * 27, 21, z);
+    }
     box(view, metal, [0.055, 0.054, 0.025], [0, 0.02, 0.095]);
     // 机匣铆钉、保险拨片和侧面轮廓线。
     for (const x of [-0.027, 0.027]) {
@@ -99,12 +130,24 @@ export function createFirearm(id) {
     tube(view, metal, 0.009, 0.39, [0, 0.032, 0.39]);
     tube(view, dark, 0.007, 0.25, [0, 0.07, 0.27]);
     box(view, metal, [0.028, 0.052, 0.025], [0, 0.052, 0.38]);
-    box(view, dark, [0.025, 0.036, 0.014], [0, 0.057, 0.51]);
-    for (const x of [-0.012, 0.012]) box(view, dark, [0.004, 0.025, 0.012], [x, 0.082, 0.51]);
-    box(view, dark, [0.004, 0.02, 0.009], [0, 0.086, 0.51]);
-    box(view, dark, [0.026, 0.008, 0.026], [0, 0.072, -0.005]);
-    box(view, metal, [0.023, 0.006, 0.018], [0, 0.078, -0.005]);
-    tube(view, dark, 0.013, 0.045, [0, 0.032, 0.605]);
+    block(view, dark, 24, 43, 17, 0, 58, 512, 2);
+    const hood = viewMesh(new THREE.TorusGeometry(0.013, 0.0023, 8, 24, 1.57 * Math.PI), dark);
+    hood.position.set(0, 0.089, 0.512);
+    hood.rotation.z = Math.PI * 0.715;
+    view.add(hood);
+    block(view, dark, 4, 18, 5, 0, 83, 512);
+    // 缺口照门、照门座与游标。
+    block(view, dark, 36, 35, 66, 0, 57, 84, 5);
+    block(view, metal, 24, 6, 87, 0, 78, 66, 2).rotation.x = 0.04;
+    for (const s of [-1, 1]) {
+      block(view, dark, 9, 9, 10, s * 8, 85, 27, 1);
+      for (let i = 0; i < 7; i++) block(view, edge, i % 2 ? 4 : 7, 1, 1.6, s * 7, 82 - i * 0.31, 41 + i * 8);
+    }
+    block(view, dark, 33, 10, 12, 0, 80, 72, 2);
+    stud(view, edge, 4, 37, 0, 80, 72);
+    collar(view, dark, 13, 45, 32, 605);
+    for (const z of [534, 572, 587, 595, 621]) collar(view, metal, z < 580 ? 10 : 14, 3, 32, z);
+    collar(view, polymer, 7, 1, 32, 628);
     muzzle = group(view, [0, 0.032, 0.628]);
     right = buildHand(leather, cloth, 'left', true); left = buildHand(leather, cloth, 'right', true);
     view.add(right.group, left.group);
@@ -128,32 +171,22 @@ export function createFirearm(id) {
     } else {
       bevel(moving, metal, [0.035, 0.035, front + 0.06], [0, 0.052, (front - 0.06) / 2], 0.003);
     }
-    for (const x of [-1, 1]) {
-      box(moving, edge, [0.002, 0.003, front + 0.03], [x * (heavy ? 0.021 : 0.016), heavy ? 0.069 : 0.066, (front - 0.06) / 2]);
-      box(moving, dark, [0.0015, 0.012, 0.045], [x * (heavy ? 0.023 : 0.018), 0.053, 0.035]);
-      box(moving, edge, [0.002, 0.002, 0.038], [x * (heavy ? 0.023 : 0.018), 0.059, 0.035]);
-    }
-    if (heavy) box(moving, edge, [0.022, 0.002, 0.21], [0, 0.075, 0.055]);
-    for (let i = 0; i < (heavy ? 7 : 5); i++) {
-      box(moving, dark, [heavy ? 0.046 : 0.036, 0.023, 0.002], [0, 0.052, -0.046 + i * 0.006], -0.22);
-    }
-    box(moving, dark, [0.013, 0.009, 0.012], [0, heavy ? 0.079 : 0.073, -0.045]);
-    box(moving, dark, [0.008, 0.009, 0.009], [0, heavy ? 0.079 : 0.073, front - 0.018]);
+    pistolDetails(id, view, moving, textures, { dark, edge });
+    block(moving, dark, heavy ? 45 : 35, 3, front * 1000 + 46, 0, heavy ? 37 : 38, (front * 1000 - 60) / 2);
     if (heavy) tube(moving, edge, 0.014, 0.004, [0, 0.052, front + 0.002]);
     tube(moving, dark, heavy ? 0.008 : 0.007, 0.002, [0, 0.052, front + (heavy ? 0.0045 : 0.001)]);
-    bevel(view, heavy ? metal : polymer, [heavy ? 0.04 : 0.032, 0.039, front + 0.025], [0, 0.018, (front - 0.025) / 2], 0.003);
-    box(view, edge, [0.002, 0.004, 0.065], [heavy ? 0.021 : 0.017, 0.018, 0.035]);
-    box(view, polymer, [heavy ? 0.036 : 0.03, 0.105, 0.043], [0, -0.047, -0.03], 0.2);
-    for (let i = 0; i < 4; i++) for (const x of [-0.019, 0.019]) {
-      if (heavy) box(view, dark, [0.002, 0.004, 0.032], [x, -0.036 - i * 0.012, -0.03]);
+    bevel(view, heavy ? metal : polymer, [heavy ? 0.04 : 0.032, 0.039, front + 0.06], [0, 0.018, (front - 0.06) / 2], 0.003);
+    if (!heavy) {
+      for (let j = 0; j < 3; j++) block(view, dark, 34, 4, 5, 0, 4, 87 + 14 * j);
+      stud(moving, dark, 5, 38, 0, 54, -10);
+      stud(moving, edge, 2.5, 39, 0, 54, -10, 6);
     }
     box(view, dark, [0.012, 0.006, 0.062], [0, -0.03, 0.018]);
     box(view, dark, [0.012, 0.028, 0.006], [0, -0.015, 0.047]);
     trigger = group(view, [0, 0, 0.02]);
     box(trigger, dark, [0.006, 0.025, 0.008], [0, -0.01, 0]);
-    mag = group(view, [0, -0.07, -0.02]);
-    box(mag, dark, [0.026, 0.085, 0.032], [0, 0, 0]);
-    box(mag, polymer, [0.033, 0.008, 0.043], [0, -0.044, 0]);
+    mag = group(view, [0, -0.062, -0.033]);
+    pistolGrip(view, mag, textures, polymer, heavy ? metal : dark, heavy);
     muzzle = group(view, [0, 0.052, front + (heavy ? 0.006 : 0.002)]);
     right = buildHand(leather, cloth, 'left', true); left = buildHand(leather, cloth, 'right', true);
     view.add(right.group, left.group);
