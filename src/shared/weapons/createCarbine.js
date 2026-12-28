@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import {
-  WEAPONS, RANGE, KNIFE_REACH, KNIFE_TIME, KNIFE_HIT,
-  RIFLE_MUZZLE_Z, RIFLE_ROLL, PISTOL_MUZZLE_Z,
+  WEAPONS, RANGE, KNIFE_REACH, KNIFE_ATTACKS, VIEWMODEL_FOV,
+  RIFLE_MUZZLE_Z, RIFLE_ROLL, PISTOL_MUZZLE_Z, RIFLE_VIEW, PISTOL_VIEW,
 } from './constants.js';
 import {
   aim, gunMuzzle, flightDir,
   chipGeo, holeGeo, slashGeo, flameGeo, tracerGeo,
   _origin, _aim, _dir, _muzzleLocal, aimQuat,
 } from './resources.js';
-import { KNIFE_POSES, sampleKnife } from './knifeMotion.js';
+import { KNIFE_IDLE, KNIFE_SLASH, KNIFE_STAB, sampleKnife } from './knifeMotion.js';
 import { createHudDom, drawWeaponIcon } from './hud.js';
 import { createTone } from './audio.js';
 import { createGunEffects } from './effects.js';
@@ -44,8 +44,10 @@ export function createCarbine({
   let holding = false;
   let dryPlayed = false;
   let swing = 0;
+  let knifeAttack = 'slash';
   let knifeStruck = false;
-  let knifePose = KNIFE_POSES[0];
+  const animatedKnifePose = { ...KNIFE_IDLE };
+  let knifePose = KNIFE_IDLE;
   let viewKick = 0;
   let triggerPull = 0;
   let shotSpread = 0;
@@ -66,16 +68,17 @@ export function createCarbine({
   const viewFill = new THREE.DirectionalLight(0xd5e2ff, 0.38);
   viewFill.position.set(-1.4, 0.3, 0.4);
   viewScene.add(viewFill);
-  const viewCamera = new THREE.PerspectiveCamera(90, 1, 0.02, 6);
+  const viewCamera = new THREE.PerspectiveCamera(VIEWMODEL_FOV, 1, 0.02, 6);
 
   const viewmodel = new THREE.Group();
   const {
     rifleView, pistolView, knifeView, rifleBolt, rifleTrigger, rifleMag, rifleMuzzle,
     rifleRight, rifleLeft, pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
-    pistolHand, pistolSupport, knifeHand, flashLight,
+    pistolHand, pistolSupport, knifeHand, knifeArm, knifeOff, flashLight,
   } = createWeaponViews({ scene });
   viewmodel.add(rifleView, pistolView, knifeView);
   viewScene.add(viewmodel);
+  viewScene.add(knifeOff);
 
   const {
     hud, icon, bar, fill, readout, magEl, sepEl, reserveEl, killLine, vitalsEl, hpRow, armorRow,
@@ -240,7 +243,6 @@ export function createCarbine({
       rifleMag.position.copy(rifleMag.userData.rest);
       rifleMag.position.y -= motionNow.mag * 0.18;
       rifleRight.group.position.copy(rifleRight.group.userData.rest);
-      rifleRight.group.position.y -= motionNow.mag * 0.1;
       rifleBolt.position.copy(rifleBolt.userData.rest);
       rifleBolt.position.z -= motionNow.bolt * 0.06;
       rifleLeft.group.position.copy(rifleLeft.group.userData.rest);
@@ -268,14 +270,36 @@ export function createCarbine({
       pistolSupport.group.position.y -= motionNow.mag * 0.1;
     } else {
       knifeHand.pose({ curl: knifePose.curl, trigger: 0, thumbCurl: 0.46 + knifePose.curl * 0.12 });
-      knifeHand.group.position.copy(knifeHand.group.userData.rest);
-      knifeHand.group.position.z += knifePose.wrist;
     }
+  }
+
+  // 袖口是手腕的子节点。把画面右下方的袖外锚点换算到手局部，
+  // 肘部自然滞后、右手和道具不相互滑动。复用向量和矩阵。
+  const elbow = new THREE.Vector3(0.42, -0.34, -0.17);
+  const armEnd = new THREE.Vector3();
+  const armUp = new THREE.Vector3(0, 1, 0);
+  const armBasis = new THREE.Matrix4();
+  const offBase = new THREE.Vector3(-0.16, -0.147, -0.445);
+
+  function placeKnifeArms() {
+    const hand = knifeHand.group;
+    armEnd.copy(elbow);
+    hand.worldToLocal(armEnd);
+    armBasis.lookAt(knifeArm.position, armEnd, armUp);
+    knifeArm.quaternion.setFromRotationMatrix(armBasis);
+    // 左手保留自己的屏幕锚点，只在主手横过时略向左下让位。
+    const sweep = THREE.MathUtils.clamp((KNIFE_IDLE.x - knifePose.x) / 0.3, 0, 1);
+    knifeOff.position.copy(offBase);
+    knifeOff.position.x += viewmodel.position.x - knifePose.x - 0.040 * sweep;
+    knifeOff.position.y += viewmodel.position.y - knifePose.y - 0.026 * sweep;
+    knifeOff.position.z += viewmodel.position.z - knifePose.z + 0.012 * sweep;
+    knifeOff.rotation.z = 0.075 * sweep;
   }
 
   function placeViewmodel() {
     const fp = isFirstPerson();
     viewmodel.visible = fp;
+    knifeOff.visible = fp && weapon === 'knife';
     if (!fp) return;
     rifleView.visible = weapon === 'rifle';
     pistolView.visible = weapon === 'pistol';
@@ -283,19 +307,24 @@ export function createCarbine({
     const ready = equip * equip * (3 - 2 * equip);
     const dip = 1 - ready;
     const reload = reloadMotion();
-    if (weapon === 'knife') knifePose = sampleKnife(swing > 0 ? KNIFE_TIME - swing : 0);
+    if (weapon === 'knife') {
+      const attack = KNIFE_ATTACKS[knifeAttack];
+      knifePose = swing > 0
+        ? sampleKnife(attack.time - swing, knifeAttack === 'stab' ? KNIFE_STAB : KNIFE_SLASH, animatedKnifePose)
+        : KNIFE_IDLE;
+    }
     poseFingers();
 
     if (weapon === 'knife') {
       _origin.set(knifePose.x, knifePose.y, knifePose.z);
       _dir.set(knifePose.dx, knifePose.dy, knifePose.dz);
     } else if (weapon === 'pistol') {
-      _origin.set(0.30, -0.26, -0.32);
-      _dir.set(0, 0, -1);
+      _origin.set(PISTOL_VIEW.x, PISTOL_VIEW.y, PISTOL_VIEW.z);
+      _dir.set(PISTOL_VIEW.dx, PISTOL_VIEW.dy, PISTOL_VIEW.dz);
       _aim.copy(_origin).addScaledVector(_dir, PISTOL_MUZZLE_Z);
     } else {
-      _origin.set(0.48, -0.36, -0.36);
-      _dir.set(-0.1, -0.04, -0.99);
+      _origin.set(RIFLE_VIEW.x, RIFLE_VIEW.y, RIFLE_VIEW.z);
+      _dir.set(RIFLE_VIEW.dx, RIFLE_VIEW.dy, RIFLE_VIEW.dz);
       _aim.copy(_origin).addScaledVector(_dir, RIFLE_MUZZLE_Z);
     }
     if (weapon === 'knife') {
@@ -323,17 +352,23 @@ export function createCarbine({
     viewmodel.position.copy(_origin);
     const roll = weapon === 'knife' ? knifePose.roll : weapon === 'rifle' ? RIFLE_ROLL : 0;
     aimQuat(_origin, _aim, roll, viewmodel.quaternion);
+    if (weapon === 'knife') {
+      placeKnifeArms();
+    }
   }
 
-  function tryFire() {
+  function tryFire(button = 0) {
     if (disposed || !isFirstPerson() || gap > 0) return;
     if (weapon === 'knife') {
-      gap = spec().gap;
-      swing = KNIFE_TIME;
+      knifeAttack = button === 2 ? 'stab' : 'slash';
+      const attack = KNIFE_ATTACKS[knifeAttack];
+      gap = attack.gap;
+      swing = attack.time;
       knifeStruck = false;
-      tone(460, 0.08, 0.07, 'sawtooth');
+      tone(knifeAttack === 'stab' ? 360 : 460, 0.08, 0.07, 'sawtooth');
       return;
     }
+    if (button !== 0) return;
     if (reloading) return;
     const item = spec();
     if (ammo[weapon] <= 0) {
@@ -379,15 +414,21 @@ export function createCarbine({
   }
 
   function onMouseDown(event) {
-    if (event.button !== 0) return;
-    holding = true;
-    dryPlayed = false;
-    tryFire();
+    if (event.button !== 0 && event.button !== 2) return;
+    if (event.button === 0) {
+      holding = true;
+      dryPlayed = false;
+    }
+    tryFire(event.button);
   }
   function onMouseUp(event) {
     if (event.button !== 0) return;
     holding = false;
     dryPlayed = false;
+  }
+  // 右键是刀的重击，拦掉浏览器默认菜单。
+  function onContextMenu(event) {
+    event.preventDefault();
   }
   function onBlur() {
     holding = false;
@@ -401,6 +442,7 @@ export function createCarbine({
   }
 
   domElement.addEventListener('mousedown', onMouseDown);
+  domElement.addEventListener('contextmenu', onContextMenu);
   addEventListener('mouseup', onMouseUp);
   addEventListener('blur', onBlur);
   addEventListener('keydown', onKeyDown);
@@ -422,15 +464,16 @@ export function createCarbine({
       swing = 0;
       knifeStruck = false;
     } else if (holding && spec().auto) {
-      tryFire();
+      tryFire(0);
     }
     if (swing > 0) {
+      const attack = KNIFE_ATTACKS[knifeAttack];
       const prevSwing = swing;
       swing = Math.max(0, swing - dt);
       if (weapon === 'knife' && !knifeStruck) {
-        const elapsed = KNIFE_TIME - swing;
-        const prevElapsed = KNIFE_TIME - prevSwing;
-        if (prevElapsed < KNIFE_HIT && elapsed >= KNIFE_HIT) {
+        const elapsed = attack.time - swing;
+        const prevElapsed = attack.time - prevSwing;
+        if (prevElapsed < attack.hit && elapsed >= attack.hit) {
           knifeStruck = true;
           const result = aimShot(KNIFE_REACH);
           if (result.kind === 'enemy') spawnHitSpark(result.point);
@@ -482,7 +525,7 @@ export function createCarbine({
 
   function render(renderer) {
     if (disposed || !isFirstPerson()) return;
-    viewCamera.fov = camera.fov;
+    viewCamera.fov = VIEWMODEL_FOV;
     viewCamera.aspect = camera.aspect;
     viewCamera.updateProjectionMatrix();
     const prev = renderer.autoClear;
@@ -503,6 +546,7 @@ export function createCarbine({
     if (disposed) return;
     disposed = true;
     domElement.removeEventListener('mousedown', onMouseDown);
+    domElement.removeEventListener('contextmenu', onContextMenu);
     removeEventListener('mouseup', onMouseUp);
     removeEventListener('blur', onBlur);
     removeEventListener('keydown', onKeyDown);
@@ -515,7 +559,7 @@ export function createCarbine({
     flashLight.removeFromParent();
     hud.remove();
     vitalsEl.remove();
-    for (const view of [rifleView, pistolView, knifeView]) {
+    for (const view of [rifleView, pistolView, knifeView, knifeOff]) {
       view.traverse((obj) => {
         if (!obj.isMesh) return;
         if (obj.geometry && !SHARED_GEOS.has(obj.geometry)) obj.geometry.dispose();

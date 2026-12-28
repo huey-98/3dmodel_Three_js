@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { viewMesh } from './resources.js';
 
 // 手部近景建造器：手掌、手指关节、指向姿态与小臂。
@@ -31,16 +32,19 @@ export function addFinger(parent, x, y, z, lengths, width, mat) {
 }
 
 // 手掌朝局部 -Y，手指朝局部 +Z。side 决定拇指在哪一侧。
-export function buildHand(leather, cloth, side) {
+export function buildHand(leather, cloth, side, softGlove = false) {
+  const pad = (w, h, d, r) => softGlove
+    ? new RoundedBoxGeometry(w, h, d, 1, r)
+    : new THREE.BoxGeometry(w, h, d);
   const s = side === 'right' ? 1 : -1;
   const root = new THREE.Group();
-  const palm = viewMesh(new THREE.BoxGeometry(0.086, 0.03, 0.09), leather);
+  const palm = viewMesh(pad(0.086, 0.03, 0.09, 0.009), leather);
   palm.position.set(0, 0, 0.012);
   root.add(palm);
-  const heel = viewMesh(new THREE.BoxGeometry(0.078, 0.034, 0.034), leather);
+  const heel = viewMesh(pad(0.078, 0.034, 0.034, 0.008), leather);
   heel.position.set(0, -0.002, -0.036);
   root.add(heel);
-  const cuff = viewMesh(new THREE.BoxGeometry(0.072, 0.04, 0.028), cloth);
+  const cuff = viewMesh(pad(0.072, 0.04, 0.028, 0.008), cloth);
   cuff.position.set(0, -0.004, -0.055);
   root.add(cuff);
 
@@ -84,12 +88,14 @@ export function pointHand(group, fingerDir, backDir) {
 export function addArm(hand, cloth, away, length = 0.32) {
   const arm = new THREE.Group();
   arm.position.set(0, 0, -0.062);
-  const forearm = viewMesh(new THREE.BoxGeometry(0.064, 0.058, length), cloth);
+  // 八边袖筒略向肘部放宽，近端插进袖口，转动时手腕也不会断开。
+  const sleeveGeo = new THREE.CylinderGeometry(0.034, 0.049, length, 8);
+  sleeveGeo.rotateX(Math.PI / 2);
+  sleeveGeo.scale(1.1, 0.82, 1);
+  const forearm = viewMesh(sleeveGeo, cloth);
   forearm.position.set(0, 0, -length / 2);
   arm.add(forearm);
-  const elbow = viewMesh(new THREE.BoxGeometry(0.068, 0.062, 0.046), cloth);
-  elbow.position.set(0, 0, -length - 0.01);
-  arm.add(elbow);
+
   hand.add(arm);
   const z = away.clone().negate().normalize();
   const up = Math.abs(z.y) > 0.82 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);

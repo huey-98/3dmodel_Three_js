@@ -81,6 +81,11 @@
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
 - 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指、扳机和枪口保留原有节点。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
+- 近景层（`viewScene` + `viewCamera`）的视野固定为 `VIEWMODEL_FOV`（Three.js 垂直视野 60°，不是游戏控制台 FOV 数值的换算），不跟随世界相机，所以改设置里的第一人称视野不会把枪拉远或拉近。
+- 三把武器是 M4A1、USP 和爪子刀（Karambit）。步枪和手枪的静止姿态写在 `constants.js` 的 `RIFLE_VIEW` / `PISTOL_VIEW`（近景相机空间里的位置加枪口朝向）；刀的姿态写在 `knifeMotion.js` 的 `KNIFE_IDLE`。
+- 爪子刀的几何和挥动轨道都在 `knifeMotion.js`：`karambitBladeGeo()` 是深色刀体，`karambitEdgeGeo()` 是内弧上更亮的刃口窄带，`karambitHandleGeo()` 是弧形握柄，`karambitRingCenter()` 给出柄尾指环的圆心。`KNIFE_SLASH`（左键横扫）与 `KNIFE_STAB`（右键前刺）是两套关键帧。轻击沿短弧预摆、横扫、回落；使用共享切线的三次插值，同一待机姿态作为两端。
+- 持刀时左键是轻击、右键是重击，时长、命中时刻和冷却在 `constants.js` 的 `KNIFE_ATTACKS`。两种攻击走同一条 `onShot({ weapon: 'knife', ... })` 结算，伤害数值没有区分。画布上的 `contextmenu` 被屏蔽，右键不会弹出浏览器菜单。
+- 步枪由右下往中线延伸，双手随模型移动，两只袖口与前臂相接。持刀时，右手与道具共用近景组，`placeKnifeArms()` 将肘部锚点换算到手腕局部；左手在左下微张，随步态起伏，轻击经过时略向左下让位。
 - `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的特效、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图不释放。
 
 

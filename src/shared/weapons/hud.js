@@ -147,21 +147,22 @@ export function drawWeaponIcon(icon, kind) {
     ctx.lineWidth = 3;
     ctx.strokeRect(60, 19.5, 6, 5);
   } else {
+    // 爪子刀：弯钩刀身、握柄、柄尾指环
     ctx.beginPath();
-    ctx.moveTo(104, 8);
-    ctx.lineTo(50, 18);
-    ctx.lineTo(50, 8);
-    ctx.lineTo(42, 8);
-    ctx.lineTo(42, 20);
-    ctx.lineTo(22, 26);
-    ctx.lineTo(16, 20);
-    ctx.lineTo(10, 30);
-    ctx.lineTo(22, 32);
-    ctx.lineTo(42, 28);
-    ctx.lineTo(42, 40);
-    ctx.lineTo(50, 40);
-    ctx.lineTo(50, 30);
+    ctx.moveTo(60, 15);
+    ctx.quadraticCurveTo(28, 11, 10, 36);
+    ctx.quadraticCurveTo(34, 24, 60, 27);
     ctx.closePath();
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(57, 14);
+    ctx.lineTo(88, 12);
+    ctx.lineTo(88, 24);
+    ctx.lineTo(57, 28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(97, 18, 8, 0, Math.PI * 2);
+    ctx.stroke();
   }
 }
