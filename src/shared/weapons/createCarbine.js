@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  WEAPONS, RANGE, KNIFE_REACH, KNIFE_ATTACKS, VIEWMODEL_FOV,
+  WEAPONS, RANGE, KNIFE_REACH, KNIFE_ATTACKS, VIEWMODEL_FOV, frameViewmodel, knifeLift,
   RIFLE_MUZZLE_Z, RIFLE_ROLL, PISTOL_MUZZLE_Z, RIFLE_VIEW, PISTOL_VIEW,
 } from './constants.js';
 import {
@@ -9,13 +9,14 @@ import {
   _origin, _aim, _dir, _muzzleLocal, aimQuat,
 } from './resources.js';
 import { KNIFE_IDLE, KNIFE_SLASH, KNIFE_STAB, sampleKnife } from './knifeMotion.js';
+import { inspectDuration, sampleInspect } from './inspectMotion.js';
 import { createHudDom, drawWeaponIcon } from './hud.js';
 import { createTone } from './audio.js';
 import { createGunEffects } from './effects.js';
 import { createWeaponViews } from './viewmodels.js';
 import { traceWorldShot, WALL_OPTIONS } from '../shotResult.js';
 
-// 第一人称武器：1 步枪连发，2 手枪单点，3 匕首刺击。
+// 第一人称武器：1 步枪连发，2 手枪单点，3 爪子刀轻击 / 重击。
 // 命中结算只走一条路：传了 onShot 就由它结算（战斗模块），没传就直接查地图。
 // 两种模式都从相机位置发射，枪口只做视觉。
 
@@ -48,6 +49,8 @@ export function createCarbine({
   let knifeStruck = false;
   const animatedKnifePose = { ...KNIFE_IDLE };
   let knifePose = KNIFE_IDLE;
+  let inspectTime = null;
+  const inspectPose = {};
   let viewKick = 0;
   let triggerPull = 0;
   let shotSpread = 0;
@@ -65,17 +68,20 @@ export function createCarbine({
   const viewKey = new THREE.DirectionalLight(0xfff3e2, 1.45);
   viewKey.position.set(0.35, 1.2, 2.4);
   viewScene.add(viewKey);
-  const viewFill = new THREE.DirectionalLight(0xd5e2ff, 0.38);
-  viewFill.position.set(-1.4, 0.3, 0.4);
+  const viewFill = new THREE.DirectionalLight(0xd5e2ff, 1.35);
+  viewFill.position.set(-1.4, 0.6, -0.8);
   viewScene.add(viewFill);
   const viewCamera = new THREE.PerspectiveCamera(VIEWMODEL_FOV, 1, 0.02, 6);
 
   const viewmodel = new THREE.Group();
   const {
+    rifleArm, pistolArm, knifeParts,
     rifleView, pistolView, knifeView, rifleBolt, rifleTrigger, rifleMag, rifleMuzzle,
     rifleRight, rifleLeft, pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
     pistolHand, pistolSupport, knifeHand, knifeArm, knifeOff, flashLight,
   } = createWeaponViews({ scene });
+  const rifleArmRest = rifleArm.quaternion.clone();
+  const pistolArmRest = pistolArm.quaternion.clone();
   viewmodel.add(rifleView, pistolView, knifeView);
   viewScene.add(viewmodel);
   viewScene.add(knifeOff);
@@ -111,6 +117,7 @@ export function createCarbine({
   }
 
   function refillAmmo() {
+    inspectTime = null;
     for (const key of Object.keys(WEAPONS)) {
       if (key === 'knife') continue;
       ammo[key] = WEAPONS[key].mag;
@@ -236,7 +243,8 @@ export function createCarbine({
         curl: 0.58 + ready * 0.22,
         trigger: triggerPull,
         thumbCurl: 0.48,
-        index: 0.08,
+        index: 0.16,
+        tuck: 0.82,
       });
       rifleLeft.pose({ curl: 0.42, thumbCurl: 0.34 + motionNow.bolt * 0.2 });
       rifleTrigger.rotation.x = triggerPull * 0.7;
@@ -254,6 +262,7 @@ export function createCarbine({
         trigger: triggerPull,
         thumbCurl: 0.58,
         index: 0.14,
+        tuck: 0.78,
       });
       pistolTrigger.rotation.x = triggerPull * 0.8;
       pistolSlide.position.copy(pistolSlide.userData.rest);
@@ -269,31 +278,64 @@ export function createCarbine({
       pistolSupport.group.position.copy(pistolSupport.group.userData.rest);
       pistolSupport.group.position.y -= motionNow.mag * 0.1;
     } else {
-      knifeHand.pose({ curl: knifePose.curl, trigger: 0, thumbCurl: 0.46 + knifePose.curl * 0.12 });
+      const open = inspectTime === null ? 0 : (1 - knifePose.curl) * knifePose.withdraw;
+      knifeHand.pose({
+        curl: knifePose.curl, thumbCurl: 0.58 - 0.45 * open, tuck: 0.92 - open,
+        index: inspectTime === null ? null : THREE.MathUtils.lerp(knifePose.curl, 0.85, knifePose.withdraw),
+      });
     }
   }
 
   // 袖口是手腕的子节点。把画面右下方的袖外锚点换算到手局部，
   // 肘部自然滞后、右手和道具不相互滑动。复用向量和矩阵。
-  const elbow = new THREE.Vector3(0.42, -0.34, -0.17);
+  const elbow = new THREE.Vector3(0, -0.32, -0.18);
   const armEnd = new THREE.Vector3();
   const armUp = new THREE.Vector3(0, 1, 0);
   const armBasis = new THREE.Matrix4();
-  const offBase = new THREE.Vector3(-0.16, -0.147, -0.445);
+  const armRotation = new THREE.Quaternion();
+  const ringDelta = new THREE.Vector3();
+  const offBase = new THREE.Vector3(-0.18, -0.159, -0.425);
 
-  function placeKnifeArms() {
+  function placeGunArms(inspect) {
+    const rifle = weapon === 'rifle';
+    const arm = rifle ? rifleArm : pistolArm;
+    const support = rifle ? rifleLeft.group : pistolSupport.group;
+    arm.quaternion.copy(rifle ? rifleArmRest : pistolArmRest);
+    support.visible = true;
+    if (!inspect) return;
+    // 副手先撤出取景区，枪身转动期间不把它从另一侧带回来。
+    support.position.y -= 0.54 * inspect.withdraw;
+    support.visible = inspect.withdraw < 0.99;
+    armEnd.set(0.36, -0.4, -0.08);
+    arm.parent.worldToLocal(armEnd);
+    armBasis.lookAt(arm.position, armEnd, armUp);
+    arm.quaternion.slerp(armRotation.setFromRotationMatrix(armBasis), inspect.show);
+  }
+
+  function placeKnifeArms(lift) {
     const hand = knifeHand.group;
+    hand.position.copy(hand.userData.rest);
+    if (inspectTime !== null) {
+      // 用实际食指关节对齐指环。先还原手的位置，避免每帧叠加位移。
+      knifeHand.indexJoint.getWorldPosition(ringDelta);
+      knifeView.worldToLocal(ringDelta);
+      ringDelta.sub(knifeParts.pivot);
+      hand.position.addScaledVector(ringDelta, -THREE.MathUtils.smoothstep(knifePose.withdraw, 0, 0.8));
+    }
+    elbow.x = knifePose.elbowX;
     armEnd.copy(elbow);
     hand.worldToLocal(armEnd);
     armBasis.lookAt(knifeArm.position, armEnd, armUp);
     knifeArm.quaternion.setFromRotationMatrix(armBasis);
-    // 左手保留自己的屏幕锚点，只在主手横过时略向左下让位。
-    const sweep = THREE.MathUtils.clamp((KNIFE_IDLE.x - knifePose.x) / 0.3, 0, 1);
+    // 左手先让出刀路，再略早于主手回位。
+    const sweep = knifePose.withdraw;
+    knifeOff.visible = inspectTime === null || sweep < 1;
     knifeOff.position.copy(offBase);
-    knifeOff.position.x += viewmodel.position.x - knifePose.x - 0.040 * sweep;
-    knifeOff.position.y += viewmodel.position.y - knifePose.y - 0.026 * sweep;
-    knifeOff.position.z += viewmodel.position.z - knifePose.z + 0.012 * sweep;
-    knifeOff.rotation.z = 0.075 * sweep;
+    knifeOff.position.x += viewmodel.position.x - knifePose.x - 0.075 * sweep;
+    knifeOff.position.y += viewmodel.position.y - lift - knifePose.y - 0.24 * sweep;
+    if (inspectTime !== null) knifeOff.position.y -= 0.24 * sweep;
+    knifeOff.position.z += viewmodel.position.z - knifePose.z + 0.065 * sweep;
+    knifeOff.rotation.z = -0.25 * sweep;
   }
 
   function placeViewmodel() {
@@ -307,30 +349,24 @@ export function createCarbine({
     const ready = equip * equip * (3 - 2 * equip);
     const dip = 1 - ready;
     const reload = reloadMotion();
+    const inspect = inspectTime === null ? null : sampleInspect(weapon, inspectTime, inspectPose);
     if (weapon === 'knife') {
       const attack = KNIFE_ATTACKS[knifeAttack];
-      knifePose = swing > 0
+      knifePose = inspect ?? (swing > 0
         ? sampleKnife(attack.time - swing, knifeAttack === 'stab' ? KNIFE_STAB : KNIFE_SLASH, animatedKnifePose)
-        : KNIFE_IDLE;
+        : KNIFE_IDLE);
+      knifeParts.rotation.x = inspect?.spin ?? 0;
     }
     poseFingers();
 
-    if (weapon === 'knife') {
-      _origin.set(knifePose.x, knifePose.y, knifePose.z);
-      _dir.set(knifePose.dx, knifePose.dy, knifePose.dz);
-    } else if (weapon === 'pistol') {
-      _origin.set(PISTOL_VIEW.x, PISTOL_VIEW.y, PISTOL_VIEW.z);
-      _dir.set(PISTOL_VIEW.dx, PISTOL_VIEW.dy, PISTOL_VIEW.dz);
-      _aim.copy(_origin).addScaledVector(_dir, PISTOL_MUZZLE_Z);
-    } else {
-      _origin.set(RIFLE_VIEW.x, RIFLE_VIEW.y, RIFLE_VIEW.z);
-      _dir.set(RIFLE_VIEW.dx, RIFLE_VIEW.dy, RIFLE_VIEW.dz);
-      _aim.copy(_origin).addScaledVector(_dir, RIFLE_MUZZLE_Z);
-    }
+    const pose = inspect ?? (weapon === 'knife' ? knifePose : weapon === 'pistol' ? PISTOL_VIEW : RIFLE_VIEW);
+    _origin.set(pose.x, pose.y, pose.z);
+    _dir.set(pose.dx, pose.dy, pose.dz);
     if (weapon === 'knife') {
       _origin.y -= dip * 0.2;
       _origin.x += dip * 0.06;
     } else {
+      _aim.copy(_origin).addScaledVector(_dir, weapon === 'pistol' ? PISTOL_MUZZLE_Z : RIFLE_MUZZLE_Z);
       _origin.y -= dip * 0.26;
       _origin.z += dip * 0.08;
       _aim.y -= dip * 0.1;
@@ -350,16 +386,21 @@ export function createCarbine({
       _aim.copy(_origin).add(_dir);
     }
     viewmodel.position.copy(_origin);
-    const roll = weapon === 'knife' ? knifePose.roll : weapon === 'rifle' ? RIFLE_ROLL : 0;
+    const roll = pose.roll ?? (weapon === 'rifle' ? RIFLE_ROLL : 0);
     aimQuat(_origin, _aim, roll, viewmodel.quaternion);
     if (weapon === 'knife') {
-      placeKnifeArms();
+      const lift = inspect ? 0 : knifeLift(knifePose, camera.aspect);
+      viewmodel.position.y += lift;
+      placeKnifeArms(lift);
+    } else {
+      placeGunArms(inspect);
     }
   }
 
   function tryFire(button = 0) {
     if (disposed || !isFirstPerson() || gap > 0) return;
     if (weapon === 'knife') {
+      inspectTime = null;
       knifeAttack = button === 2 ? 'stab' : 'slash';
       const attack = KNIFE_ATTACKS[knifeAttack];
       gap = attack.gap;
@@ -375,6 +416,7 @@ export function createCarbine({
       tryReload();
       return;
     }
+    inspectTime = null;
     ammo[weapon] -= 1;
     gap = item.gap;
     const result = aimShot(RANGE);
@@ -393,6 +435,7 @@ export function createCarbine({
     if (!isFirstPerson() || weapon === 'knife' || reloading) return;
     const item = spec();
     if (ammo[weapon] >= item.mag || reserve[weapon] <= 0) return;
+    inspectTime = null;
     reloading = true;
     reloadDuration = item.reload;
     reloadLeft = item.reload;
@@ -402,6 +445,7 @@ export function createCarbine({
 
   function selectWeapon(next) {
     if (weapon === next) return;
+    inspectTime = null;
     weapon = next;
     reloading = false;
     gap = 0;
@@ -432,6 +476,7 @@ export function createCarbine({
   }
   function onBlur() {
     holding = false;
+    inspectTime = null;
   }
   function onKeyDown(event) {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -439,6 +484,10 @@ export function createCarbine({
     else if (event.code === 'Digit2') selectWeapon('pistol');
     else if (event.code === 'Digit3') selectWeapon('knife');
     else if (event.code === 'KeyR') tryReload();
+    else if (event.code === 'KeyF' && isFirstPerson() && inspectTime === null
+      && !reloading && !holding && gap <= 0 && swing <= 0) {
+      inspectTime = 0;
+    }
   }
 
   domElement.addEventListener('mousedown', onMouseDown);
@@ -460,11 +509,16 @@ export function createCarbine({
     triggerPull = Math.max(0, triggerPull - dt * 7);
     shotSpread = Math.max(0, shotSpread - dt * 36);
     if (!isFirstPerson()) {
+      inspectTime = null;
       holding = false;
       swing = 0;
       knifeStruck = false;
     } else if (holding && spec().auto) {
       tryFire(0);
+    }
+    if (inspectTime !== null && equip === 1) {
+      inspectTime += dt;
+      if (inspectTime >= inspectDuration(weapon)) inspectTime = null;
     }
     if (swing > 0) {
       const attack = KNIFE_ATTACKS[knifeAttack];
@@ -525,9 +579,8 @@ export function createCarbine({
 
   function render(renderer) {
     if (disposed || !isFirstPerson()) return;
-    viewCamera.fov = VIEWMODEL_FOV;
-    viewCamera.aspect = camera.aspect;
-    viewCamera.updateProjectionMatrix();
+    // 窄窗口按底边对齐扩展上方留白，保持近景比例和刀尖余量。
+    frameViewmodel(viewCamera, camera.aspect, weapon === 'knife', inspectTime === null ? 0 : inspectPose.show);
     const prev = renderer.autoClear;
     renderer.autoClear = false;
     renderer.clearDepth();

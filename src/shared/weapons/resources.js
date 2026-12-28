@@ -130,7 +130,7 @@ export const slashMap = canvasTex(256, (ctx, s) => {
 });
 
 export const leatherMap = canvasTex(256, (ctx, s) => {
-  ctx.fillStyle = '#4a4038';
+  ctx.fillStyle = '#454546';
   ctx.fillRect(0, 0, s, s);
   for (let y = 0; y < s; y += 2) {
     for (let x = 0; x < s; x += 2) {
@@ -161,7 +161,7 @@ export const clothMap = canvasTex(128, (ctx, s) => {
       ctx.fillRect(x, y, 2, 2);
     }
   }
-  ctx.strokeStyle = 'rgba(24,26,30,0.45)';
+  ctx.strokeStyle = 'rgba(24,26,30,0.16)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= s; i += 4) {
     ctx.beginPath();
@@ -171,7 +171,7 @@ export const clothMap = canvasTex(128, (ctx, s) => {
     ctx.lineTo(s, i);
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(230,234,238,0.2)';
+  ctx.strokeStyle = 'rgba(230,234,238,0.06)';
   for (let i = 2; i < s; i += 4) {
     ctx.beginPath();
     ctx.moveTo(0, i);

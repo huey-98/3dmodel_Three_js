@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { samplePose } from './poseTrack.js';
 
 // 爪子刀（Karambit）：弧形刀身、弧形握柄、柄尾安全指环，反握。
 // 局部 +Z 从握柄指向刀身根部；刀身与握柄都朝 -Y 弯成钩，内弧（朝圆心）是刃口、外弧是刀背。
-// 反握时食指穿过指环，刀身从小指一侧伸出，因此手的小指方向对齐局部 +Z。
+// 反握时指环靠近食指，刀身从小指一侧伸出，因此手的小指方向对齐局部 +Z。
 
 const BLADE_RADIUS = 0.09;
 const BLADE_SWEEP = 1.35;
@@ -138,59 +139,38 @@ export function karambitRingCenter() {
   };
 }
 
-// 近景相机坐标，+X 向屏幕右、+Y 向上。右侧低位露出刀环和上扬的月牙。
+// 相机空间 +X 向右、+Y 向上。elbowX 控制前臂来向，withdraw 控制副手退让。
 export const KNIFE_IDLE = {
-  x: 0.204, y: -0.135, z: -0.465, dx: 0.95, dy: -0.16, dz: -0.25,
-  roll: Math.PI + 0.16, curl: 0.83,
+  x: 0.218, y: -0.174, z: -0.46, dx: 0.98, dy: -0.15, dz: 0.06,
+  roll: 2.37, curl: 0.94, elbowX: 0.36, withdraw: 0,
 };
 
-// 手、刀共用一个动作节点；短预摆 → 横向越过中线 → 缓冲 → 原位。
-// 这是原创的视觉轨迹，操作与游戏结算时序不依赖这些关键帧。
+// 轻击先沉腕换向，握拳从左下带刃向右扫，出画后在低位解腕。
+// 主挥段刀尖朝左，手肘晚于拳头经过中线。
 export const KNIFE_SLASH = [
   { t: 0, ...KNIFE_IDLE },
-  { t: 0.065, x: 0.231, y: -0.145, z: -0.443, dx: 0.93, dy: -0.02, dz: -0.34, roll: 3.46, curl: 0.88 },
-  { t: 0.165, x: 0.065, y: -0.083, z: -0.515, dx: 0.12, dy: 0.18, dz: -0.98, roll: 3.12, curl: 0.91 },
-  { t: 0.245, x: -0.098, y: -0.098, z: -0.485, dx: -0.83, dy: 0.04, dz: -0.54, roll: 2.86, curl: 0.90 },
-  { t: 0.315, x: -0.072, y: -0.15, z: -0.474, dx: -0.58, dy: -0.19, dz: -0.80, roll: 2.97, curl: 0.87 },
+  { t: 0.055, x: 0.25, y: -0.32, z: -0.42, dx: 0.64, dy: -0.41, dz: -0.66, roll: 2.73, curl: 1, elbowX: 0.19, withdraw: 0.65 },
+  { t: 0.115, x: -0.33, y: -0.34, z: -0.40, dx: -0.88, dy: -0.04, dz: -0.47, roll: 3.24, curl: 1, elbowX: -0.26, withdraw: 1 },
+  { t: 0.155, x: -0.275, y: -0.156, z: -0.42, dx: -0.98, dy: 0.12, dz: -0.14, roll: 3.45, curl: 1, elbowX: -0.23, withdraw: 1 },
+  { t: 0.20, x: 0.066, y: -0.084, z: -0.49, dx: -0.87, dy: 0.32, dz: -0.37, roll: 3.72, curl: 1, elbowX: -0.12, withdraw: 1 },
+  { t: 0.25, x: 0.52, y: -0.13, z: -0.40, dx: -0.61, dy: 0.36, dz: -0.70, roll: 3.86, curl: 1, elbowX: 0.25, withdraw: 1 },
+  { t: 0.32, x: 0.47, y: -0.36, z: -0.37, dx: 0.05, dy: -0.45, dz: -0.89, roll: 3.28, curl: 0.97, elbowX: 0.44, withdraw: 0.94 },
+  { t: 0.405, x: 0.273, y: -0.26, z: -0.44, dx: 0.93, dy: -0.32, dz: -0.23, roll: 2.69, curl: 0.96, elbowX: 0.38, withdraw: 0.12 },
   { t: 0.48, ...KNIFE_IDLE },
 ];
 
-// 右键重击：手先收到右下，再朝准星方向推出去，略微过冲后收回。
+// 重击沉腕蓄力，翻掌使钩尖内扣，沿中线偏右上挑，然后从外侧回落。
 export const KNIFE_STAB = [
-  { t: 0, ...KNIFE_IDLE, ease: 'smooth' },
-  { t: 0.15, x: 0.26, y: -0.2, z: -0.38, dx: 0.8, dy: -0.3, dz: -0.5, roll: Math.PI + 0.45, curl: 0.92, ease: 'in' },
-  { t: 0.3, x: 0.1, y: -0.12, z: -0.5, dx: 0.55, dy: -0.2, dz: -0.8, roll: Math.PI + 0.45, curl: 0.95, ease: 'smooth' },
-  { t: 0.4, x: 0.16, y: -0.14, z: -0.46, dx: 0.7, dy: -0.28, dz: -0.65, roll: Math.PI + 0.45, curl: 0.9, ease: 'out' },
-  { t: 0.62, ...KNIFE_IDLE, ease: 'smooth' },
+  { t: 0, ...KNIFE_IDLE },
+  { t: 0.12, x: 0.285, y: -0.248, z: -0.44, dx: 0.82, dy: -0.54, dz: -0.25, roll: 2.94, curl: 0.99, elbowX: 0.39, withdraw: 0.22 },
+  { t: 0.225, x: 0.148, y: -0.33, z: -0.47, dx: -0.28, dy: -0.69, dz: -0.67, roll: 3.34, curl: 1, elbowX: 0.28, withdraw: 0.91 },
+  { t: 0.30, x: 0.102, y: 0.041, z: -0.51, dx: -0.56, dy: -0.76, dz: -0.34, roll: 3.41, curl: 1, elbowX: 0.31, withdraw: 1 },
+  { t: 0.385, x: 0.194, y: 0.19, z: -0.39, dx: -0.52, dy: -0.8, dz: -0.21, roll: 3.69, curl: 1, elbowX: 0.35, withdraw: 1 },
+  { t: 0.468, x: 0.221, y: 0.11, z: -0.37, dx: -0.34, dy: -0.71, dz: -0.61, roll: 3.43, curl: 0.99, elbowX: 0.37, withdraw: 0.42 },
+  { t: 0.56, x: 0.208, y: -0.176, z: -0.46, dx: 0.55, dy: -0.37, dz: -0.76, roll: 2.79, curl: 0.96, elbowX: 0.32, withdraw: 0.05 },
+  { t: 0.62, ...KNIFE_IDLE },
 ];
 
-const channels = Object.keys(KNIFE_IDLE);
-// 相邻段共享切线；局部极值和轨道首尾处速度归零，避免过冲或返回时跳变。
-const slashTangents = KNIFE_SLASH.map((c, i, keys) => {
-  const p = keys[i - 1], n = keys[i + 1];
-  return Object.fromEntries(channels.map(key => {
-    if (!p || !n) return [key, 0];
-    const l = (c[key] - p[key]) / (c.t - p.t), r = (n[key] - c[key]) / (n.t - c.t);
-    return [key, l * r > 0 ? 2 * l * r / (l + r) : 0];
-  }));
-});
-
 export function sampleKnife(elapsed, keys = KNIFE_SLASH, out = {}) {
-  let i = 0;
-  while (i < keys.length - 2 && elapsed >= keys[i + 1].t) i++;
-  const a = keys[i], b = keys[i + 1], span = b.t - a.t;
-  let u = THREE.MathUtils.clamp((elapsed - a.t) / span, 0, 1);
-  if (keys === KNIFE_SLASH) {
-    const u2 = u * u, v = 1 - u;
-    for (const key of channels) {
-      out[key] = a[key] * v * v * (1 + 2 * u) + b[key] * u2 * (3 - 2 * u)
-        + span * u * v * (v * slashTangents[i][key] - u * slashTangents[i + 1][key]);
-    }
-  } else {
-    if (a.ease === 'in') u *= u;
-    else if (a.ease === 'out') u = 1 - (1 - u) ** 2;
-    else u = u * u * (3 - 2 * u);
-    for (const key of channels) out[key] = THREE.MathUtils.lerp(a[key], b[key], u);
-  }
-  return out;
+  return samplePose(elapsed, keys, out);
 }

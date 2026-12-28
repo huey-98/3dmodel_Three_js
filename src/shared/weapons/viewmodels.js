@@ -3,7 +3,7 @@ import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
 import { buildHand, pointHand, addArm } from './hands.js';
 import { karambitBladeGeo, karambitEdgeGeo, karambitHandleGeo, karambitRingCenter } from './knifeMotion.js';
-import { RIFLE_MUZZLE_Z, PISTOL_MUZZLE_Z } from './constants.js';
+import { RIFLE_MUZZLE_Z, PISTOL_MUZZLE_Z, KNIFE_SCALE } from './constants.js';
 
 // 三把武器的近景几何：M4A1、USP、爪子刀与枪口闪光灯光源。
 export function createWeaponViews({ scene }) {
@@ -28,7 +28,7 @@ export function createWeaponViews({ scene }) {
   const magSteel = new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.62, roughness: 0.38 });
   const bladeSteel = new THREE.MeshStandardMaterial({ color: 0x5a626c, metalness: 0.5, roughness: 0.36 });
   const bladeEdge = new THREE.MeshStandardMaterial({ color: 0xeef2f6, metalness: 0.35, roughness: 0.2 });
-  const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.72, metalness: 0.04 });
+  const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.52, metalness: 0.04 });
   const cloth = new THREE.MeshStandardMaterial({ map: clothMap, roughness: 0.88, metalness: 0 });
   const sleeve = new THREE.MeshStandardMaterial({ map: clothMap, color: 0x77818b, roughness: 0.92, metalness: 0 });
 
@@ -71,6 +71,8 @@ export function createWeaponViews({ scene }) {
   part(rifleView, new THREE.BoxGeometry(0.006, 0.022, 0.05), gunDark, -0.024, 0.048, 0.02);
   part(rifleView, new THREE.BoxGeometry(0.008, 0.014, 0.034), gunMetal, -0.026, 0.052, -0.04);
   part(rifleView, new THREE.BoxGeometry(0.008, 0.01, 0.018), skinOrange, 0.026, 0.004, -0.04);
+  part(rifleView, new THREE.BoxGeometry(0.004, 0.008, 0.17), gunMetal, 0.023, 0.035, -0.037);
+  for (const z of [-0.096, 0.035]) axle(rifleView, 0.004, 0.05, blued, 0, 0.017, z);
   part(rifleView, new THREE.BoxGeometry(0.004, 0.014, 0.026), gunDark, -0.026, -0.002, 0.045);
   // 近镜头下让提把中间透出背景，避免右下轮廓读成一整块实心方盒。
   part(rifleView, new THREE.BoxGeometry(0.034, 0.052, 0.018), bodyGray, 0, 0.095, -0.108, -0.22);
@@ -92,7 +94,9 @@ export function createWeaponViews({ scene }) {
   part(rifleBolt, new THREE.BoxGeometry(0.012, 0.008, 0.034), skinOrange, 0, 0, 0);
   part(rifleBolt, new THREE.BoxGeometry(0.022, 0.012, 0.014), skinOrange, 0, 0.006, -0.012);
   const rifleTrigger = new THREE.Group();
-  rifleTrigger.position.set(0, -0.012, 0.012);
+  rifleTrigger.position.set(0, -0.012, -0.036);
+  part(rifleView, new THREE.BoxGeometry(0.014, 0.006, 0.09), polymer, 0, -0.043, -0.036);
+  part(rifleView, new THREE.BoxGeometry(0.014, 0.034, 0.006), polymer, 0, -0.028, 0.008);
   rifleView.add(rifleTrigger);
   part(rifleTrigger, new THREE.BoxGeometry(0.008, 0.028, 0.01), skinOrange, 0, -0.01, 0);
   const rifleMag = new THREE.Group();
@@ -104,18 +108,20 @@ export function createWeaponViews({ scene }) {
   let magAng = -0.12;
   for (let i = 0; i < 5; i++) {
     const last = i === 4;
-    const h = last ? 0.018 : 0.046;
-    const w = last ? 0.032 : 0.029 - i * 0.002;
-    part(rifleMag, new THREE.BoxGeometry(w, h, 0.034), last ? gunMetal : magSteel, 0, magY, magZ, magAng);
-    part(rifleMag, new THREE.BoxGeometry(0.004, h * 0.9, 0.006), gunDark, w * 0.42, magY, magZ + 0.018, magAng);
-    const step = 0.021;
+    const h = 0.042;
+    const w = 0.03;
+    part(rifleMag, new THREE.BoxGeometry(w, h, 0.068), magSteel, 0, magY, magZ, magAng);
+    for (const rib of [-0.018, 0.012]) {
+      part(rifleMag, new THREE.BoxGeometry(0.003, h, 0.005), gunDark, 0.015,
+        magY - Math.sin(magAng) * rib, magZ + Math.cos(magAng) * rib, magAng);
+    }
+    if (last) break;
+    const step = 0.031;
     magY -= Math.cos(magAng) * step;
     magZ -= Math.sin(magAng) * step;
-    magAng -= 0.1;
+    magAng -= 0.052;
   }
-  part(rifleMag, new THREE.BoxGeometry(0.034, 0.006, 0.036), gunMetal, 0, magY - 0.012, magZ + 0.004, magAng);
-  part(rifleMag, new THREE.BoxGeometry(0.012, 0.008, 0.006), gunDark, 0.016, -0.04, 0.02, -0.12);
-  part(rifleMag, new THREE.BoxGeometry(0.004, 0.16, 0.005), gunDark, -0.015, -0.06, 0.03, -0.1);
+  part(rifleMag, new THREE.BoxGeometry(0.034, 0.009, 0.072), gunMetal, 0, magY - 0.021, magZ + 0.007, magAng);
   part(rifleView, new THREE.BoxGeometry(0.012, 0.052, 0.014), gunMetal, 0, 0.02, 0.138);
   part(rifleView, new THREE.BoxGeometry(0.054, 0.048, 0.24), polymer, 0, 0.018, 0.24);
   part(rifleView, new THREE.BoxGeometry(0.056, 0.044, 0.05), polymer, 0, 0.018, 0.365);
@@ -156,12 +162,12 @@ export function createWeaponViews({ scene }) {
   const rifleMuzzle = new THREE.Object3D();
   rifleMuzzle.position.set(0, 0.032, RIFLE_MUZZLE_Z);
   rifleView.add(rifleMuzzle);
-  const rifleRight = buildHand(leather, cloth, 'right', true);
+  const rifleRight = buildHand(leather, cloth, 'left', true);
   const rifleLeft = buildHand(leather, cloth, 'left', true);
   rifleView.add(rifleRight.group, rifleLeft.group);
-  rifleRight.group.position.set(-0.028, -0.057, -0.106);
-  pointHand(rifleRight.group, new THREE.Vector3(0.1, -0.1, 1), new THREE.Vector3(0.1, 0.45, -1));
-  addArm(rifleRight.group, sleeve, new THREE.Vector3(-0.56, -0.42, -0.62), 0.44);
+  rifleRight.group.position.set(-0.025, -0.056, -0.135);
+  pointHand(rifleRight.group, new THREE.Vector3(0.07, -0.17, 1), new THREE.Vector3(-1, 0.07, 0.1));
+  const rifleArm = addArm(rifleRight.group, sleeve, new THREE.Vector3(-0.56, -0.42, -0.62), 0.44);
   remember(rifleRight.group);
   rifleLeft.group.position.set(0, -0.038, 0.26);
   pointHand(rifleLeft.group, new THREE.Vector3(0.04, 0.4, 1), new THREE.Vector3(-0.2, -0.7, -0.6));
@@ -169,6 +175,12 @@ export function createWeaponViews({ scene }) {
   remember(rifleLeft.group);
 
   part(pistolView, new THREE.BoxGeometry(0.032, 0.036, 0.2), slideMetal, 0, 0.045, 0.05);
+  for (let i = 0; i < 6; i++) {
+    part(pistolView, new THREE.BoxGeometry(0.034, 0.023, 0.0025), gunMetal, 0, 0.044, -0.042 + i * 0.005, -0.24);
+  }
+  part(pistolView, new THREE.BoxGeometry(0.022, 0.002, 0.046), gunMetal, 0, 0.063, 0.022);
+  part(pistolView, new THREE.BoxGeometry(0.014, 0.006, 0.061), polymer, 0, -0.029, 0.017);
+  part(pistolView, new THREE.BoxGeometry(0.014, 0.034, 0.006), polymer, 0, -0.014, 0.046);
   part(pistolView, new THREE.BoxGeometry(0.01, 0.016, 0.018), gunDark, 0, 0.07, -0.03);
   part(pistolView, new THREE.BoxGeometry(0.01, 0.018, 0.016), gunDark, 0, 0.068, 0.11);
   const pistolSlide = remember(part(pistolView, new THREE.BoxGeometry(0.034, 0.02, 0.08), slideMetal, 0, 0.05, 0.01));
@@ -202,20 +214,20 @@ export function createWeaponViews({ scene }) {
   const pistolMuzzle = new THREE.Object3D();
   pistolMuzzle.position.set(0, 0.04, PISTOL_MUZZLE_Z);
   pistolView.add(pistolMuzzle);
-  const pistolHand = buildHand(leather, cloth, 'right');
-  const pistolSupport = buildHand(leather, cloth, 'left');
+  const pistolHand = buildHand(leather, cloth, 'left', true);
+  const pistolSupport = buildHand(leather, cloth, 'left', true);
   pistolView.add(pistolHand.group, pistolSupport.group);
-  pistolHand.group.position.set(0.01, -0.02, -0.02);
-  pointHand(pistolHand.group, new THREE.Vector3(0.08, -0.2, 1), new THREE.Vector3(0.05, 0.4, -1));
+  pistolHand.group.position.set(-0.023, -0.048, -0.064);
+  pointHand(pistolHand.group, new THREE.Vector3(0.06, -0.08, 1), new THREE.Vector3(-1, 0.04, 0.02));
+  const pistolArm = addArm(pistolHand.group, sleeve, new THREE.Vector3(-0.7, -0.48, -0.64), 0.44);
   remember(pistolHand.group);
-  pistolSupport.group.position.set(0.016, -0.02, 0.03);
-  pointHand(pistolSupport.group, new THREE.Vector3(0.35, -0.15, 0.9), new THREE.Vector3(-0.15, 0.35, -1));
+  pistolSupport.group.position.set(0.038, -0.048, -0.025);
+  pointHand(pistolSupport.group, new THREE.Vector3(-0.13, 0.26, 1), new THREE.Vector3(1, 0.06, -0.25));
+  addArm(pistolSupport.group, sleeve, new THREE.Vector3(0.84, -0.75, -0.6));
   remember(pistolSupport.group);
 
   // 爪子刀：弧形刀身 + 弧形握柄 + 柄尾指环。刀身平面是局部 YZ，指环轴线沿 X。
-  // 刀单独放进一组放大，手保持原始尺寸，这样刀身相对手更醒目。
   const knifeParts = new THREE.Group();
-  knifeParts.scale.setScalar(1.5);
   knifeView.add(knifeParts);
   knifeParts.add(viewMesh(karambitBladeGeo(), bladeSteel));
   knifeParts.add(viewMesh(karambitEdgeGeo(), bladeEdge));
@@ -227,27 +239,35 @@ export function createWeaponViews({ scene }) {
   const ringCenter = karambitRingCenter();
   ring.position.set(0, ringCenter.y, ringCenter.z);
   knifeParts.add(ring);
+  knifeParts.pivot = ring.position.clone().multiplyScalar(KNIFE_SCALE);
+  for (const mesh of knifeParts.children) {
+    mesh.position.multiplyScalar(KNIFE_SCALE);
+    mesh.scale.setScalar(KNIFE_SCALE);
+  }
   // 手与刀的组节点固定相对姿态，食指侧留出环形轮廓。
   const knifeHand = buildHand(leather, cloth, 'left', true);
   knifeView.add(knifeHand.group);
   // 手背朝镜头，手指沿画面左上方向收拢。
-  knifeHand.group.position.set(0.013, -0.002, -0.088);
-  pointHand(knifeHand.group, new THREE.Vector3(0, -0.58, -0.81), new THREE.Vector3(1, 0, 0));
+  knifeHand.group.scale.setScalar(1.32);
+  knifeHand.group.position.set(0.033, 0.03, -0.075);
+  pointHand(knifeHand.group, new THREE.Vector3(-0.32, -1, -0.28), new THREE.Vector3(1, 0, 0));
+  remember(knifeHand.group);
   // 前臂的朝向每帧在 createCarbine 里按视空间重算，这里只负责建出几何。
-  const knifeArm = addArm(knifeHand.group, cloth, new THREE.Vector3(0, 0, 1), 0.44);
+  const knifeArm = addArm(knifeHand.group, sleeve, new THREE.Vector3(0, 0, 1), 0.6);
 
   // 左手：张开放在画面左下方、手背朝镜头，五指自然微弯，只在持刀时出现。
   // 它不跟刀身转，也不跟刀的原点走：createCarbine 把它单独挂在近景场景里按视空间摆位。
   const knifeOff = new THREE.Group();
   const knifeOffHand = buildHand(leather, cloth, 'right', true); // 'right' 在几何上是左手
   knifeOff.add(knifeOffHand.group);
-  pointHand(knifeOffHand.group, new THREE.Vector3(0.67, 0.22, -0.71), new THREE.Vector3(0.1, 0.86, 0.65));
-  knifeOffHand.pose({ curl: 0.16, trigger: 0, thumbCurl: 0.20 });
-  addArm(knifeOffHand.group, cloth, new THREE.Vector3(-0.70, -0.48, 0.48), 0.5);
+  pointHand(knifeOffHand.group, new THREE.Vector3(0.67, 0.1, -0.72), new THREE.Vector3(-0.2, 0.82, 0.55));
+  knifeOffHand.pose({ curl: 0.15, trigger: 0, thumbCurl: 0.05, index: 0.02 });
+  knifeOffHand.group.scale.setScalar(1.23);
+  addArm(knifeOffHand.group, sleeve, new THREE.Vector3(-0.70, -0.48, 0.48), 0.5);
 
   // 只合并同一刚性部件的直接子网格。手指、扳机和枪口保持各自的变换层级。
   const movingParts = new Set([pistolSlide, pistolMag]);
-  for (const group of [rifleView, rifleBolt, rifleMag, pistolView, knifeView]) {
+  for (const group of [rifleView, rifleBolt, rifleMag, pistolView, knifeParts]) {
     mergeStaticMeshes(group, { direct: true, skip: movingParts });
     for (const child of group.children) {
       if (!child.isMesh) continue;
@@ -260,6 +280,7 @@ export function createWeaponViews({ scene }) {
   scene.add(flashLight);
 
   return {
+    rifleArm, pistolArm, knifeParts,
     rifleView, pistolView, knifeView, rifleBolt, rifleTrigger, rifleMag, rifleMuzzle,
     rifleRight, rifleLeft, pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
     pistolHand, pistolSupport, knifeHand, knifeArm, knifeOff, flashLight,

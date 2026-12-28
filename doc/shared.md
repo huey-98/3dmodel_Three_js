@@ -76,16 +76,20 @@
 
 ## 武器 `weapons/`
 
-`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（含 3v3）。
+`createCarbine({ scene, camera, domElement, isFirstPerson, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（仅 3v3 可使用武器）。
 
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
 - 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指、扳机和枪口保留原有节点。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
-- 近景层（`viewScene` + `viewCamera`）的视野固定为 `VIEWMODEL_FOV`（Three.js 垂直视野 60°，不是游戏控制台 FOV 数值的换算），不跟随世界相机，所以改设置里的第一人称视野不会把枪拉远或拉近。
-- 三把武器是 M4A1、USP 和爪子刀（Karambit）。步枪和手枪的静止姿态写在 `constants.js` 的 `RIFLE_VIEW` / `PISTOL_VIEW`（近景相机空间里的位置加枪口朝向）；刀的姿态写在 `knifeMotion.js` 的 `KNIFE_IDLE`。
-- 爪子刀的几何和挥动轨道都在 `knifeMotion.js`：`karambitBladeGeo()` 是深色刀体，`karambitEdgeGeo()` 是内弧上更亮的刃口窄带，`karambitHandleGeo()` 是弧形握柄，`karambitRingCenter()` 给出柄尾指环的圆心。`KNIFE_SLASH`（左键横扫）与 `KNIFE_STAB`（右键前刺）是两套关键帧。轻击沿短弧预摆、横扫、回落；使用共享切线的三次插值，同一待机姿态作为两端。
-- 持刀时左键是轻击、右键是重击，时长、命中时刻和冷却在 `constants.js` 的 `KNIFE_ATTACKS`。两种攻击走同一条 `onShot({ weapon: 'knife', ... })` 结算，伤害数值没有区分。画布上的 `contextmenu` 被屏蔽，右键不会弹出浏览器菜单。
-- 步枪由右下往中线延伸，双手随模型移动，两只袖口与前臂相接。持刀时，右手与道具共用近景组，`placeKnifeArms()` 将肘部锚点换算到手腕局部；左手在左下微张，随步态起伏，轻击经过时略向左下让位。
+- 近景层用独立相机，基准垂直视野为 60°，与世界相机的视野设置互不影响。`frameViewmodel()` 以底边为锚点，枪械窗口宽高比低于 1.15、持刀低于 1.55 时向上扩展取景，避免窄屏把模型横向拉伸或裁掉刀尖。`knifeLift()` 在主挥段补偿取景中心的偏移，最大补偿为基准视锥半高。
+- M4A1 和 USP 的姿态在 `constants.js` 的 `RIFLE_VIEW` 和 `PISTOL_VIEW` 中定义。两把枪均从右下延伸，枪口位于准星右下。步枪左手托护木，手枪双手握持。掌面、手背护垫与护腕按材质合批，手指独立屈伸。
+- `knifeMotion.js` 生成弧形刀身、内弧刃口、握柄并计算指环位置。固定部件在 `knifeView` 下的 `knifeParts` 内缩放后合批，以指环中心为旋转支点。右手反握，待机时指环朝中线，刀尖朝右上。左手在左下微张。
+- 左键轻击 `KNIFE_SLASH` 先下沉到左下，刀尖朝左，向右上方横扫，随后从右下复位。右键重击 `KNIFE_STAB` 沉腕后翻掌上挑，再从外侧收回。两条轨道使用共享切线的三次插值，从 `KNIFE_IDLE` 开始并回到同一姿态。`placeKnifeArms()` 将肘部锚点换算到手腕局部，`elbowX` 决定前臂来向，`withdraw` 控制左手退让。
+- `KNIFE_ATTACKS` 规定轻击 0.48 秒、0.20 秒命中，重击 0.62 秒、0.30 秒命中。两种攻击仍通过同一条 `onShot({ weapon: 'knife', ... })` 结算，伤害相同。画布上的 `contextmenu` 被屏蔽。
+- 第一人称按 `F` 检视一次，切换武器时按下会等新武器抬稳。按住左键、攻击冷却、挥刀或换弹期间不接受检视。重复按键不会重播。开火、挥刀、有效换弹、切换武器、补满弹药、失焦或退出第一人称会终止检视。检视本身不消耗弹药，不触发命中。
+- `inspectMotion.js` 与挥刀共用 `poseTrack.js` 插值。M4A1 横过枪身展示机匣（3.90 秒），USP 举枪后翻腕展示套筒（3.42 秒），爪子刀绕食指转一圈、翻掌停留、反转收刀（2.71 秒）。`withdraw` 控制副手退让，`show` 让窄屏近景逐渐居中并扩大取景范围，世界相机保持不变。
+- `tests/weapon-inspect.test.mjs` 检查按键、打断、复位与检视全程的刀尖投影。
+- `tests/viewmodel-pose.test.mjs` 检查 16∶9、4∶3 和 811×850 侧栏的枪口与刀尖投影、命中方向、插值和复位。
 - `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的特效、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图不释放。
 
 
