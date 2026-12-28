@@ -138,30 +138,32 @@ export function karambitRingCenter() {
   };
 }
 
-// 静止姿态：参照 CS2 的持刀视角——右手握刀在画面中间偏右，刀身朝右伸出再向下弯成钩，
-// 刀尖大致与拳头齐平；左手张开放在画面左侧。
+// 静止姿态：参照 CS2 的持刀截图——右手握刀在画面中间偏右，刀身朝右伸出、刀尖上扬成钩；
+// 左手张开放在画面左下方。
 // roll 的取法：aimQuat 先用 up × dir 定出无滚转的基，再绕 dir 转 roll；
-// 要让弯钩（局部 -Y）朝某个方向，就把 roll 取成让 -Y 落到目标方向上的那个角度。改朝向时一起重算。
+// 要让弯钩（局部 -Y）朝某个方向，就把 roll 取成让 -Y 落到目标方向上的那个角度。
+// 这里弯钩朝上（刀背在下、刃口在上），所以 roll 取 π；再加 0.45 让刀面朝镜头倾一点，
+// 指环就不会明显翘在拳头上方。改朝向时一起重算。
 export const KNIFE_IDLE = {
-  x: 0.078, y: -0.033, z: -0.52, dx: 0.8, dy: 0.55, dz: -0.35, roll: 0, curl: 0.86, wrist: 0,
+  x: 0.2, y: -0.156, z: -0.436, dx: 0.85, dy: -0.35, dz: -0.45, roll: Math.PI + 0.45, curl: 0.86, wrist: 0,
 };
 
-// 左键轻击：手从右向左横扫，刀身划过画面中心后收回。整段保持刀背朝上。
+// 左键轻击：手从右向左横扫，刀身划过画面中心后收回。整段保持刀背朝下、刃口朝上。
 export const KNIFE_SLASH = [
-  { t: 0, x: 0.078, y: -0.033, z: -0.52, dx: 0.8, dy: 0.55, dz: -0.35, roll: 0, curl: 0.86, wrist: 0, ease: 'smooth' },
-  { t: 0.07, x: 0.134, y: -0.04, z: -0.5, dx: 0.55, dy: 0.7, dz: -0.45, roll: 0, curl: 0.9, wrist: -0.02, ease: 'in' },
-  { t: 0.2, x: 0.013, y: -0.054, z: -0.56, dx: -0.5, dy: 0.3, dz: -0.8, roll: 0, curl: 0.92, wrist: 0.03, ease: 'smooth' },
-  { t: 0.29, x: -0.08, y: -0.08, z: -0.54, dx: -0.9, dy: 0.15, dz: -0.4, roll: 0, curl: 0.88, wrist: 0.012, ease: 'out' },
-  { t: 0.48, x: 0.078, y: -0.033, z: -0.52, dx: 0.8, dy: 0.55, dz: -0.35, roll: 0, curl: 0.86, wrist: 0, ease: 'smooth' },
+  { t: 0, x: 0.2, y: -0.156, z: -0.436, dx: 0.85, dy: -0.35, dz: -0.45, roll: Math.PI + 0.45, curl: 0.86, wrist: 0, ease: 'smooth' },
+  { t: 0.07, x: 0.26, y: -0.12, z: -0.4, dx: 0.75, dy: 0.1, dz: -0.6, roll: Math.PI + 0.45, curl: 0.9, wrist: -0.02, ease: 'in' },
+  { t: 0.2, x: 0.08, y: -0.14, z: -0.46, dx: -0.3, dy: -0.1, dz: -0.9, roll: Math.PI + 0.45, curl: 0.92, wrist: 0.03, ease: 'smooth' },
+  { t: 0.29, x: -0.06, y: -0.18, z: -0.44, dx: -0.85, dy: -0.15, dz: -0.4, roll: Math.PI + 0.45, curl: 0.88, wrist: 0.012, ease: 'out' },
+  { t: 0.48, x: 0.2, y: -0.156, z: -0.436, dx: 0.85, dy: -0.35, dz: -0.45, roll: Math.PI + 0.45, curl: 0.86, wrist: 0, ease: 'smooth' },
 ];
 
 // 右键重击：手先收到右下，再朝准星方向推出去，略微过冲后收回。
 export const KNIFE_STAB = [
-  { t: 0, x: 0.078, y: -0.033, z: -0.52, dx: 0.8, dy: 0.55, dz: -0.35, roll: 0, curl: 0.86, wrist: 0, ease: 'smooth' },
-  { t: 0.15, x: 0.134, y: -0.08, z: -0.46, dx: 0.75, dy: 0.5, dz: -0.45, roll: 0, curl: 0.92, wrist: -0.03, ease: 'in' },
-  { t: 0.3, x: 0.033, y: -0.04, z: -0.6, dx: 0.6, dy: 0.35, dz: -0.7, roll: 0, curl: 0.95, wrist: 0.035, ease: 'smooth' },
-  { t: 0.4, x: 0.06, y: -0.047, z: -0.56, dx: 0.7, dy: 0.45, dz: -0.55, roll: 0, curl: 0.9, wrist: 0.016, ease: 'out' },
-  { t: 0.62, x: 0.078, y: -0.033, z: -0.52, dx: 0.8, dy: 0.55, dz: -0.35, roll: 0, curl: 0.86, wrist: 0, ease: 'smooth' },
+  { t: 0, x: 0.2, y: -0.156, z: -0.436, dx: 0.85, dy: -0.35, dz: -0.45, roll: Math.PI + 0.45, curl: 0.86, wrist: 0, ease: 'smooth' },
+  { t: 0.15, x: 0.26, y: -0.2, z: -0.38, dx: 0.8, dy: -0.3, dz: -0.5, roll: Math.PI + 0.45, curl: 0.92, wrist: -0.03, ease: 'in' },
+  { t: 0.3, x: 0.1, y: -0.12, z: -0.5, dx: 0.55, dy: -0.2, dz: -0.8, roll: Math.PI + 0.45, curl: 0.95, wrist: 0.035, ease: 'smooth' },
+  { t: 0.4, x: 0.16, y: -0.14, z: -0.46, dx: 0.7, dy: -0.28, dz: -0.65, roll: Math.PI + 0.45, curl: 0.9, wrist: 0.016, ease: 'out' },
+  { t: 0.62, x: 0.2, y: -0.156, z: -0.436, dx: 0.85, dy: -0.35, dz: -0.45, roll: Math.PI + 0.45, curl: 0.86, wrist: 0, ease: 'smooth' },
 ];
 
 export function sampleKnife(elapsed, keys = KNIFE_SLASH) {

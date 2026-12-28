@@ -77,6 +77,7 @@ export function createCarbine({
   } = createWeaponViews({ scene });
   viewmodel.add(rifleView, pistolView, knifeView);
   viewScene.add(viewmodel);
+  viewScene.add(knifeOff);
 
   const {
     hud, icon, bar, fill, readout, magEl, sepEl, reserveEl, killLine, vitalsEl, hpRow, armorRow,
@@ -291,18 +292,21 @@ export function createCarbine({
     knifeArm.quaternion.copy(knifeHand.group.quaternion).invert().multiply(armQuat);
   }
 
-  // 左手固定在视空间里：把 knifeOff 反向转回去，它就只跟着刀的原点一起上下晃动，不跟刀身转。
-  const offOffset = new THREE.Vector3(-0.28, -0.11, 0);
+  // 左手单独挂在近景场景里，按视空间摆位：只跟着切枪下沉和走动晃动走，不跟刀身的位置和朝向。
+  const offBase = new THREE.Vector3(-0.114, -0.138, -0.37);
 
   function placeKnifeOffhand() {
-    viewInverse.copy(viewmodel.quaternion).invert();
-    knifeOff.position.copy(offOffset).applyQuaternion(viewInverse);
-    knifeOff.quaternion.copy(viewInverse);
+    knifeOff.position.set(
+      offBase.x + (viewmodel.position.x - knifePose.x),
+      offBase.y + (viewmodel.position.y - knifePose.y),
+      offBase.z + (viewmodel.position.z - knifePose.z),
+    );
   }
 
   function placeViewmodel() {
     const fp = isFirstPerson();
     viewmodel.visible = fp;
+    knifeOff.visible = fp && weapon === 'knife';
     if (!fp) return;
     rifleView.visible = weapon === 'rifle';
     pistolView.visible = weapon === 'pistol';
@@ -563,7 +567,7 @@ export function createCarbine({
     flashLight.removeFromParent();
     hud.remove();
     vitalsEl.remove();
-    for (const view of [rifleView, pistolView, knifeView]) {
+    for (const view of [rifleView, pistolView, knifeView, knifeOff]) {
       view.traverse((obj) => {
         if (!obj.isMesh) return;
         if (obj.geometry && !SHARED_GEOS.has(obj.geometry)) obj.geometry.dispose();

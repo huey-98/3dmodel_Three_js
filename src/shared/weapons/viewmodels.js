@@ -229,23 +229,22 @@ export function createWeaponViews({ scene }) {
   const knifeHand = buildHand(leather, cloth, 'left');
   knifeView.add(knifeHand.group);
   // 手握在握柄靠指环的一段，把刀身根部让出来。
-  // 手指沿刀的 +Y、手背朝刀的 -X：手腕落在刀身下方，前臂从拳头下面伸出去，不会挡住朝右的刀身。
-  // 握持点（手局部约 y=-0.02、z=0.05）要对准握柄中心线，所以手原点放在握柄下方。
-  knifeHand.group.position.set(-0.02, -0.068, -0.09);
-  pointHand(knifeHand.group, new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0));
+  // 手指沿刀的 -Y（画面朝上）、手背朝刀的 +X（朝向镜头）：手腕落在刀身下方，前臂从拳头下面伸出去。
+  // 握持点（手局部约 y=-0.02、z=0.05）要对准握柄中心线，所以手原点放在握柄中心线的 -X/-Y 侧。
+  knifeHand.group.position.set(0.02, 0.028, -0.101);
+  pointHand(knifeHand.group, new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0));
   // 前臂的朝向每帧在 createCarbine 里按视空间重算，这里只负责建出几何。
   const knifeArm = addArm(knifeHand.group, cloth, new THREE.Vector3(0, 0, 1), 0.44);
   remember(knifeHand.group);
 
-  // 左手：张开放在画面左侧、掌心朝上，只在持刀时出现（CS2 的持刀视角是双手都在画面里）。
-  // 它不跟刀身转：createCarbine 每帧把 knifeOff 反向转回视空间，所以这里直接按视空间方向摆。
+  // 左手：张开放在画面左下方、掌心朝上，五指自然微弯，只在持刀时出现。
+  // 它不跟刀身转，也不跟刀的原点走：createCarbine 把它单独挂在近景场景里按视空间摆位。
   const knifeOff = new THREE.Group();
   const knifeOffHand = buildHand(leather, cloth, 'right'); // 'right' 在几何上是左手
   knifeOff.add(knifeOffHand.group);
   pointHand(knifeOffHand.group, new THREE.Vector3(0.8, 0.35, -0.5), new THREE.Vector3(0, -1, 0));
-  knifeOffHand.pose({ curl: 0.28, trigger: 0, thumbCurl: 0.15 });
+  knifeOffHand.pose({ curl: 0.3, trigger: 0, thumbCurl: 0.15 });
   addArm(knifeOffHand.group, cloth, new THREE.Vector3(-0.5, -0.75, 0.45), 0.5);
-  knifeView.add(knifeOff);
 
   const flashLight = new THREE.PointLight(0xffa040, 0, 8, 2);
   scene.add(flashLight);
