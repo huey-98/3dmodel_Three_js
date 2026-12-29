@@ -32,10 +32,10 @@ export function knifeLift(pose, aspect) {
   return -pose.z * halfHeight * Math.min(extra, 1) * pose.withdraw * inFrame;
 }
 export const RIFLE_MUZZLE_Z = 0.9;
-export const RIFLE_ROLL = THREE.MathUtils.degToRad(2);
+export const RIFLE_ROLL = THREE.MathUtils.degToRad(8);
 export const PISTOL_MUZZLE_Z = 0.415;
 /** 静止姿态：近景层相机空间里的位置，以及枪口朝向（未归一化）。 */
-export const RIFLE_VIEW = { x: 0.209, y: -0.239, z: -0.46, dx: -0.057, dy: 0.039, dz: -1 };
+export const RIFLE_VIEW = { x: 0.219, y: -0.195, z: -0.555, dx: -0.057, dy: 0.039, dz: -1 };
 export const PISTOL_VIEW = { x: 0.178, y: -0.163, z: -0.465, dx: -0.12, dy: 0.016, dz: -1 };
 export const WEAPONS = {
   rifle: { slot: 'rifle', label: 'M4A1', mag: 30, reserve: 90, auto: true, gap: 0.09, reload: 1.65, flame: 1, recoil: 0.028 },

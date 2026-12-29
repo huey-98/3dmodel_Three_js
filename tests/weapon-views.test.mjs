@@ -5,6 +5,33 @@ import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 
 setupWorldTestEnvironment();
 const { createWeaponViews } = await import('../src/shared/weapons/viewmodels.js');
+const { createFirearm } = await import('../src/shared/weapons/firearmVariants.js');
+
+test('两把步枪的左手绕握各自护木，右手食指单独扣向扳机', () => {
+  const m4 = createWeaponViews({ scene: new THREE.Scene() });
+  const ak = createFirearm('ak47');
+  assert.ok(m4.rifleLeft.group.position.z > ak.rifleLeft.group.position.z);
+  for (const { rifleView, rifleLeft, rifleRight, rifleTrigger, poseRifleHands } of [m4, ak]) {
+    const [pinky, ring, middle, index] = rifleRight.fingers;
+    const fixed = [pinky, ring, middle].flat().map(joint => joint.quaternion.clone());
+    const local = (part, x, y, z) => rifleView.worldToLocal(part.localToWorld(new THREE.Vector3(x, y, z)));
+    const thumb = local(rifleLeft.thumb[1], 0, 0, 0.022);
+    const supportingFinger = local(rifleLeft.fingers[2][2], 0, 0, 0.016);
+    assert.ok(thumb.x > 0.028 && supportingFinger.x < -0.025);
+    assert.ok(thumb.y > rifleLeft.group.position.y && supportingFinger.y > rifleLeft.group.position.y);
+
+    const idle = local(index[2], 0, 0, 0.014);
+    poseRifleHands(1, 0);
+    rifleTrigger.rotation.x = 0.7;
+    const pulled = local(index[2], 0, 0, 0.014);
+    const trigger = local(rifleTrigger, 0, -0.01, 0);
+    assert.ok(pulled.z < idle.z - 0.005 && pulled.distanceTo(trigger) < idle.distanceTo(trigger));
+    assert.ok(pulled.distanceTo(trigger) < 0.015);
+    [pinky, ring, middle].flat().forEach((joint, i) => assert.ok(joint.quaternion.equals(fixed[i])));
+    poseRifleHands(0, 0);
+    assert.deepEqual(local(index[2], 0, 0, 0.014), idle);
+  }
+});
 
 test('近景合批只合并固定部件，换弹、扳机和枪口仍随各自父节点运动', () => {
   const views = createWeaponViews({ scene: new THREE.Scene() });

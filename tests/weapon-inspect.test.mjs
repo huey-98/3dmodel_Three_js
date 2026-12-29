@@ -197,54 +197,43 @@ test('蝴蝶刀轻击往返横扫，重击换向伸腕，命中时双柄合拢�
   }
 });
 
-test('蝴蝶刀两次主挥全程沿直线，跑动与窄屏补偿不会改变轨迹', t => {
+test('蝴蝶刀沉腕后向上横扫，反扫向下切过中线，跑动中主挥轨迹稳定', t => {
   const { key, fire, step, model, camera, viewCamera } = setup(t);
   key('KeyB');
   key('Digit7');
   step(0.8);
   const blade = model.getObjectByName('butterfly-steel');
+  const tip = () => blade.localToWorld(new THREE.Vector3(0, 0.003, 0.245)).project(viewCamera);
   for (const aspect of [16 / 9, 4 / 3, 811 / 850]) {
     camera.aspect = aspect;
+    const standing = new Map();
     for (const running of [false, true]) {
       const motion = { moving: running, running };
-      if (running) {
-        key('KeyF');
-        step(0.52, motion);
-      }
+      step(0.33, motion);
+      const idle = tip();
       for (const sign of [1, -1]) {
         fire(0);
-        step(0.09, motion);
-        const points = [];
-        for (let i = 10; i <= 30; i++) {
-          step(0.01, motion);
-          const tip = blade.localToWorld(new THREE.Vector3(0, 0.003, 0.245)).project(viewCamera);
-          points.push(new THREE.Vector2(tip.x, tip.y));
-        }
-        const line = points.at(-1).clone().sub(points[0]);
-        // NDC 的全宽为 2。两次主挥的水平跨度都要超过画面宽度的 65%。
-        assert.ok(sign * line.x > 1.3, String(line.x));
-        for (let i = 1; i < points.length; i++) {
-          assert.ok(sign * (points[i].x - points[i - 1].x) > 0);
-          const delta = points[i].clone().sub(points[0]);
-          assert.ok(Math.abs(delta.cross(line)) / line.length() < 1e-6);
-        }
-        if (sign > 0) {
-          assert.ok(Math.abs(line.y) < 1e-6, '首刀末段不能上挑');
-          const end = points.at(-1);
-          const recovery = [];
-          for (let i = 31; i <= 48; i++) {
-            step(0.01, motion);
-            const p = blade.localToWorld(new THREE.Vector3(0, 0.003, 0.245)).project(viewCamera);
-            const prev = recovery.at(-1) ?? end;
-            assert.ok(p.y < prev.y && p.x < prev.x, '从右端直接下收');
-            recovery.push(new THREE.Vector2(p.x, p.y));
-          }
-          const retreat = recovery.at(-1).clone().sub(end);
-          for (const p of recovery) {
-            assert.ok(Math.abs(p.sub(end).cross(retreat)) / retreat.length() < 0.001);
-          }
-          step(0.04, motion);
-        } else step(0.22, motion);
+        step(0.11, motion);
+        const windup = tip();
+        if (sign > 0) assert.ok(windup.y < idle.y - 0.3);
+        step(0.04, motion);
+        const before = tip();
+        step(0.05, motion);
+        const contact = tip();
+        const contactDepth = model.position.z;
+        step(0.05, motion);
+        const followThrough = tip();
+        assert.ok(sign * before.x < -0.4 && sign * followThrough.x > 0.35);
+        assert.ok(sign * (followThrough.y - before.y) > 0.25);
+        assert.ok(contactDepth < model.position.z - 0.04, '出刀掠过中线时前送手腕');
+        assert.ok(Math.abs(contact.x) < 0.1 && Math.abs(contact.y) < 0.16);
+        const points = [before, contact, followThrough];
+        if (!running) standing.set(sign, points);
+        else points.forEach((p, i) => assert.ok(p.distanceTo(standing.get(sign)[i]) < 1e-6));
+        step(0.07, motion);
+        assert.ok(tip().y < followThrough.y - 0.3, '主挥后沉腕收刀');
+        step(0.16, motion);
+        assert.ok(tip().distanceTo(idle) < 0.012);
       }
     }
   }

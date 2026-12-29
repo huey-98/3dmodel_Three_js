@@ -14,7 +14,7 @@ const palm = { dx: -0.95, dy: 0.18, dz: -0.22, roll: 0.52, elbowX: 0.2,
   curl: 0.06, index: 0.28, thumb: 0.92 };
 const display = { ...palm, x: 0.148, y: -0.066, z: -0.434, show: 1, withdraw: 1 };
 const flourish = (t, changes) => key(t, { ...display, ...changes });
-const sweep = { ...ready, y: -0.079, withdraw: 1 };
+const strike = (t, pose) => key(t, { withdraw: 1, ...pose });
 
 export const butterflyTracks = {
   draw: [
@@ -47,20 +47,42 @@ export const butterflyTracks = {
     key(2.34, { ...ready, x: 0.168, y: -0.134, spin: -2 * Math.PI, roll: 0.74, elbowX: 0.18, curl: 0.89, show: 0.68, withdraw: 0.6 }),
     key(2.59, { ...idle, spin: -2 * Math.PI }),
   ],
-  // 首刀保持待机的刀面和纵深，主挥只改变 X。到达右端后斜直线下收。
+  // 沿用爪子刀的轻击节奏：沉腕到左下，斜向右上掠过中线，再从低位回收。
+  // 双柄保持合拢，改由手腕带动刀面和纵深。
   slash: [
     key(0),
-    key(0.10, { ...sweep, x: -0.248, elbowX: 0.085 }),
-    key(0.30, { ...sweep, x: 0.68, elbowX: 0.456 }),
+    strike(0.055, { x: 0.19, y: -0.271, z: -0.425, dx: -0.58, dy: -0.19, dz: -0.79,
+      roll: 0.78, elbowX: 0.13, withdraw: 0.65 }),
+    strike(0.115, { x: -0.17, y: -0.302, z: -0.427, dx: -0.91, dy: -0.09, dz: -0.4,
+      roll: 0.58, elbowX: -0.13 }),
+    strike(0.155, { x: -0.084, y: -0.162, z: -0.46, dx: -0.96, dy: 0.14, dz: -0.24,
+      roll: 0.69, elbowX: -0.12 }),
+    strike(0.20, { x: 0.218, y: -0.076, z: -0.535, dx: -0.92, dy: 0.28, dz: -0.28,
+      roll: 0.86, elbowX: 0.02 }),
+    strike(0.25, { x: 0.49, y: -0.071, z: -0.464, dx: -0.69, dy: 0.38, dz: -0.62,
+      roll: 1.14, elbowX: 0.28 }),
+    strike(0.32, { x: 0.478, y: -0.321, z: -0.415, dx: -0.43, dy: -0.29, dz: -0.85,
+      roll: 0.96, elbowX: 0.34, withdraw: 0.89 }),
+    key(0.405, { ...ready, x: 0.29, y: -0.229, elbowX: 0.22, thumbReach: 0.45, withdraw: 0.16 }),
     key(0.48),
   ],
-  // 翻掌在蓄力段完成，再由右上向左下直切。
+  // 连击由右上向左下反扫，甩过中线后沉腕收刀。
   backslash: [
     key(0),
-    key(0.10, { x: 0.257, y: 0.082, z: -0.458, dx: 0.65, dy: 0.5, dz: -0.57,
-      roll: -0.74, elbowX: 0.44, withdraw: 1 }),
-    key(0.30, { x: -0.58, y: -0.35, z: -0.458, dx: 0.65, dy: 0.5, dz: -0.57,
-      roll: -0.74, elbowX: 0.055, withdraw: 1 }),
+    strike(0.055, { x: 0.253, y: -0.259, z: -0.427, dx: -0.13, dy: 0.13, dz: -0.98,
+      roll: 0.08, elbowX: 0.33, withdraw: 0.65 }),
+    strike(0.115, { x: 0.267, y: -0.132, z: -0.438, dx: 0.85, dy: 0.34, dz: -0.40,
+      roll: -0.51, elbowX: 0.44 }),
+    strike(0.155, { x: 0.172, y: -0.026, z: -0.47, dx: 0.94, dy: 0.24, dz: -0.24,
+      roll: -0.69, elbowX: 0.35 }),
+    strike(0.20, { x: -0.222, y: -0.079, z: -0.535, dx: 0.90, dy: 0.31, dz: -0.30,
+      roll: -0.83, elbowX: 0.17 }),
+    strike(0.25, { x: -0.475, y: -0.207, z: -0.487, dx: 0.84, dy: 0.35, dz: -0.41,
+      roll: -0.93, elbowX: -0.08 }),
+    strike(0.32, { x: -0.322, y: -0.40, z: -0.43, dx: 0.43, dy: 0.12, dz: -0.89,
+      roll: -0.25, elbowX: 0.01, withdraw: 0.89 }),
+    key(0.405, { x: 0.123, y: -0.297, z: -0.445, dx: -0.70, dy: 0.12, dz: -0.70,
+      roll: 0.57, elbowX: 0.18, thumbReach: 0.45, withdraw: 0.16 }),
     key(0.48),
   ],
   // 沉腕换向后从右下向左前伸臂。刺出后手腕继续向左，刀尖随翻腕抬起。

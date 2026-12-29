@@ -269,21 +269,12 @@ export function createCarbine({
   }
 
   function poseFingers(ready, motionNow, ringGrip) {
-    const grip = 0.38 + ready * 0.4;
     if (slot === 'rifle') {
-      const { rifleRight, rifleLeft, rifleTrigger, rifleMag, rifleBolt } = view.parts;
-      rifleRight.pose({
-        curl: 0.58 + ready * 0.22,
-        trigger: triggerPull,
-        thumbCurl: 0.48,
-        index: 0.16,
-        tuck: 0.82,
-      });
-      rifleLeft.pose({ curl: 0.42, thumbCurl: 0.34 + motionNow.bolt * 0.2 });
+      const { rifleLeft, rifleTrigger, rifleMag, rifleBolt, poseRifleHands } = view.parts;
+      poseRifleHands(triggerPull, motionNow.bolt);
       rifleTrigger.rotation.x = triggerPull * 0.7;
       rifleMag.position.copy(rifleMag.userData.rest);
       rifleMag.position.y -= motionNow.mag * 0.18;
-      rifleRight.group.position.copy(rifleRight.group.userData.rest);
       rifleBolt.position.copy(rifleBolt.userData.rest);
       rifleBolt.position.z -= motionNow.bolt * 0.06;
       rifleLeft.group.position.copy(rifleLeft.group.userData.rest);
@@ -292,7 +283,7 @@ export function createCarbine({
     } else if (slot === 'pistol') {
       const { pistolHand, pistolTrigger, pistolSlide, pistolMag, pistolSupport } = view.parts;
       pistolHand.pose({
-        curl: grip + 0.06,
+        curl: 0.44 + ready * 0.4,
         trigger: triggerPull,
         thumbCurl: 0.58,
         index: 0.14,
@@ -400,7 +391,7 @@ export function createCarbine({
         animatedKnifePose.spin = 0;
         knifePose = sampleKnife(elapsed, knifeTrack, animatedKnifePose);
         // 抢攻时在命中前完成接柄，保持原有判定时间。
-        const catchTime = knifeAttack === 'slash' ? knifeTrack[1].t : 0.12;
+        const catchTime = knifeAttack === 'stab' ? 0.12 : id === 'butterfly' ? 0.10 : KNIFE_SLASH[1].t;
         if (interruptedFlip && elapsed < catchTime) {
           const blend = THREE.MathUtils.smoothstep(elapsed, 0, catchTime);
           ringGrip = interruptedFlip.withdraw * (1 - blend);
@@ -636,8 +627,8 @@ export function createCarbine({
       running: Boolean(nextMotion.running),
       airborne: Boolean(nextMotion.airborne),
     };
-    // 首刀收回时恢复同一相位的起伏，避免跑动把回程的末端带向上方。
-    if (swing <= 0 || knifeTrack !== butterflyTracks.slash) bob += dt * (motion.moving ? 8.5 : 1.6);
+    // 蝴蝶刀轻击后恢复出刀时的起伏相位，跑动中也能平滑回到待机。
+    if (swing <= 0 || id !== 'butterfly' || knifeAttack !== 'slash') bob += dt * (motion.moving ? 8.5 : 1.6);
     gap = Math.max(0, gap - dt);
     followUpLeft = Math.max(0, followUpLeft - dt);
     const drawDuration = slot === 'knife' ? knifeDraws[id].at(-1).t : 0.32;
@@ -721,7 +712,7 @@ export function createCarbine({
     // 窄屏待机时把四分之一的额外空间留在下方，挥刀途中随手腕升高逐渐居中。
     let anchor = 1;
     if (id === 'butterfly') {
-      const lift = knifeAttack === 'slash' ? 1 : THREE.MathUtils.smoothstep(knifePose.y, -0.31, -0.15);
+      const lift = THREE.MathUtils.smoothstep(knifePose.y, -0.31, -0.15);
       const contact = swing > 0 ? knifePose.withdraw * lift : 0;
       anchor = THREE.MathUtils.lerp(0.75, 0.5, contact);
     }

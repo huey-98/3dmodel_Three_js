@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
 import { block, collar, pistolDetails, pistolGrip, stamp, stud, suppressor } from './finish.js';
-import { buildHand, pointHand, addArm } from './hands.js';
+import { buildHand, pointHand, addArm, buildRifleHands } from './hands.js';
 import { karambitBladeGeo, karambitSpineGeo, karambitEdgeGeo, karambitHandleGeo, karambitRingCenter } from './knifeMotion.js';
 import { RIFLE_MUZZLE_Z, PISTOL_MUZZLE_Z, KNIFE_SCALE } from './constants.js';
 
@@ -168,17 +168,7 @@ export function createWeaponViews({ scene }) {
   const rifleMuzzle = new THREE.Object3D();
   rifleMuzzle.position.set(0, 0.032, RIFLE_MUZZLE_Z);
   rifleView.add(rifleMuzzle);
-  const rifleRight = buildHand(leather, cloth, 'left', true);
-  const rifleLeft = buildHand(leather, cloth, 'left', true);
-  rifleView.add(rifleRight.group, rifleLeft.group);
-  rifleRight.group.position.set(-0.025, -0.056, -0.135);
-  pointHand(rifleRight.group, new THREE.Vector3(0.07, -0.17, 1), new THREE.Vector3(-1, 0.07, 0.1));
-  const rifleArm = addArm(rifleRight.group, sleeve, new THREE.Vector3(-0.56, -0.42, -0.62), 0.44);
-  remember(rifleRight.group);
-  rifleLeft.group.position.set(0, -0.038, 0.26);
-  pointHand(rifleLeft.group, new THREE.Vector3(0.04, 0.4, 1), new THREE.Vector3(-0.2, -0.7, -0.6));
-  addArm(rifleLeft.group, sleeve, new THREE.Vector3(0.86, -0.39, -0.66), 0.54);
-  remember(rifleLeft.group);
+  const rifleHands = buildRifleHands(rifleView, leather, cloth, sleeve, 0.282);
 
   const pistolSlide = remember(new THREE.Group());
   pistolView.add(pistolSlide);
@@ -291,9 +281,9 @@ export function createWeaponViews({ scene }) {
   scene.add(flashLight);
 
   return {
-    rifleArm, pistolArm, knifeParts,
+    ...rifleHands, pistolArm, knifeParts,
     rifleView, pistolView, knifeView, rifleBolt, rifleTrigger, rifleMag, rifleMuzzle,
-    rifleRight, rifleLeft, pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
+    pistolSlide, pistolTrigger, pistolMag, pistolMuzzle,
     pistolHand, pistolSupport, knifeHand, knifeArm, knifeOff, flashLight, textures,
   };
 }

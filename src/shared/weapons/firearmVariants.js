@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
 import { block, collar, pistolDetails, pistolGrip, stamp, stud } from './finish.js';
-import { buildHand, pointHand, addArm } from './hands.js';
+import { buildHand, pointHand, addArm, buildRifleHands } from './hands.js';
 
 // 枪口朝局部 +Z。活动组件单独成组，以便换弹和扳机动画沿用现有控制器。
 export function createFirearm(id) {
@@ -51,7 +51,7 @@ export function createFirearm(id) {
     mesh.rotation.x = Math.PI / 2; mesh.position.set(...pos); parent.add(mesh); return mesh;
   };
   const group = (parent, pos) => { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); return remember(g); };
-  let moving, trigger, mag, muzzle, right, left, arm;
+  let moving, trigger, mag, muzzle, right, left, arm, rifleHands;
   if (rifle) {
     block(view, wood, 43, 70, 218, 0, 15, -250, 9).rotation.x = -0.08;
     block(view, dark, 46, 76, 12, 0, 7, -358, 4).rotation.x = -0.08;
@@ -149,14 +149,7 @@ export function createFirearm(id) {
     for (const z of [534, 572, 587, 595, 621]) collar(view, metal, z < 580 ? 10 : 14, 3, 32, z);
     collar(view, polymer, 7, 1, 32, 628);
     muzzle = group(view, [0, 0.032, 0.628]);
-    right = buildHand(leather, cloth, 'left', true); left = buildHand(leather, cloth, 'right', true);
-    view.add(right.group, left.group);
-    right.group.position.set(-0.025, -0.056, -0.135);
-    pointHand(right.group, new THREE.Vector3(0.07, -0.17, 1), new THREE.Vector3(-1, 0.07, 0.1));
-    arm = addArm(right.group, sleeve, new THREE.Vector3(-0.56, -0.42, -0.62), 0.44); remember(right.group);
-    left.group.position.set(0, -0.038, 0.22);
-    pointHand(left.group, new THREE.Vector3(0.04, 0.4, 1), new THREE.Vector3(-0.2, -0.7, -0.6));
-    addArm(left.group, sleeve, new THREE.Vector3(0.86, -0.39, -0.66), 0.54); remember(left.group);
+    rifleHands = buildRifleHands(view, leather, cloth, sleeve, 0.231);
   } else {
     const front = heavy ? 0.19 : 0.13;
     moving = group(view, [0, 0, 0]);
@@ -202,6 +195,6 @@ export function createFirearm(id) {
     for (const child of part.children) if (child.isMesh) { child.frustumCulled = false; child.raycast = () => {}; }
   }
   return rifle
-    ? { rifleView: view, rifleBolt: moving, rifleTrigger: trigger, rifleMag: mag, rifleMuzzle: muzzle, rifleRight: right, rifleLeft: left, rifleArm: arm, textures }
+    ? { rifleView: view, rifleBolt: moving, rifleTrigger: trigger, rifleMag: mag, rifleMuzzle: muzzle, ...rifleHands, textures }
     : { pistolView: view, pistolSlide: moving, pistolTrigger: trigger, pistolMag: mag, pistolMuzzle: muzzle, pistolHand: right, pistolSupport: left, pistolArm: arm, textures };
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { viewMesh } from './resources.js';
+import { remember, viewMesh } from './resources.js';
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 
 // 手部近景建造器：手掌、手指关节、指向姿态与小臂。
@@ -115,4 +115,62 @@ export function addArm(hand, cloth, away, length = 0.32) {
   const parentQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
   arm.quaternion.copy(hand.quaternion).invert().multiply(parentQ);
   return arm;
+}
+
+// 两把步枪的扳机位置相同，副手锚点按各自护木调整。握点都在枪身局部空间。
+export function buildRifleHands(view, leather, cloth, sleeve, foregrip) {
+  const rifleRight = buildHand(leather, cloth, 'left', true);
+  const rifleLeft = buildHand(leather, cloth, 'right', true);
+  const right = rifleRight.group;
+  const left = rifleLeft.group;
+  right.name = 'rifle-trigger-hand';
+  left.name = 'rifle-support-hand';
+  view.add(right, left);
+
+  right.position.set(-0.029, -0.061, -0.143);
+  pointHand(right, new THREE.Vector3(0.08, -0.18, 1), new THREE.Vector3(-1, -0.08, 0.06));
+  const rifleArm = addArm(right, sleeve, new THREE.Vector3(-0.36, -0.44, -0.81), 0.44);
+
+  left.position.set(0.023, -0.037, foregrip);
+  pointHand(left, new THREE.Vector3(-0.56, 0.14, 0.82), new THREE.Vector3(0.63, -0.76, 0.15));
+  addArm(left, sleeve, new THREE.Vector3(0.44, -0.48, -0.76), 0.54);
+  remember(left);
+
+  // 中指、无名指和小指逐级扣住握把，食指单独随扳机屈伸。
+  for (let i = 0; i < 3; i++) {
+    const [base, middle, tip] = rifleRight.fingers[i];
+    base.rotation.set(0.88 - i * 0.1, 0.1 - i * 0.05, 0);
+    middle.rotation.x = 1.02 - i * 0.08;
+    tip.rotation.x = 0.66 - i * 0.07;
+  }
+  const [index, indexMiddle, indexTip] = rifleRight.fingers[3];
+  index.position.x += 0.007;
+  index.position.z += 0.009;
+  index.rotation.set(0.16, 0.20, 0);
+  rifleRight.thumb[0].rotation.set(0.92, -0.44, -0.18);
+  rifleRight.thumb[1].rotation.set(0.7, -0.25, 0);
+
+  // 左掌托住护木，四指从底部向上扣，拇指沿近侧贴住护木。
+  for (let i = 0; i < 3; i++) {
+    const [base, middle, tip] = rifleLeft.fingers[i];
+    base.rotation.set(0.71 - i * 0.085, (i - 1.5) * 0.045, 0);
+    middle.rotation.x = 1.02 - i * 0.1;
+    tip.rotation.x = 0.74 - i * 0.11;
+  }
+  const [supportIndex, supportMiddle, supportTip] = rifleLeft.fingers[3];
+  supportIndex.rotation.set(0.12, 0.63, 0);
+  supportMiddle.rotation.x = 0.51;
+  supportTip.rotation.x = 0.65;
+  const [thumbBase, thumbTip] = rifleLeft.thumb;
+  thumbBase.rotation.set(0.36, -0.72, 0.26);
+  thumbTip.rotation.set(0.46, -0.15, 0);
+
+  function poseRifleHands(trigger, bolt) {
+    indexMiddle.rotation.x = 0.31 + trigger * 0.22;
+    indexTip.rotation.x = 0.45 + trigger * 0.29;
+    thumbBase.rotation.x = 0.36 + bolt * 0.18;
+  }
+
+  poseRifleHands(0, 0);
+  return { rifleRight, rifleLeft, rifleArm, poseRifleHands };
 }
