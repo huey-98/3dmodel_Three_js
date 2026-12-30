@@ -1,5 +1,7 @@
 # 第一人称武器改造计划与验收
 
+**当前状态**　七种武器、选择面板、按型号保存的弹药和三槽切换已接入荒漠迷城、炙热沙城 5v5 与信标测试场 3v3。现行动作与参数见[共享武器说明](../doc/shared.md#武器-weapons)。以下保留参考资料、原实施顺序及历次复验记录，视频时间只用于定位参考画面。
+
 ## 参考资料
 
 初版从公开截图和视频章节整理观察重点。蝴蝶刀第二次调整时，在 Edge 的公开播放器中逐帧观察了切出和检视片段。动作曲线、时长与射击数值按本项目手感设计，画面使用 Three.js 程序化模型。
@@ -11,11 +13,11 @@
 | 沙漠之鹰 | [第一人称截图](https://www.notebookcheck.com/Counter-Strike-2-im-Test-Laptop-und-Desktop-Benchmarks.766774.0.html) · [枪械检视与换弹 00:46](https://www.youtube.com/watch?v=cQrhBvTY1AM&t=46s) | 用较长的斜面套筒、宽枪口和更缓的侧转与格洛克区分 |
 | 蝴蝶刀 | [检视截图](https://esports.gg/news/counter-strike-2/inspect-in-counter-strike-2-everything-to-know-about-inspecting-your-weapon-in-cs2/) · [切出、待机、检视和攻击 03:32](https://www.youtube.com/watch?v=WwvCjGK0W1c&t=212s) · [更新后的切刀与检视](https://www.bilibili.com/video/BV1ZJbJzGEDY/) | 正握、活动柄与刀片错相翻转。左键横扫，右键蓄势前刺，命中帧能看到刀尖 |
 
-## 实施顺序
+## 原实施顺序
 
 1. 保留共享 `createCarbine` 和三个场景的伤害接口。区分武器型号与装备槽位，弹药按型号保存。
 2. 分别制作三把新枪、蝴蝶刀和选择界面。使用现有手部关节、近景相机和姿态插值。
-3. 接入 `B` 面板、`1–7` 快选和 `1 / 2 / 3` 切槽。打开面板时释放鼠标，选中后恢复，避免点击穿透开火。
+3. 接入 `B` 面板、`1–7` 快选和 `1 / 2 / 3` 切槽。打开面板时释放鼠标，关闭时若先前已锁定则尝试恢复，避免点击穿透开火。
 4. 在 Edge 的荒漠迷城、炙热沙城 5v5 和信标测试场 3v3 进行实机检查。分帧查看模型、动作和 HUD，复查改动后运行 `npm test` 与 `npm run build`。
 
 ## 复验记录

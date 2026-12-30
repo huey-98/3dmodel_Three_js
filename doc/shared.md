@@ -12,14 +12,14 @@
 
 ## 地图可见性
 
-两张地图在首次渲染前完成静态世界组装。上下层的图集切块都保留在场景中，由 Three.js 进行视锥裁剪，由深度测试处理楼板、墙体和角色之间的遮挡。`atlasOcclusion.js` 里的包围盒采样只用于对照测试。切块的八角和中心全部被挡住时，内部仍可能有可见的地板或墙面，因此场景渲染循环不调用它。
+炙热沙城与核子危机在首次渲染前完成静态世界组装。上下层的图集切块都保留在场景中，由 Three.js 进行视锥裁剪，由深度测试处理楼板、墙体和角色之间的遮挡。`atlasOcclusion.js` 里的包围盒采样只用于对照测试。切块的八角和中心全部被挡住时，内部仍可能有可见的地板或墙面，因此场景渲染循环不调用它。
 
 ## 静态合批 `mergeStaticMeshes.js` / 图集 `atlasMerge.js`
 
-`bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane, shadowProxy = false } = {})` 在四个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地标成地面以上 `|u` 和以下 `|d`。核子危机按包围盒质心 Y 归类、48 米 XZ 切块。炙热沙城传入 `chunkSize: 16` 与 `ySplitPlane: true`：沿 y=0 切开三角形（跨面切开），已经按 4 米切过的大地面顶点数会超过 72，不再细分，但仍按三角形质心进 16 米格。顺序：
+`bakeStaticWorld(root, animated, { chunkSize, ySplitAt, ySplitPlane, shadowProxy = false } = {})` 在四个场景的世界组装末尾调用。炙热沙城和核子危机传入 `ySplitAt: 0`，把不透明墙地标成地面以上 `|u` 和以下 `|d`。核子危机按包围盒质心 Y 归类、48 米 XZ 切块。炙热沙城传入 `chunkSize: 16` 与 `ySplitPlane: true`：沿 y=0 切开三角形（跨面切开），已经按 4 米切过的大地面顶点数会超过 72，不再细分，但仍按三角形质心进 16 米格。荒漠迷城传 `chunkSize: 0` 跳过默认分格，再由本地 `chunkBakedWorld()` 按三角形质心在局部 X=18 分成东西两侧。信标测试场分别合批地图与路标。共享合批按以下顺序执行。
 
 1. 默认直接跳过阴影代理。显式传入 `shadowProxy: true` 才会在合批前将静态投影体合成第 1 层的 `shadowProxy` 网格。
-2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`，`toneMapped = false`：世界反照率已在 0–1，跳过 ACES 片元）；镂空、半透明仍是 `MeshStandardMaterial`，可以收阴影。蒙皮角色也走 `std|opaque`，但是 FrontSide 的 Standard（有光照、无 `alphaTest`、仍走 ACES），不再打进镂空双面管线。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明 MeshBasic 在烘焙后无需向片元传递 `matProps`，也不执行 `discard`，允许 GPU 提前进行深度测试。镂空材质保留透明度阈值。不透明管线再按根节点局部 XZ 切成 `ATLAS_CHUNK`（48 米）一块；整块地面那种大面会先细分再切开。MeshBasic 远景在共享合批阶段不分格。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**顶点按格号计算行号，再用格号减去前面各行的总格数得到列号，写成 `vAtlasBase`，片元用 `texture(map, uv)` 采样**：图集已关 mip，`minFilter` 是 `LinearFilter`，不必再 `textureGrad`。`fract` / `clamp` 仍在片元里做，Repeat 贴图跨整数 UV 才不会插坏。`anisotropy = 1`：只做 2×2 线性。同一管线的切块共用一份材质。拷贝贴图时保留透明度，空贴图或无法绘制的格子使用白色。
+2. `atlasMergeStatic` 把不同 Canvas 贴图打进一张 2D `DataTexture` 图集（每格 `ATLAS_TILE` 256²，按格子排开），顶点带颜色、粗糙度、金属度、自发光和贴图格号；按管线合成网格：`std|opaque`、`std|cutout`、`std|blend`、`basic|opaque`、`basic|cutout`、`basic|blend`。静态不透明 `std|opaque` 用无光照 `MeshBasicMaterial`（`receiveShadow = false`，`toneMapped = false`：世界反照率已在 0–1，跳过 ACES 片元）；`std` 的镂空、半透明仍用 `MeshStandardMaterial`，原本的 `basic` 管线保留 `MeshBasicMaterial`。蒙皮角色也走 `std|opaque`，但是 FrontSide 的 Standard（有光照、无 `alphaTest`、仍走 ACES），不再打进镂空双面管线。MeshBasic 着色器在 `map_fragment` 里把顶点 `atlasEmissive` 加到 `diffuseColor.rgb`（r187 的 meshbasic 没有 `emissivemap_fragment`）；Standard 仍把 `totalEmissiveRadiance` 设成该属性。不透明 MeshBasic 在烘焙后无需向片元传递 `matProps`，也不执行 `discard`，允许 GPU 提前进行深度测试。镂空材质保留透明度阈值。仅静态 `std|opaque` 默认按根节点局部 XZ 切成 `ATLAS_CHUNK`（48 米）一块；仅当跨度大于分块尺寸且顶点数不超过 72 时才预先细分。MeshBasic 远景在共享合批阶段不分格。每块有紧包围球，视锥能裁掉屏幕外的块。UV 预先乘上原贴图的 `repeat`/`offset`，着色器里 `fract` 或 `clamp` 模拟 Repeat / Clamp。**顶点按格号计算行号，再用格号减去前面各行的总格数得到列号，写成 `vAtlasBase`，片元用 `texture(map, uv)` 采样**：图集已关 mip，`minFilter` 是 `LinearFilter`，不必再 `textureGrad`。`fract` / `clamp` 仍在片元里做，Repeat 贴图跨整数 UV 才不会插坏。`anisotropy = 1`：只做 2×2 线性。同一管线的切块共用一份材质。拷贝贴图时保留透明度，空贴图或无法绘制的格子使用白色。
 3. `bakePalmBones` 把带 `obj` 的棕榈树冠打成一张刚体蒙皮网格，每棵树冠 Group 一根骨骼。炙热沙城的树冠走 `noMerge` 加顶点着色器，不进这一步。
 4. `bakeVertexAnimated` 把篷布/布帘打进同一张图集网格，调用方仍按顶点区间改 Y。只有这一步会传入 `collectRanges: true`，保留合并前的位置数组作为动画基准。静态和骨骼网格均跳过区间采集。
 
@@ -32,7 +32,9 @@
 - `side: 'attack'`（默认，也是 `createTerrorist` 别名）：红格纹衬衫、橄榄绿迷彩裤、橄榄绿头套、深色背心；`armed` 时持手枪。炙热沙城自由跑图与核子危机使用默认外观，荒漠迷城游戏模式的非玩家角色传入 `{ armed: true }` 也使用这套造型。
 - `side: 'defense'`（`createCounterTerrorist(options)` 是固定警方的别名）：深蓝制服、黑色战术背心与护肩、带护目镜和耳罩的防弹头盔、黑色护膝、胸前 `POLICE` 识别牌；`armed` 时双手持卡宾枪（枪身更长，枪口位置不同）。炙热沙城 5v5 的防守方使用这套造型，进攻方使用匪方造型。
 
-返回对象包含 `group`、`update`、`resetAnimation`、`setAimPitch`、`recoil`、`muzzleWorld`、`side`、`rig`、`chest`、`body`、`legL`、`legR`、`arms`、`weapon`（`pistol` 为同一武器对象的旧字段名）与 `skin`。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张 `std|opaque` FrontSide 图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+返回对象包含 `group`、`update`、`resetAnimation`、`setAimPitch`、`recoil`、`muzzleWorld`、`armed`、`side`、`rig`、`chest`、`body`、`legL`、`legR`、`arms`、`weapon`（`pistol` 为同一武器对象的旧字段名）与 `skin`。躯干、头、四肢分段在绑定后先按材质合批，再由 `bakeRiggedCharacter` 打成一张 `std|opaque` FrontSide 图集蒙皮网格（每关节一根骨骼、自带 `customDepthMaterial` 投阴影），走路动画不变。
+
+共享角色的 `CHAR_SCALE` 为 1。荒漠迷城玩家使用本地 `operator.js` 的 0.9 缩放，波次敌人使用共享角色的缩放。
 
 可传入 `atlasCache` 让同一场对战中贴图和排列顺序相同的角色共用一张图集：双方造型贴图不同，因此匪方和警方各共用一张图集。缓存归调用方管理，释放时逐张调用 `dispose()`。每个角色有独立的 `skin`、材质和骨骼矩阵，`resetAnimation()` 恢复初始姿态（匪方手枪回正到 `rotation.x = 0.28 / position.z = 0.28`，警方卡宾枪回正到 `0.02 / 0.14`）。
 
@@ -43,7 +45,7 @@
 | 选项 | 含义 | 用在哪 |
 | --- | --- | --- |
 | `near` | 小于等于该距离的命中忽略 | 玩家 0.05，敌人枪口 0.4 |
-| `endMargin` | 距终点不足该值的命中忽略 | 视线检测排除最后 0.02 米 |
+| `endMargin` | 正值时，距终点不超过该值的命中忽略 | 视线检测排除最后 0.02 米 |
 | `requireFace` | 必须带回命中面，否则跳过 | 玩家弹孔需要面法线 |
 | `flipNormal` | 法线翻到朝向射线来的一侧 | 玩家射线 |
 
@@ -57,7 +59,7 @@
 - `{ kind: 'wall', point, normal }`
 - `{ kind: 'enemy', point, normal, killed, damage }`
 
-`shotHitKind({ wall, target })` 比较墙面与敌人命中盒的距离，等距时由墙挡住。`traceWorldShot(traceWorld, origin, direction, reach, options)` 只查一次地图，给不接战斗的场景用。`pickShotTarget({ traceWorld, pickTarget, origin, direction, reach })` 各查一次地图与敌人命中盒，返回 `{ wall, target, kind }` 供战斗结算伤害。`WALL_OPTIONS` 是玩家射线的那组过滤条件。
+`shotHitKind({ wall, target })` 比较墙面与敌人命中盒的距离，等距时由墙挡住。`traceWorldShot(traceWorld, origin, direction, reach, options)` 只查一次地图，给不接战斗的场景用。`pickShotTarget({ traceWorld, pickTarget, origin, direction, reach, options = WALL_OPTIONS })` 各查一次地图与敌人命中盒，返回 `{ wall, target, kind }` 供战斗结算伤害。`WALL_OPTIONS` 是玩家射线的那组过滤条件。
 
 ## 战斗 `combat/`
 
@@ -66,13 +68,24 @@
 | 接口 | 说明 |
 | --- | --- |
 | `arena` | `{ groundAt(x,z,r,feetY), tryMove(position,dx,dz,r), traceWorld, gravity, isOutOfBounds(position) }`，由地图提供 |
-| `profile` | `{ id, spawns, planWave(n) }`；`spawns[key] = { x, y, z, path }`，`path` 是 `{x,z}` 数组 |
+| `profile` | `{ id, spawns, planWave(n) }`；`spawns[key]` 必须提供 `x, y, z`，可选 `path` 是 `{x,z}` 数组，省略时用空数组 |
 | `player` | `{ group, setVitals, refillAmmo, respawn }`，由场景接线到武器和角色 |
 | `hudRoot` / `getSound` | HUD 挂载的根节点、音效开关读取函数 |
 
-返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文。敌人角色在单局 combat 内按阵营复用图集；移除敌人时释放其独占几何、蒙皮材质和深度材质，战斗销毁时释放该局持有的共享图集。
+返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`mode` 固定为 `'game'`，`playing()` 仅在 `fight` 和 `break` 返回真。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文。敌人角色在单局 combat 内按阵营复用图集；移除敌人时释放其独占几何、蒙皮材质和深度材质，战斗销毁时释放该局持有的共享图集。
 
-`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、坐标与延迟有限、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction, atlasCache })` 只通过 arena 移动、落地和查遮挡；同局敌人使用 combat 持有的 `atlasCache` 复用角色图集。敌人移除时释放自身几何、蒙皮材质和深度材质，命中盒材质是模块共享资源，不由敌人释放。死亡时沉到脚下最低的地面，多层地图没有兜底时停在死亡瞬间的楼面。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
+`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、出生点与路径坐标有限、延迟有限且非负、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction, atlasCache })` 只通过 arena 移动、落地和查遮挡；同局敌人使用 combat 持有的 `atlasCache` 复用角色图集。敌人移除时释放自身几何、蒙皮材质和深度材质，命中盒材质是模块共享资源，不由敌人释放。死亡后以每秒 0.9 米向 `deathSinkTarget` 给出的高度下沉，超过 3 秒即隐藏。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
+
+## 回合规则 `defuse/`
+
+[`createDefuseRound.js`](../src/shared/defuse/createDefuseRound.js) 管理 `live → planted → ended`，也可在放置前直接结束回合。`step(dt, input)` 推进计时与交互，`getState()` 读取状态。单人模式用 `takeDefense()` 接管守方。多人模式传入 `combat: true` 和双方 `roster`，由 `eliminate(id)` 登记淘汰。`cancelInteraction()` 取消交互，`nextRound()` 在比赛未结束时进入下一回合，`resetMatch()` 重置比赛。
+
+| 调用方 | 放置前 / 放置后 | 放置 / 解除 | 获胜分数 | 计时方式 |
+| --- | --- | --- | --- | --- |
+| [信标测试场](./architecture.md#信标测试场) | 45 / 20 秒 | 3 / 5 秒 | 3 | 真实经过时间，解锁和切后台仍计时 |
+| [炙热沙城 5v5](./dust2.md#5v5-爆破对战) | 115 / 38 秒 | 3 / 5 秒 | 5 | 页面可见时每帧最多推进 0.05 秒 |
+
+规则按同一地面高度判断着地、包点范围和解除半径。炙热沙城的 `bomb.js` 先检查实际楼层、携带者和交互条件，再把有效位置映射到规则平面。多人交互优先保留仍满足条件的操作者，否则按输入顺序选择。更换操作者或包点会重新累计进度。交互恰好在倒计时结束时完成，按超时结算。
 
 ## 武器 `weapons/`
 
@@ -91,7 +104,7 @@
 | 7 | 蝴蝶刀 | — | 横扫 / 前刺 | 0.48 / 0.62 | — |
 
 - `picker.js` 首次打开时生成卡片，复用 `hud.js` 的七种轮廓图。打开面板会结束检视、连发和挥刀，暂时解除鼠标锁定。原本已锁定时，选中或取消后尝试重新锁定。对战倒计时仍继续。可选的 `canSelect` 默认为 `isFirstPerson`，两处固定第一人称对战另行判断存活和回合状态，避免失去鼠标锁定就关闭面板。
-- `constants.js` 的 `WEAPONS` 以型号为键，`slot` 代表类别。`onShot` 中的 `weapon` 保持为 `rifle`、`pistol` 或 `knife`，沿用各场景原有伤害规则，`weaponId` 区分具体型号。
+- `constants.js` 的 `WEAPONS` 以型号为键，`slot` 代表类别。`onShot({ weapon, weaponId, origin, direction, reach })` 中的 `weapon` 保持为 `rifle`、`pistol` 或 `knife`，沿用各场景原有伤害规则，`weaponId` 区分具体型号。
 - `firearmVariants.js` 与 `firearmTracks.js` 提供三把新枪的模型、待机与检视。AK-47 横转展示木质护木与弧形弹匣，格洛克 18 抬枪翻腕，沙漠之鹰较慢地侧转展示斜面套筒。新型号首次选中时创建，切走时从近景层取下并缓存。销毁时一并释放专属资源，包括 AK-47 木纹贴图。
 - `finish.js` 提供近景金属反射贴图、双面型号印字、握把菱形压纹和通用小部件。贴图由 Canvas 生成，使用 sRGB 色彩空间，同一武器控制器内共用一张反射贴图，销毁时释放。反射贴图只用于近景金属。
 - M4A1 的提把带调节轮和环形照门，护木两侧有开槽，弹匣为连续弧面。AK-47 的拱形顶盖有加强筋，木护木分为上下两段，弧形弹匣两侧带纵筋。两把步枪的底板和纵筋随弹匣退出。
@@ -105,7 +118,7 @@
 - 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指、扳机和枪口保留原有节点。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
 - 近景层用独立相机，基准垂直视野为 60°，与世界相机的视野设置互不影响。`frameViewmodel()` 在枪械窗口宽高比低于 1.15、持刀低于 1.55 时扩展纵向取景。枪械和爪子刀待机时按底边对齐，爪子刀主挥段用 `knifeLift()` 补偿取景偏移。蝴蝶刀待机时把新增高度的四分之一留在下方，给武器图标留出空间，攻击时随抬腕逐渐居中。
-- M4A1、AK-47 共用 `constants.js` 的 `RIFLE_VIEW` 与 `RIFLE_ROLL`。枪身从画面右下延伸，略微侧倾，枪口位于准星右下。两把步枪的支撑手锚点分别贴合各自的护木，左掌从下方托住枪身，拇指沿护木近侧搭住，其余手指绕向另一侧。右手三指扣握把，拇指贴住后侧，食指单独随扳机屈伸。USP 的双手握持使用 `PISTOL_VIEW`。掌面、手背护垫与护腕按材质合批。
+- M4A1、AK-47 共用 `constants.js` 的 `RIFLE_VIEW` 与 `RIFLE_ROLL`。枪身从画面右下延伸，待机侧倾 8°，枪口位于准星右下。两把步枪的支撑手锚点分别贴合各自的护木，左掌从下方托住枪身，拇指沿护木近侧搭住，其余手指绕向另一侧。右手三指扣握把，拇指贴住后侧，食指单独随扳机屈伸。USP 的双手握持使用 `PISTOL_VIEW`。掌面、手背护垫与护腕按材质合批。
 - `knifeMotion.js` 分别生成爪子刀的深色刀脊、主磨面、内弧刃口和带指槽的握柄。指环两面有金属衬圈，柄身带防滑纹和三枚固定销。固定部件在 `knifeView` 下的 `knifeParts` 内缩放后合批，以指环中心为旋转支点。右手反握，待机时指环朝中线，刀尖朝右上。左手在左下微张。
 - 从其他武器切到爪子刀时播放 0.66 秒的 `KNIFE_DRAW`。右手从右下提起，食指扣住指环，刀尖先下垂再经左上方顺时针翻向右侧，约 0.39 秒接柄，随后左手抬起、右手落回反握。提前按 F 会等切出结束，攻击会从当前姿势过渡到挥刀并沿用原命中时刻。已持爪子刀时重复按 3 不重播。
 - 左键轻击 `KNIFE_SLASH` 先下沉到左下，刀尖朝左，向右上方横扫，随后从右下复位。右键重击 `KNIFE_STAB` 沉腕后翻掌上挑，再从外侧收回。两条轨道使用共享切线的三次插值，从 `KNIFE_IDLE` 开始并回到同一姿态。`placeKnifeArms()` 将肘部锚点换算到手腕局部，`elbowX` 决定前臂来向，`withdraw` 控制左手退让。
@@ -120,17 +133,17 @@
 
 ## 第一人称 `firstPerson.js`
 
-四个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov })`。`getLookScale` 缺省时为 1，`getFov` 缺省时保持相机视野。默认监听 V，并忽略按住连发以及 Ctrl / Alt / Meta 组合键。信标测试场通过 `allowToggle: false` 固定第一人称。炙热沙城 5v5 同样 `allowToggle: false`，并设 `lockOnClick: false`，指针锁定改由对战菜单和点击画布处理。它通过 `setFacingYaw(yaw, pitch = 0)` 在开局和接管队友时设置视线。
+四个场景都调用 `createFirstPersonView({ camera, domElement, controls, subject, getLookScale, getFov, allowToggle = true, showCrosshair = true, lockOnClick = true })`。`getLookScale` 缺省时为 1，`getFov` 缺省时保持相机视野。默认监听 V，并忽略按住连发以及 Ctrl / Alt / Meta 组合键。信标测试场将三个布尔选项都设为 `false`，固定第一人称并使用自己的 `#reticle` 和操作面板。炙热沙城 5v5 同样 `allowToggle: false`，并设 `lockOnClick: false`，指针锁定改由对战菜单和点击画布处理。它通过 `setFacingYaw(yaw, pitch = 0)` 在开局和接管队友时设置视线。
 
-- 进入时保存相机相对轨道目标的偏移（过短时用 `(3.5, 2.2, 5)`）。有 `subject` 时按它的世界朝向设水平角，俯仰归零；否则从轨道偏移计算角度。随后关闭轨道控制、隐藏角色、显示准星并请求指针锁定。
+- 进入时保存相机相对轨道目标的偏移（过短时用 `(3.5, 2.2, 5)`）。有 `subject` 时按它的世界朝向设水平角，俯仰归零；否则从轨道偏移计算角度。随后关闭已传入的轨道控制、隐藏角色并显示已启用的准星。`enter()` 默认请求指针锁定，`enter({ lock: false })` 略过该请求。
 - 锁定时用 `movementX/Y`；未锁定时只接收画布上的鼠标位移。基础灵敏度是 `0.0026` 弧度/像素，再乘 `getLookScale()`。俯仰限制为 `±(π/2 - 0.02)`。锁定变化附近丢弃约 90 毫秒内的鼠标事件，切换移动来源时重建坐标基准；单轴锁定位移夹到 110 像素，未锁定且任一轴跳变超过该值时丢弃事件。
 - `apply(eyeWorld)` 设置相机世界坐标及视线方向。未处于第一人称时直接返回 `false`。`facingYaw()` 返回水平视线对应的角色 Y 轴旋转角。
-- `setCrosshairSpread(px)` 将绿色准星四条线向外推，最多 40 像素，中心圆点不动。荒漠迷城和炙热沙城 5v5 调用它；炙热沙城自由跑图与核子危机的准星保持合拢。
-- Esc 只释放指针锁定，不退出第一人称；点击画布可再次请求锁定。按 V 退出时，恢复轨道视野与相对目标的偏移，恢复角色可见性并隐藏准星。
+- `setCrosshairSpread(px)` 将绿色准星四条线向外推，最多 40 像素，中心圆点不动。荒漠迷城叠加移动、腾空与开火间距，炙热沙城 5v5 只使用开火间距。炙热沙城自由跑图与核子危机的准星保持合拢。
+- Esc 释放指针锁定并保持第一人称。默认点击画布可重新锁定。炙热沙城 5v5 由场景接管点击事件，信标测试场点「继续控制」。允许按 V 退出时，恢复轨道视野与相对目标的偏移，恢复角色可见性并隐藏准星。
 
 ## 游玩设置 `playSettings.js`
 
-`createPlaySettings({ withSound = true } = {})` 在「返回目录」旁添加「设置」按钮。打开面板时会释放指针锁定。核子危机和炙热沙城自由跑图传 `withSound: false`，设置面板不显示音效。炙热沙城 5v5 传 `withSound: true`。荒漠迷城使用默认值。音效本身默认关闭。信标测试场不创建这块面板。
+`createPlaySettings({ withSound = true } = {})` 在「返回目录」旁添加「设置」按钮。打开面板时会释放指针锁定。核子危机和炙热沙城自由跑图传 `withSound: false`，设置面板不显示音效。炙热沙城 5v5 传 `withSound: true`。荒漠迷城使用默认值。设置中的音效默认关闭。信标测试场没有设置面板，创建渲染器时会读取已保存的性能模式，视野固定为 90°，3v3 的玩家武器传 `getSound: () => true`。
 
 | 设置 | 范围 | 默认 | 步进 |
 | --- | --- | --- | --- |
@@ -148,10 +161,10 @@
 
 ## 性能面板 `perfStats.js`
 
-`createPerfStats({ renderer, scene, camera, renderFrame, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free`、`bazaar-game` 或 `defuse-lab`。无论是否带 `?stats`，都会先给渲染器挂上默认像素比上限（2）再乘 `INTERNAL_PIXEL_SCALE`（0.78），并关掉阴影贴图 pass。未带 `?stats` 时不创建 DOM，两个方法为空。
+`createPerfStats({ renderer, scene, camera, renderFrame, name = '' })` 返回 `{ beginFrame, endFrame }`，用于包住每帧。标题名为 `dust2`、`nuke`、`bazaar-free`、`bazaar-game` 或 `defuse-lab`。无论是否带 `?stats`，都会先调用 `attachPixelRatioCap(renderer)` 应用当前画质档的像素比规则，并关掉阴影贴图 pass。未带 `?stats` 时不创建面板，两个方法为空。
 
 开启时把 `renderer.info.autoReset` 设为 `false`。`beginFrame()` 重置渲染统计并记下 JS 起点，`endFrame(now)` 记录 JS 耗时与帧间隔；同帧多次 `render` 的绘制统计会累加。
 
 - 用最近 120 帧的环形缓冲；帧间隔只计大于 0 且小于 300 毫秒的值，JS 耗时不受此过滤。攒够 8 帧后约每 250 毫秒刷新左上角的 `#perf-stats`。
 - 面板包含帧率、平均 / P95 / 最大帧时间、JS 平均 / P95、调用数、三角面、几何体、贴图、像素比及绘制缓冲尺寸。
-- 主场景、主相机及渲染器挂在 `window.__perfScene`、`window.__perfCamera`、`window.__perfRenderer`；`window.__perf.snapshot()` 返回当前统计数值。面板和脚本均按排序后的第 `ceil(N × 0.95)` 个样本计算 P95。`window.__perf.renderFrame()` 使用与主循环相同的绘制函数重画当前画面，包含启用的近景层，不推进模拟。已记录的采样及测量口径见 [perf/baseline.md](../perf/baseline.md)。
+- 主场景、主相机及渲染器挂在 `window.__perfScene`、`window.__perfCamera`、`window.__perfRenderer`；`window.__perf.snapshot()` 返回当前统计数值。面板和脚本均按排序后的第 `ceil(N × 0.95)` 个样本计算 P95。`window.__perf.renderFrame()` 使用与主循环相同的绘制函数重画当前画面，包含启用的近景层，不推进模拟。信标测试场还会挂载 `window.__defuseLab`，可用 `getState()`、`getPlayerPosition()` 和 `getViewActorId()` 检查回合和观战状态。炙热沙城 5v5 在导航就绪后挂载 `window.__dust2Match`，提供 `combat`、`navigation`、`rules`、`world`、`camera`、`bombVisual` 与 `getViewedId()`。已记录的采样及测量口径见 [perf/baseline.md](../perf/baseline.md)。
