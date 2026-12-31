@@ -7,9 +7,9 @@ import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js
 import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
 import { createSky } from './world/landscape.js';
-import { SPAWNS } from './layout.js';
+import { CT_DOOR, MEZZ_Y, BRIDGE_Y, SPAWNS } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
-import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, ladderAt, stairAt, slideMove, walkGround } from './physics.js';
+import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, roofCameraReach, ladderAt, stairAt, slideMove, walkGround } from './physics.js';
 
 const scene = new THREE.Scene();
 scene.background = createSky();
@@ -60,6 +60,7 @@ controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
 controls.minDistance = 3;
 controls.maxDistance = 30;
+
 const settings = createPlaySettings({ withSound: false });
 const view = createFirstPersonView({
   camera,
@@ -123,7 +124,7 @@ function renderFrame() {
 function animate(now) {
   requestAnimationFrame(animate);
   perf.beginFrame();
-  const dt = Math.min((now - last) / 1000, 0.05);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.05));
   last = now;
   elapsed += dt;
 
@@ -254,7 +255,10 @@ function animate(now) {
       jumpVel -= GRAVITY * dt;
       feetY += jumpVel * dt;
       // 地下通道、风管和桥下的净高与相机共用同一组边界，竖井仍可向上爬。
-      if (jumpVel > 0 && p.y < 0) {
+      const inAHall = p.x >= 6.6 && p.x <= 19.4 && p.z >= 12.6 && p.z <= 32;
+      const underEastBalcony = p.x >= 25.6 && p.x <= 28 && p.z >= 12.2 && p.z <= 19.5
+        && p.y >= MEZZ_Y - 0.1 && p.y < BRIDGE_Y;
+      if (jumpVel > 0 && (p.y < 0 || inAHall || underEastBalcony)) {
         const ceiling = ceilingAt(roomAt(world, p.x, p.z, p.y), p);
         if (feetY + EYE_HEIGHT > ceiling - 0.18) {
           feetY = ceiling - EYE_HEIGHT - 0.18;
@@ -311,6 +315,17 @@ function animate(now) {
     controls.maxDistance = room ? 4.2 : 30;
     controls.minDistance = 2.6;
     controls.update();
+    // 从三楼下朝西观察时，东门门楣会遮住梯井。压低门内的第三人称机位，
+    // 让镜头从门洞中看过去。离开门区或转向后恢复普通轨道。
+    if (p.y >= 0 && p.y < 0.5 && p.x > 25 && p.x < 32
+      && camera.position.x > 31 && camera.position.x > p.x) {
+      const t = (32 - p.x) / (camera.position.x - p.x);
+      const doorZ = THREE.MathUtils.lerp(p.z, camera.position.z, t);
+      const nearDoor = doorZ > CT_DOOR[0] && doorZ < CT_DOOR[1]
+        ? THREE.MathUtils.smoothstep(camera.position.x, 31, 32.3) : 0;
+      const lowY = Math.min(camera.position.y, controls.target.y + 0.35);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, lowY, nearDoor);
+    }
     if (room) {
       camDir.copy(camera.position).sub(controls.target);
       const dist = camDir.length();
@@ -320,6 +335,14 @@ function animate(now) {
         // 保留极小的轨道半径，避免相机与目标重合时丢失水平朝向。
         const roomD = Math.max(0.001, maxD);
         camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, roomD));
+      }
+    }
+    if (Math.abs(p.y - MEZZ_Y) < 0.2 && p.x >= -16 && p.x <= 20.6 && p.z >= 32 && p.z <= 42) {
+      camDir.copy(camera.position).sub(controls.target);
+      const dist = camDir.length();
+      if (dist > 1e-4) {
+        camDir.multiplyScalar(1 / dist);
+        camera.position.copy(controls.target).addScaledVector(camDir, roofCameraReach(controls.target, camDir, dist));
       }
     }
   }

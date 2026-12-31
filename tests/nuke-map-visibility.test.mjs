@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
+import { PERSON_R } from '../src/scenes/nuke/constants.js';
 
 import { B_Y, LOWER_H, SLAB, GLASS_STAIR, HUT_FLOOR, HUT_Y, SPAWNS, MARKS, serviceRoof } from '../src/scenes/nuke/layout.js';
 import { roomAt, ceilingAt, maxRayInside, cameraReach, blockedAt, groundAt, zoneAt, ladderAt } from '../src/scenes/nuke/physics.js';
@@ -13,6 +14,23 @@ setupWorldTestEnvironment();
 const { createNukeWorld } = await import('../src/scenes/nuke/world.js');
 const world = createNukeWorld();
 world.group.updateMatrixWorld(true);
+
+test('完整厂区的每个出生点都可落脚且没有卡入设备', () => {
+  for (const [key, { x, y, z }] of Object.entries(SPAWNS)) {
+    const floor = groundAt(world, x, z, PERSON_R, y);
+    // 坡上角色脚底按半径采到上坡一侧，允许略高于中心高度。
+    assert.ok(Math.abs(floor - y) <= (key === 'bSouth' ? 0.1 : 1e-5), key);
+    assert.equal(blockedAt(world, x, z, PERSON_R, floor), false, key);
+  }
+});
+
+test('奖杯房的展柜有实体，玻璃前方可见杯身且通往红廊的转角无阻', () => {
+  assert.ok(blockedAt(world, 3.05, 9, PERSON_R, 0));
+  assert.ok(clear([3.05, 1.34, 11], [3.05, 1.34, 9.22]), '玻璃与展台之间没有实心柜板');
+  assert.ok(!clear([3.05, 1.34, 11], [3.05, 1.34, 8.98]), '视线命中中间的奖杯');
+  for (let x = -5; x <= 0; x += 0.1) assert.ok(!blockedAt(world, x, 11, PERSON_R, 0));
+  for (let z = 11; z >= 5; z -= 0.1) assert.ok(!blockedAt(world, -0.2, z, PERSON_R, 0));
+});
 
 test('A 点与 B 圈楼面在完整合批地图中均能命中真实三角形', async () => {
   const main = await readFile(new URL('../src/scenes/nuke/main.js', import.meta.url), 'utf8');
@@ -111,8 +129,8 @@ test('南桥下跳跃和相机受板底限制，中央上方与玻璃房斜顶�
   const hall = roomAt(world, 13, 28, B_Y);
   const up = new THREE.Vector3(0, 1, 0);
   const eye = new THREE.Vector3(13, bEye, 28);
-  assert.equal(ceilingAt(hall, eye), LOWER_H - SLAB);
-  assert.equal(maxRayInside(eye, up, hall), LOWER_H - SLAB - bEye);
+  assert.equal(ceilingAt(hall, eye), LOWER_H - 0.82);
+  assert.equal(maxRayInside(eye, up, hall), LOWER_H - 0.82 - bEye);
   assert.equal(ceilingAt(hall, new THREE.Vector3(13, LOWER_H, 28)), -SLAB - 0.5);
   eye.z = 23;
   assert.equal(maxRayInside(eye, up, hall), -SLAB - 0.5 - bEye);

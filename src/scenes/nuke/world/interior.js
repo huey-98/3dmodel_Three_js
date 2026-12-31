@@ -50,26 +50,46 @@ function buildVending(ctx) {
 function buildTrophy(ctx) {
   const room = zoneByName('奖杯房');
   if (!room) return;
-  const { box, kit, group } = ctx;
-  const depth = 0.42;
-  const width = Math.min(1.6, room.x1 - room.x0 - 1.2);
-  const height = 1.75;
-  if (width < 0.9) return;
-  const z = room.z0 + 0.78 + depth / 2;
-  const x = room.x1 - 1.2 - width / 2;
-  box(width, height, depth, kit.panel, x, FLOOR_Y + height / 2, z);
-  const glass = box(width - 0.18, height - 0.45, 0.03, kit.glass, x, FLOOR_Y + height / 2 + 0.05, z + depth / 2 + 0.02);
-  if (glass) glass.castShadow = false;
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd7b45e, metalness: 0.65, roughness: 0.32 });
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 0.22, 8), gold);
-  cup.position.set(x, FLOOR_Y + 0.95, z);
-  cup.castShadow = true;
-  group.add(cup);
-  const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), gold);
-  bowl.position.set(x, FLOOR_Y + 1.12, z);
-  bowl.castShadow = true;
-  group.add(bowl);
-  box(0.16, 0.08, 0.16, kit.trim, x, FLOOR_Y + 0.78, z);
+  const { box, solid, kit, group } = ctx;
+  // 北墙门洞东侧的独立展柜，正面朝向售货机入口。
+  const x = 3.05, z = 8.98, width = 3.05, depth = 0.72;
+  const frame = new THREE.MeshStandardMaterial({ color: 0x43545b, metalness: 0.45, roughness: 0.4 });
+  const back = new THREE.MeshStandardMaterial({ color: 0x554c40, roughness: 0.9 });
+  const warm = new THREE.MeshStandardMaterial({ color: 0xffe1a1, emissive: 0xffbe67, emissiveIntensity: 1.2 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd7b45e, metalness: 0.58, roughness: 0.3 });
+  box(width, 0.72, depth, frame, x, 0.36, z);
+  box(width, 0.16, depth, frame, x, 2.42, z);
+  box(width, 1.6, 0.08, back, x, 1.53, z - depth / 2 + 0.04);
+  for (const edge of [-1, 1]) {
+    box(0.09, 1.65, depth, frame, x + edge * (width / 2 - 0.045), 1.54, z);
+  }
+  box(width - 0.2, 0.045, 0.42, warm, x, 2.31, z);
+  box(width - 0.16, 0.07, depth - 0.1, frame, x, 0.75, z);
+  for (const offset of [-0.92, 0, 0.92]) {
+    const cx = x + offset;
+    box(0.46, 0.12, 0.4, kit.dark, cx, 0.84, z);
+    box(0.23, 0.055, 0.025, warm, cx, 0.85, z + 0.21);
+    function ornament(geometry, y) {
+      const mesh = new THREE.Mesh(geometry, gold);
+      mesh.position.set(cx, y, z);
+      group.add(mesh);
+      return mesh;
+    }
+    ornament(new THREE.CylinderGeometry(0.14, 0.18, 0.07, 16), 0.94);
+    ornament(new THREE.CylinderGeometry(0.045, 0.055, 0.24, 12), 1.09);
+    ornament(new THREE.CylinderGeometry(0.21, 0.075, 0.32, 16), 1.34);
+    for (const side of [-1, 1]) {
+      const handle = ornament(new THREE.TorusGeometry(0.105, 0.025, 8, 16), 1.35);
+      handle.position.x += side * 0.2;
+    }
+  }
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.18, 1.52), kit.glass);
+  glass.position.set(x, 1.54, z + depth / 2 + 0.006);
+  group.add(glass);
+  solid(x - width / 2, x + width / 2, z - depth / 2, z + depth / 2, 0, 2.5);
+  const lamp = new THREE.PointLight(0xffd39a, 3, 3);
+  lamp.position.set(x, 2.18, z + 0.22);
+  group.add(lamp);
 }
 
 function buildControl(ctx) {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 import { MEZZ_Y, SPAWNS } from '../src/scenes/nuke/layout.js';
 import { PERSON_R, EYE_HEIGHT } from '../src/scenes/nuke/constants.js';
-import { blockedAt, groundAt, roomAt, zoneAt } from '../src/scenes/nuke/physics.js';
+import { blockedAt, groundAt, roomAt, zoneAt, cameraReach, roofCameraReach } from '../src/scenes/nuke/physics.js';
 
 setupWorldTestEnvironment();
 const { createNukeWorld } = await import('../src/scenes/nuke/world.js');
@@ -25,7 +25,10 @@ test('警家能看清两层入口，室内能透过更衣室落地窗观察外�
   const eye = [x, y + EYE_HEIGHT, z];
   assert.ok(visible([x + 4.15, y + 3.22, z], eye), '初始机位在东墙内侧');
   assert.ok(visible(eye, [24, EYE_HEIGHT, z]), '下层双开门正对梯子');
-  assert.ok(visible(eye, [25, SPAWNS.heaven.y + 1.8, 13.9]), '上层门洞不被夹层遮住');
+  // 门净高 2.8 米。检查门洞中部和上半部，避开外廊护栏横杆。
+  for (const height of [1.4, 2.2]) {
+    assert.ok(visible(eye, [25, SPAWNS.heaven.y + height, 13.9]), '上层门洞不被夹层遮住');
+  }
   for (const px of [21.5, 23.3, 25.1, 26.9, 28.7, 30.5]) {
     const start = new THREE.Vector3(px, EYE_HEIGHT, 28);
     const hits = new THREE.Raycaster(start, new THREE.Vector3(0, 0, 1), 0, 15).intersectObject(world.group, true);
@@ -56,7 +59,7 @@ test('从东门进附房后向北过 Mini，双向可走且合批后门洞没有
 });
 
 test('南卷帘和西墙封闭，屋顶可站且与大厅屋顶连通', () => {
-  for (const [x, z] of [[13, 43.3], [8.2, 38], [20.3, 34], [20.3, 42]]) {
+  for (const [x, z] of [[13, 40.9], [9.45, 38], [20.3, 34], [20.3, 40]]) {
     assert.ok(blockedAt(world, x, z, PERSON_R, 0));
   }
   assert.ok(!visible([13, 1.6, 46], [13, 1.6, 38]));
@@ -78,4 +81,106 @@ test('小山位于附房西侧，外场出生点、车库和 K1 门前可落脚'
   assert.ok(visible([24.8, 1.6, 50], [32, 1.6, 50]));
   assert.ok(visible([28.8, 1.6, 59.5], [31, 1.6, 59.5]));
   assert.ok(blockedAt(world, 12, 65.6, PERSON_R, 1.54), '南边界不能跳出');
+});
+
+test('外场装卸区保留车库与 K1 视线，长箱不遮挡入口', () => {
+  const eye = [SPAWNS.outside.x, EYE_HEIGHT, SPAWNS.outside.z];
+  assert.ok(visible(eye, [26, EYE_HEIGHT, 50]), '外场看得见车库');
+  assert.ok(visible(eye, [30.2, EYE_HEIGHT, 59.5]), '外场看得见 K1');
+  const route = [[2, 52], [24.8, 52], [24.8, 59.5], [29, 59.5]];
+  for (let i = 1; i < route.length; i++) {
+    const [x, z] = route[i - 1];
+    const [tx, tz] = route[i];
+    const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
+    for (let j = 0; j <= n; j++) {
+      const px = x + (tx - x) * j / n;
+      const pz = z + (tz - z) * j / n;
+      assert.equal(blockedAt(world, px, pz, PERSON_R, 0), false, `路线 ${px}, ${pz}`);
+      assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
+    }
+  }
+});
+
+test('变压器撬架可绕行、阻挡穿行并提供顶面', () => {
+  assert.ok(blockedAt(world, 18.5, 47, PERSON_R, 0));
+  assert.equal(groundAt(world, 18.5, 47, PERSON_R, 1.3), 1.3);
+  assert.equal(blockedAt(world, 18.5, 47, PERSON_R, 1.3), false);
+  for (const z of [45.5, 48.5]) {
+    for (let x = 16; x <= 21; x += 0.1) {
+      assert.equal(blockedAt(world, x, z, PERSON_R, 0), false);
+    }
+  }
+});
+
+test('匪家分流分别穿过大厅东口和外场南口', () => {
+  for (const [tx, tz] of [[-14, 35.6], [-28.3, 42]]) {
+    const { x, z } = SPAWNS.t;
+    const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
+    for (let i = 0; i <= n; i++) {
+      const px = x + (tx - x) * i / n;
+      const pz = z + (tz - z) * i / n;
+      assert.equal(blockedAt(world, px, pz, PERSON_R, 0), false, `路线 ${px}, ${pz}`);
+      assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
+    }
+  }
+  for (const eye of [[-30, EYE_HEIGHT, 35.6], [-36, 4, 35.6]]) {
+    assert.ok(visible(eye, [-22.16, 2.96, 35.7]), '大厅导向牌前无遮挡');
+    assert.ok(visible(eye, [-25.86, 3.18, 38.35]), '外场导向牌前无遮挡');
+  }
+});
+
+test('缩小后的车库、Mini 和 K1 墙体边界闭合', () => {
+  for (const [x, z] of [[35.3, 50], [30, 54.9], [36.5, 55.6], [9.45, 38], [14, 40.9], [20.3, 36.3]]) {
+    assert.ok(blockedAt(world, x, z, PERSON_R, 0), `墙体 ${x}, ${z}`);
+  }
+  for (const [x, z] of [[35.95, 50], [26, 49], [20.3, 38], [24.8, 55.6]]) {
+    assert.equal(blockedAt(world, x, z, PERSON_R, 0), false, `通路 ${x}, ${z}`);
+  }
+  for (let x = 8.5; x <= 10; x += 0.1) {
+    assert.equal(groundAt(world, x, 38, PERSON_R, MEZZ_Y), MEZZ_Y);
+  }
+});
+
+test('附房屋顶机组底座与车库门洞保持净空', () => {
+  for (const x of [11, 14]) {
+    assert.ok(Math.abs(groundAt(world, x, 40.05, PERSON_R, 5.9) - 5.9) < 1e-6);
+    assert.ok(blockedAt(world, x, 40.05, PERSON_R, MEZZ_Y));
+    assert.equal(blockedAt(world, x, 40.05, PERSON_R, 5.9), false);
+  }
+  for (let x = 24.8; x <= 32; x += 0.1) {
+    assert.equal(blockedAt(world, x, 49.5, PERSON_R, 0), false);
+    assert.equal(groundAt(world, x, 49.5, PERSON_R, 0), 0);
+  }
+});
+
+test('车库第三人称机位停在背墙内侧', () => {
+  const origin = new THREE.Vector3(SPAWNS.garage.x, 1.4, SPAWNS.garage.z);
+  const dir = new THREE.Vector3(6, 2.6, 0).normalize();
+  const room = roomAt(world, SPAWNS.garage.x, SPAWNS.garage.z, 0);
+  const distance = cameraReach(world, origin, dir, room, 7) - 0.12;
+  const camera = origin.clone().addScaledVector(dir, distance);
+  assert.ok(camera.x < 35 && camera.x > 32);
+  assert.ok(camera.y < 3.6);
+});
+
+test('西南屋顶相机避开主楼南墙，朝外仍保留原距离', () => {
+  const origin = new THREE.Vector3(12, MEZZ_Y + 1.4, 34);
+  const toward = new THREE.Vector3(0, 2.6, -6).normalize();
+  const distance = roofCameraReach(origin, toward, 7);
+  const camera = origin.clone().addScaledVector(toward, distance);
+  assert.ok(camera.z > 32.6 && camera.z < 33);
+  assert.equal(roofCameraReach(origin, toward.clone().negate(), 7), 7);
+});
+
+test('B 斜坡初始相机收回地下房间', () => {
+  const spawn = SPAWNS.bSouth;
+  const origin = new THREE.Vector3(spawn.x, spawn.y + 1.4, spawn.z);
+  const offset = new THREE.Vector3(0, 2.6, -6);
+  const distance = offset.length();
+  const dir = offset.normalize();
+  const room = roomAt(world, spawn.x, spawn.z, spawn.y);
+  const reach = cameraReach(world, origin, dir, room, distance + 0.12);
+  const camera = origin.clone().addScaledVector(dir, Math.min(distance, reach - 0.12));
+  assert.ok(camera.y < room.maxY);
+  assert.ok(camera.z > room.minZ);
 });

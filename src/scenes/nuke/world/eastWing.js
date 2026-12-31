@@ -1,6 +1,6 @@
 // 警家面向的东楼。墙、门洞、外挑平台、窗玻璃及其碰撞在 layout.js。
 import * as THREE from 'three';
-import { CT_DOOR, LOCKER_DOOR, LOCKER_WINDOW, BRIDGE_Y, BALCONY_DOOR, MEZZ_Y } from '../layout.js';
+import { CT_DOOR, LOCKER_DOOR, LOCKER_WINDOW, BRIDGE_Y, BALCONY_DOOR, MEZZ_Y, HEAVEN_HEAD, SLAB } from '../layout.js';
 
 const paint = color => new THREE.MeshStandardMaterial({ color, roughness: 0.72 });
 const blue = paint(0x477da0);
@@ -49,7 +49,7 @@ function eastDoor({ box, volume, solid, kit }, x, y, [north, south], single = fa
 }
 
 function facade(ctx) {
-  const { box, volume, kit, platform } = ctx;
+  const { box, volume, kit, platform, solid } = ctx;
   // 薄压型金属板和蓝色墙裙，门洞上方保留实墙。
   for (const [x, y, z0, z1, door] of [[32.6, 0, 12, 30.6, CT_DOOR], [25.6, BRIDGE_Y, 12, 19.2, BALCONY_DOOR]]) {
     for (const [a, b] of [[z0, door[0]], [door[1], z1]]) {
@@ -58,7 +58,7 @@ function facade(ctx) {
     }
     volume(x, x + 0.036, y + 2.46, y + 2.8, door[1], z1, pale);
     volume(x, x + 0.036, y + 2.46, y + 2.8, z0, door[0], pale);
-    const top = y ? 13.8 : MEZZ_Y;
+    const top = y ? HEAVEN_HEAD + 1 : MEZZ_Y;
     volume(x, x + 0.036, y + 2.8, top - 0.08, z0, z1, pale);
     for (let z = z0 + 0.3; z < z1; z += 0.42) box(0.03, 1.53, 0.022, kit.beam, x + 0.043, y + 3.57, z);
     volume(x - 0.06, x + 0.13, top - 0.08, top + 0.02, z0, z1, steel);
@@ -66,19 +66,32 @@ function facade(ctx) {
   }
   sign(ctx, kit.lockerArrow, 32.66, 1.91, 19.68, Math.PI / 2, 1.65);
   sign(ctx, kit.rampArrow, 32.66, 1.35, 19.68, Math.PI / 2, 1.65);
-  // 平台下的三角托架，塔楼顶部的防护栏。
-  for (const z of [12.6, 14.7, 16.8, 18.94]) {
-    box(2.4, 0.16, 0.1, steel, 26.8, 9.08, z);
-    box(2.64, 0.1, 0.1, steel, 26.7, 8.3, z).rotation.z = 0.59;
+  // 低屋面压边与檐下横肋收至外墙。
+  box(0.23, 0.17, 18.6, steel, 32.6, MEZZ_Y - 0.075, 21.3);
+  box(0.3, 0.055, 18.6, pale, 32.6, MEZZ_Y + 0.015, 21.3);
+  for (const z of [13, 17.8, 20, 23, 26, 29.8]) {
+    box(6.65, 0.12, 0.1, steel, 29.25, MEZZ_Y - 0.67, z);
   }
-  for (const y of [14.27, 14.78]) box(0.06, 0.05, 7.2, steel, 25.5, y, 15.6);
-  for (let z = 12.1; z <= 19.11; z += 1.4) box(0.06, 1.02, 0.06, steel, 25.5, 14.31, z);
+  // 外挑平台的水平托梁和斜撑接到墙板，底端高于低屋面站立净空。
+  solid(25.6, 28, 12.2, 19.5, BRIDGE_Y - 0.24, BRIDGE_Y);
+  for (const z of [12.6, 14.7, 16.8, 18.94]) {
+    box(2.4, 0.16, 0.16, steel, 26.8, BRIDGE_Y - 0.32, z);
+    // 斜撑集中在墙边，低屋面上方留出至少 2.05 米净空。
+    box(0.94, 0.11, 0.13, steel, 26.03, BRIDGE_Y - 0.39, z).rotation.z = 0.22;
+    box(0.12, 0.48, 0.3, steel, 25.62, BRIDGE_Y - 0.45, z);
+    solid(25.56, 27.96, z - 0.08, z + 0.08, BRIDGE_Y - 0.55, BRIDGE_Y - 0.24);
+  }
+  // 单门处留出通行口，护栏沿外挑平台边缘布置。
+  for (const [a, b] of [[12.2, BALCONY_DOOR[0]], [BALCONY_DOOR[1], 19.38]]) {
+    for (const y of [BRIDGE_Y + 0.47, BRIDGE_Y + 0.98]) box(0.06, 0.05, b - a, steel, 25.5, y, (a + b) / 2);
+    for (const z of [a + 0.04, b - 0.04]) box(0.06, 1.02, 0.06, steel, 25.5, BRIDGE_Y + 0.51, z);
+  }
 
   // 低楼之后的 A 厅高窗与屋顶通风机组。
-  volume(20, 20.08, 8.15, 9.32, 19.2, 32.55, blue);
-  volume(20, 20.08, 9.6, 11.1, 19.2, 32.55, inset);
-  for (let z = 19.25; z < 32.6; z += 0.52) box(0.1, 1.5, 0.07, kit.trim, 20.1, 10.35, z);
-  for (const y of [9.56, 11.13]) box(0.27, 0.12, 13.4, kit.beam, 20.12, y, 25.9);
+  volume(20, 20.08, BRIDGE_Y - 1.25, BRIDGE_Y - 0.08, 19.2, 32.55, blue);
+  volume(20, 20.08, BRIDGE_Y + 0.2, BRIDGE_Y + 1.7, 19.2, 32.55, inset);
+  for (let z = 19.25; z < 32.6; z += 0.52) box(0.1, 1.5, 0.07, kit.trim, 20.1, BRIDGE_Y + 0.95, z);
+  for (const y of [BRIDGE_Y + 0.16, BRIDGE_Y + 1.73]) box(0.27, 0.12, 13.4, kit.beam, 20.12, y, 25.9);
   box(3.9, 1.5, 2.6, kit.metal, 26, MEZZ_Y + 0.75, 24.5);
   platform(24.05, 27.95, 23.2, 25.8, MEZZ_Y + 1.5, MEZZ_Y);
   box(0.1, 1.1, 2.3, inset, 27.98, MEZZ_Y + 0.7, 24.5);
@@ -117,6 +130,42 @@ function lockerRoom({ box, volume, solid, platform, kit }) {
   }
 }
 
+// 梯井西壁的检修带和灯具区分地面与天堂标高。
+function heavenShaft(ctx) {
+  const { box, volume, group, kit } = ctx;
+  const light = new THREE.MeshStandardMaterial({ color: 0xffe1a1, emissive: 0xffc16b, emissiveIntensity: 1.1 });
+  const upper = paint(0x337579);
+  volume(20.01, 20.045, 0.14, 1.15, 12.65, 18.52, steel);
+  volume(20.01, 20.045, 1.15, 3.75, 12.65, 18.52, teal);
+  volume(20.01, 20.045, MEZZ_Y + 0.05, BRIDGE_Y - SLAB - 0.05, 12.65, 18.52, upper);
+  for (const y of [1.18, MEZZ_Y + 0.02, BRIDGE_Y - SLAB + 0.02]) box(0.1, 0.1, 5.94, yellow, 20.07, y, 15.6);
+  for (const z of [12.78, 18.42]) {
+    box(0.19, BRIDGE_Y - 0.85, 0.16, steel, 20.12, (BRIDGE_Y - 0.85) / 2 + 0.1, z);
+    for (const y of [2.9, BRIDGE_Y - 1.6]) {
+      box(0.22, 1.12, 0.26, steel, 20.17, y, z);
+      box(0.06, 0.91, 0.16, light, 20.3, y, z);
+    }
+  }
+  function board(mat, z, y, width) {
+    const marker = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 224 / 512), mat);
+    marker.rotation.y = Math.PI / 2;
+    marker.position.set(20.14, y, z);
+    group.add(marker);
+  }
+  board(kit.shaftUp, 17.22, 2.48, 2.05);
+  board(kit.shaftRamp, 13.94, 2.48, 2.05);
+  board(kit.shaftUpper, 15.6, (MEZZ_Y + BRIDGE_Y - SLAB) / 2, 2.1);
+  // 托架固定在西壁，东门与梯口保持通畅。
+  for (const z of [13.2, 18.0]) {
+    box(2.55, 0.14, 0.14, steel, 21.4, BRIDGE_Y - SLAB - 0.06, z);
+    box(1.25, 0.09, 0.1, amber, 20.7, BRIDGE_Y - SLAB - 0.48, z).rotation.z = 0.62;
+  }
+  for (const z of [14.8, 16.4]) {
+    box(0.2, 0.08, 0.55, yellow, 23.48, 0.04, z);
+    for (const y of [1, MEZZ_Y, BRIDGE_Y - 1]) box(0.42, 0.06, 0.08, steel, 23.29, y, z);
+  }
+}
+
 export function buildEastWing(ctx) {
   const { box, kit, group } = ctx;
   facade(ctx);
@@ -127,7 +176,7 @@ export function buildEastWing(ctx) {
   }
   sign(ctx, kit.lockerSign, 28, 3.25, 18.55, Math.PI, 1.92);
   sign(ctx, kit.rampSign, 26.5, 3.25, 12.66, 0, 1.92);
-  sign(ctx, kit.heavenSign, 20.06, 2.38, 17.38, Math.PI / 2, 1.72);
+  heavenShaft(ctx);
   for (const [x, z] of [[28.8, 15.6], [23, 21.8], [29, 21.8], [23, 26.8], [29, 26.8]]) {
     box(2.1, 0.1, 0.48, steel, x, 3.94, z);
     for (const d of [-0.1, 0.1]) box(1.94, 0.055, 0.12, kit.trim, x, 3.87, z + d);

@@ -5,7 +5,7 @@
 // 这样架空天桥、楼上地板、洞顶都不会拦住楼下通道，而实心板（deep）侧壁全程挡人。
 
 import { STEP_UP, EYE_HEIGHT } from './constants.js';
-import { ZONES } from './layout.js';
+import { ZONES, A_WALL_TOP } from './layout.js';
 
 const QUERY_CELL = 8;
 
@@ -215,6 +215,29 @@ export function cameraReach(world, origin, dir, room, limit) {
     room = next;
   }
   return distance;
+}
+
+// 西南屋面是开放区域，主楼南墙仍会截断第三人称镜头。
+export function roofCameraReach(origin, dir, limit) {
+  const wall = [
+    [origin.x, dir.x, 6, 20],
+    [origin.y, dir.y, 0, A_WALL_TOP],
+    [origin.z, dir.z, 32, 32.6],
+  ];
+  let enter = 0;
+  let exit = limit;
+  for (const [position, direction, min, max] of wall) {
+    if (Math.abs(direction) < 1e-8) {
+      if (position < min || position > max) return limit;
+      continue;
+    }
+    const a = (min - position) / direction;
+    const b = (max - position) / direction;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+    if (enter > exit) return limit;
+  }
+  return Math.max(0.001, enter - 0.12);
 }
 
 // 水平落在爬梯抓住体积里，且脚底还在梯身高度内。

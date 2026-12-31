@@ -124,6 +124,12 @@ function addWallBands(ctx) {
   for (const [x, opening] of [[8.3, SINGLE_DOOR], [22.3, DOUBLE_DOOR]]) {
     for (const z of opening) block(ctx, 0.62, B_DOOR_H, 0.07, M.steel, x, B_Y + B_DOOR_H / 2, z);
     block(ctx, 0.62, 0.08, opening[1] - opening[0], M.steel, x, B_Y + B_DOOR_H, (opening[0] + opening[1]) / 2);
+    // 门套包住 0.6 米墙厚，压边留在洞口边缘。
+    for (const z of [opening[0] - 0.045, opening[1] + 0.045]) {
+      block(ctx, 0.66, B_DOOR_H + 0.08, 0.045, M.dark, x, B_Y + (B_DOOR_H + 0.08) / 2, z);
+    }
+    block(ctx, 0.66, 0.06, opening[1] - opening[0] + 0.13, M.yellowDark,
+      x, B_Y + B_DOOR_H + 0.1, (opening[0] + opening[1]) / 2);
   }
   for (const z of [DOUBLE_DOOR[0] - 0.81, DOUBLE_DOOR[1] + 0.81]) {
     block(ctx, 0.09, 2.28, 1.46, M.steel, 21.88, B_Y + 1.16, z);
@@ -158,15 +164,22 @@ function addMaintenanceBridge(ctx) {
   const { box, kit, group } = ctx;
   const length = B_WALK_Z - 10;
   const center = 10 + length / 2;
-  box(0.16, 0.72, length, kit.craneYellow, 10.82, y - 0.27, center);
-  box(0.22, 0.08, length, M.yellowDark, 10.82, y - 0.64, center);
+  // 两侧内沿与南端横梁共用板底标高，翼缘留在 0.82 米板厚内。
+  for (const x of [10.78, 19.72]) {
+    box(0.16, 0.69, length, M.yellowDark, x, y - 0.405, center);
+    box(0.25, 0.08, length, M.dark, x, y - 0.78, center);
+    box(0.22, 0.065, length, M.steel, x, y - 0.055, center);
+  }
+  box(9.1, 0.69, 0.16, M.yellowDark, 15.25, y - 0.405, B_WALK_Z);
+  box(9.1, 0.08, 0.24, M.dark, 15.25, y - 0.78, B_WALK_Z);
   const bays = Math.round(length / 1.8);
   for (let i = 0; i < bays; i++) {
     const z = 10 + (i + 0.5) * length / bays;
-    box(0.05, 0.46, 0.08, M.yellowDark, 10.92, y - 0.26, z - 0.84);
-    box(0.18, 0.16, 1.36, M.steel, 10.78, y - 0.73, z);
-    box(0.2, 0.087, 1.24, M.glowWhite, 10.81, y - 0.81, z);
-    box(0.58, 0.08, 1.2, M.glowWhite, 20.4, y - SLAB - 0.05, z);
+    for (const x of [10.88, 19.62]) box(0.055, 0.58, 0.08, M.steel, x, y - 0.4, z - 0.84);
+    box(0.18, 0.1, 1.36, M.steel, 10.78, y - 0.69, z);
+    box(0.14, 0.04, 1.24, M.glowWhite, 10.79, y - 0.77, z);
+    box(2.05, 0.13, 0.12, M.steel, 9.7, y - 0.72, z);
+    box(2.12, 0.13, 0.12, M.steel, 20.85, y - 0.72, z);
   }
   // 交叉伸缩栅只在西侧近端，给远端单门与南走道留出视线。
   for (const x of [10.8, 12.9]) box(0.1, 1.82, 0.1, M.yellowDark, x, y + 0.91, 9.98);
@@ -190,6 +203,26 @@ function addMaintenanceBridge(ctx) {
   for (const x of [11.92, 18.85]) {
     box(1.72, 0.022, 0.16, kit.hazard, x, y + 0.012, 9.82);
     box(0.16, 0.02, 4.65, kit.hazard, x < 15 ? 12.87 : 18.13, y + 0.011, 7.38);
+  }
+}
+
+function addExitSigns(ctx) {
+  // 两侧门都通往地下，色带和中文名称用于从坡道区分出口。
+  function sign(x, z, yaw, material) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.51), material);
+    mesh.position.set(x, B_Y + 1.72, z);
+    mesh.rotation.y = yaw;
+    ctx.group.add(mesh);
+  }
+  sign(8.65, SINGLE_DOOR[0] - 1.02, Math.PI / 2, ctx.kit.signSingle);
+  sign(21.95, DOUBLE_DOOR[0] - 1.02, -Math.PI / 2, ctx.kit.signDouble);
+  // 坡道正对南走道后墙，牌面固定在墙上并高于走道踏面。
+  for (const [x, material] of [[10.5, ctx.kit.signSingle], [20.1, ctx.kit.signDouble]]) {
+    ctx.box(2.45, 0.88, 0.05, M.dark, x, LOWER_H + 1.3, B_SOUTH - 0.025);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.78), material);
+    mesh.position.set(x, LOWER_H + 1.3, B_SOUTH - 0.055);
+    mesh.rotation.y = Math.PI;
+    ctx.group.add(mesh);
   }
 }
 
@@ -324,6 +357,7 @@ export function buildBSite(ctx) {
   addCeilingStructure(ctx);
   addFloorMarkings(ctx);
   addMaintenanceBridge(ctx);
+  addExitSigns(ctx);
   addReactor(ctx);
   addEquipment(ctx);
 }

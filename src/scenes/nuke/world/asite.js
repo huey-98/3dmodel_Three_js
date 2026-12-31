@@ -90,9 +90,10 @@ function buildCrane({ kit, box }) {
   for (const x of [6.69, 19.31]) {
     for (const pz of [13, 17.56, 26.9, 31.72]) {
       if (x > 19 && pz < 18) continue;
-      box(0.17, 8.6, 0.3, kit.beam, x, 4.3, pz);
+      const height = BRIDGE_Y + 1.4;
+      box(0.17, height, 0.3, kit.beam, x, height / 2, pz);
     }
-    for (const y of [4.95, 5.12, 7.74]) box(0.095, 0.075, 19.4, kit.trim, x, y, 22.3);
+    for (const y of [4.95, 5.12, BRIDGE_Y - 0.45]) box(0.095, 0.075, 19.4, kit.trim, x, y, 22.3);
     for (const pz of [15.8, 19.12, 23.4, 28.9]) {
       box(0.29, 0.24, 0.54, kit.stepFace, x, 4.56, pz);
       box(0.31, 0.14, 0.44, kit.lobbyLight, x, 4.55, pz);
@@ -170,23 +171,58 @@ function buildTowerShell(ctx) {
   const { box, kit } = ctx;
   const blue = new THREE.MeshStandardMaterial({ color: 0x326084 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x395467 });
-  box(14, 11.95, 0.08, kit.metal, 13, 10.63, 32.65);
-  box(14.2, 1.9, 0.1, blue, 13, 8.6, 32.75);
-  for (const y of [10.8, 14.1]) {
+  const facadeBottom = MEZZ_Y;
+  box(14, A_ROOF - facadeBottom, 0.08, kit.metal, 13, (A_ROOF + facadeBottom) / 2, 32.65);
+  box(14.2, 0.8, 0.1, blue, 13, MEZZ_Y + 0.55, 32.75);
+  for (const y of [BRIDGE_Y + 0.1, A_ROOF - 1.25]) {
     box(13.5, 1.45, 0.12, glass, 13, y, 32.76);
     box(14.2, 0.15, 0.42, kit.beam, 13, y - 0.78, 32.84);
     for (let x = 6.25; x < 20; x += 1.5) {
       box(0.1, 1.45, 0.12, kit.trim, x, y, 32.86);
     }
   }
-  box(14.4, 0.4, 0.65, blue, 13, 17.2, 32.56);
-  for (const x of [6.1, 19.9]) box(0.22, 12.2, 0.18, kit.beam, x, 10.7, 32.74);
+  box(14.4, 0.4, 0.65, blue, 13, A_ROOF + 1, 32.56);
+  for (const x of [6.1, 19.9]) box(0.22, A_ROOF - MEZZ_Y + 1, 0.18, kit.beam, x, (A_ROOF + MEZZ_Y + 1) / 2, 32.74);
   const { group } = ctx;
   for (const [x, z] of [[10.2, 18], [15.6, 22], [12.4, 28]]) {
     const light = new THREE.PointLight(0xfff1d6, 8, 18, 2);
     light.castShadow = false;
-    light.position.set(x, 8.2, z);
+    light.position.set(x, A_ROOF - 1.8, z);
     group.add(light);
+  }
+}
+
+function buildHallStructure({ box, kit }) {
+  const xWest = 6.72, xEast = 19.24;
+  // 屋架下弦高于天桥上的人物，端部坐在两侧墙柱上。
+  for (const z of [14.5, 18.7, 23, 27.3, 31.7]) {
+    for (const y of [A_ROOF - 1.12, A_ROOF - 0.12]) {
+      box(xEast - xWest, 0.14, 0.14, kit.beam, (xWest + xEast) / 2, y, z);
+    }
+    const n = 10, span = (xEast - xWest) / n;
+    for (let i = 0; i < n; i++) {
+      const brace = box(Math.hypot(span, 1), 0.07, 0.09, kit.beam,
+        xWest + (i + 0.5) * span, A_ROOF - 0.62, z);
+      brace.rotation.z = (i % 2 ? -1 : 1) * Math.atan2(1, span);
+    }
+  }
+  for (const x of [8.2, 11, 13.8, 16.6, 18.6]) {
+    box(0.12, 0.14, 19.1, kit.trim, x, A_ROOF - 0.08, 22.3);
+  }
+  // 天桥托座固定在实墙，避开天堂梯口及黄房屋顶。
+  for (const [wall, end, zs] of [
+    [xWest, 8.15, [15.8, 18.5, 27, 29.5]],
+    [xEast, 17.95, [19.6, 23, 26, 30.7]],
+  ]) {
+    for (const z of zs) {
+      const span = end - wall;
+      box(Math.abs(span), 0.16, 0.2, kit.beam, (wall + end) / 2, BRIDGE_Y - SLAB - 0.08, z);
+      const brace = box(Math.hypot(span, 0.85), 0.1, 0.14, kit.beam,
+        (wall + end) / 2, BRIDGE_Y - SLAB - 0.51, z);
+      brace.rotation.z = Math.atan2(0.85, span);
+      // 墙面连接板与托座贴合。
+      box(0.12, 1.08, 0.36, kit.trim, wall, BRIDGE_Y - SLAB - 0.48, z);
+    }
   }
 }
 
@@ -208,6 +244,7 @@ export function buildASite(ctx) {
   buildCanisters(ctx);
   buildCrane(ctx);
   buildRafters(ctx);
+  buildHallStructure(ctx);
   buildMiniGate(ctx);
   buildTowerShell(ctx);
   buildEastWing(ctx);

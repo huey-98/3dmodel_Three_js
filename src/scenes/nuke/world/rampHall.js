@@ -64,8 +64,40 @@ export function buildRampHall(ctx) {
     for (const y of [0.48, 3.48]) box(0.39, 0.035, 0.43, blackYellow, x, y, z);
   }
 
+  // 中央高跨侧墙跨接低屋面与高屋面，端墙封住两种标高的接缝。
+  const clerestory = mat(0x82979d, 0.58, 0.18);
+  for (const x of [12, 22]) {
+    volume(x - 0.12, x + 0.12, 4, 7.2, -16, 2, gray);
+    for (let z = -15.7; z < 1.5; z += 3) {
+      for (const side of [-1, 1]) {
+        box(0.035, 1.45, 2.72, lampHousing, x + side * 0.13, 5.9, z + 1.36);
+        box(0.04, 1.23, 2.53, clerestory, x + side * 0.155, 5.9, z + 1.36);
+        box(0.055, 1.32, 0.055, steel, x + side * 0.17, 5.9, z + 1.36);
+      }
+    }
+  }
+  volume(12, 22, 4, 7.2, -16.6, -16, gray);
+  volume(12, 22, 4, 7.2, 1.8, 2, gray);
+  for (const z of [-15.96, 1.76]) {
+    for (const y of [4.13, 7.05]) box(9.9, 0.12, 0.12, steel, 17, y, z);
+    for (let x = 12.2; x < 22; x += 2.45) box(0.075, 2.8, 0.075, seam, x, 5.6, z);
+  }
+  // 高跨桁架的上下弦与斜腹杆。低跨横梁在高跨边缘收口。
+  for (const z of [-14, -8, -2]) {
+    for (const y of [6.55, 7.08]) box(10, 0.14, 0.16, steel, 17, y, z);
+    for (let i = 0; i < 10; i++) {
+      const brace = box(1.12, 0.075, 0.09, yellow, 12.5 + i, 6.815, z);
+      brace.rotation.z = (i % 2 ? -1 : 1) * Math.atan2(0.53, 1);
+    }
+    for (const [a, b] of [[10, 12], [22, 27]]) box(b - a, 0.18, 0.15, steel, (a + b) / 2, 3.88, z);
+    // 桁架端板与高跨侧墙立柱对齐，端板把下弦接到墙体。
+    for (const x of [12.14, 21.86]) {
+      box(0.16, 1.05, 0.28, steel, x, 6.69, z);
+      box(0.22, 0.12, 0.42, yellow, x, 6.48, z);
+    }
+  }
   // 沿墙长灯及顶棚结构。
-  for (const z of [-14, -8, -2, 4, 7.6]) {
+  for (const z of [4, 7.6]) {
     box(16.94, 0.18, 0.15, steel, 18.5, 3.88, z);
   }
   for (const x of [10.18, 26.82]) {
@@ -75,8 +107,9 @@ export function buildRampHall(ctx) {
     }
   }
   for (const [x, z, length] of [[12.3, -14, 4.2], [20.8, -14, 4.2], [12.3, -4.5, 4.2], [21, -4.5, 4.2], [16.6, 4.8, 5.4], [25.1, -9, 3.1]]) {
-    box(0.36, 0.1, length, lampHousing, x, 3.91, z);
-    box(0.22, 0.045, length - 0.22, lamp, x, 3.84, z);
+    const ceilingY = z < 2 && x > 12 && x < 22 ? 7.11 : 3.91;
+    box(0.36, 0.1, length, lampHousing, x, ceilingY, z);
+    box(0.22, 0.045, length - 0.22, lamp, x, ceilingY - 0.07, z);
   }
 
   // 与坡道中线对齐的卷帘。

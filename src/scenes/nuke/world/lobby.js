@@ -67,9 +67,15 @@ function buildSqueaky(ctx) {
   }
   for (const z of [26.61, 31.29]) {
     box(9.7, 0.33, 0.19, gold, 1.15, 3.65, z);
-    for (const x of [-3.57, 5.87]) box(0.2, 3.6, 0.2, gold, x, 1.8, z);
+    for (const [x, side] of [[-3.57, 1], [5.87, -1]]) {
+      box(0.2, 3.6, 0.2, gold, x, 1.8, z);
+      box(0.9, 0.09, 0.13, gold, x + side * 0.35, 3.3, z).rotation.z = side * 0.7;
+    }
   }
   for (const z of [27.92, 28.05, 30.13, 30.25]) box(9.7, 0.067, 0.067, kit.beam, 1.15, 3.43, z);
+  for (const x of [-3.5, -1.65, 0.2, 2.05, 3.9, 5.75]) {
+    for (const z of [27.985, 30.19]) box(0.1, 0.2, 0.25, kit.stepFace, x, 3.52, z);
+  }
   for (const x of [-1.1, 3.6]) light(ctx, x, 3.42, 28.95);
   for (const x of [-2.25, -1.02]) {
     box(1.18, 0.86, 0.83, kit.redBox, x, 0.43, 30.87);
@@ -85,6 +91,11 @@ function buildHut(ctx) {
   const { lobbyGold: gold, lobbyBlue: blue } = kit;
   frame(ctx, 'z', 4.38, HUT_ENTRY, HUT_FLOOR, 3.1, kit.trim);
   frame(ctx, 'x', 20.38, HUT_EXIT, HUT_FLOOR, 3.1, blue);
+  // 门头压住墙面，外檐与门框相接，保留门洞净高。
+  box(0.3, 0.18, HUT_ENTRY[1] - HUT_ENTRY[0] + 0.36, gold,
+    4.38, 3.28, (HUT_ENTRY[0] + HUT_ENTRY[1]) / 2);
+  box(0.43, 0.1, HUT_EXIT[1] - HUT_EXIT[0] + 0.3, blue,
+    (HUT_EXIT[0] + HUT_EXIT[1]) / 2, 3.28, 20.35);
   // 北出口的门扇平贴墙，平台在门外，台阶向北下到 A。
   const east = MARKS.hut.x1;
   box(0.95, 2.51, 0.078, blue, east + 0.25, 1.83, 20.35);
@@ -118,11 +129,23 @@ function buildHut(ctx) {
 }
 
 export function buildLobby(ctx) {
-  const { box, kit, volume } = ctx;
+  const { box, kit, volume, solid } = ctx;
   buildHut(ctx);
   buildSqueaky(ctx);
+  // 横梁落在两侧墙柱上，斜撑留在柱顶，不跨过门洞。
   for (const z of [16.4, 19, 22.5, 25.6]) {
-    box(11.65, 0.18, 0.14, kit.lobbyGold, -3.06, 3.87, z);
+    box(7.8, 0.2, 0.16, kit.lobbyGold, 0.2, 3.87, z);
+    for (const [x, side] of [[-3.7, 1], [4.1, -1]]) {
+      // 黄房西墙在此段承托梁端，墙上的 A 指示保持完整可见。
+      if (x > 0 && z === 22.5) {
+        box(0.28, 0.23, 0.28, kit.beam, 4.31, 3.86, z);
+        continue;
+      }
+      box(0.16, 3.78, 0.16, kit.lobbyGold, x, 1.89, z);
+      box(0.27, 0.18, 0.27, kit.stepFace, x, 0.09, z);
+      solid(x - 0.08, x + 0.08, z - 0.08, z + 0.08, 0, 3.78);
+      box(0.9, 0.075, 0.09, kit.lobbyGold, x + side * 0.31, 3.52, z).rotation.z = side * 0.65;
+    }
     light(ctx, -1.2, 3.69, z);
   }
   // 黄线从大厅引至入口，检修盖板与地面齐平。

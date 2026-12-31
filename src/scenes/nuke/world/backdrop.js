@@ -47,13 +47,15 @@ function addDome(ctx, cladding, x, z, base, r, height) {
   drum.position.set(x, base - height / 2, z);
   group.add(drum);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 12, Math.PI / 2, Math.PI * 2, 0, Math.PI / 2), cladding);
+  const rise = Math.min(r, height * 1.5);
+  cap.scale.y = rise / r;
   cap.position.set(x, base, z);
   group.add(cap);
   // 纵肋从筒身沿球冠收至顶部检修平台，腰线沿赤道一周。
   const profile = [new THREE.Vector3(r, -height, 0)];
   for (let i = 0; i <= 10; i++) {
     const a = i * 0.145;
-    profile.push(new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), 0));
+    profile.push(new THREE.Vector3(r * Math.cos(a), rise * Math.sin(a), 0));
   }
   const rib = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(profile), 16, 0.13, 5);
   for (let i = 0; i < 12; i++) {
@@ -62,7 +64,7 @@ function addDome(ctx, cladding, x, z, base, r, height) {
     mesh.position.copy(cap.position);
     group.add(mesh);
   }
-  for (const [radius, y, h] of [[r + 0.14, base, 0.2], [r * 0.19, base + r, 0.65]]) {
+  for (const [radius, y, h] of [[r + 0.14, base, 0.2], [r * 0.19, base + rise, 0.65]]) {
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 36), kit.beam);
     ring.position.set(x, y, z);
     group.add(ring);

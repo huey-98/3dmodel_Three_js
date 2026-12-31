@@ -50,29 +50,48 @@ function panelTex() {
   });
 }
 
-// 两米一格，嵌入四块带灯带的观察板，边框和紧固件直接画进地板贴图。
+// 两米一格的蓝灰色观察格栅，暗底与交错金属条区分开口和压边。
 function reactorFloorTex() {
   return canvasTex(256, 256, (c) => {
-    c.fillStyle = '#304559';
+    c.fillStyle = '#263b49';
     c.fillRect(0, 0, 256, 256);
     for (const x of [0, 128]) for (const y of [0, 128]) {
-      const glow = c.createLinearGradient(0, y, 0, y + 128);
-      for (const [t, color] of [[0, '#205476'], [0.18, '#53bde6'], [0.45, '#81ddfa'], [0.86, '#389bc9'], [1, '#215579']]) {
-        glow.addColorStop(t, color);
+      c.fillStyle = '#182d3b';
+      c.fillRect(x + 6, y + 6, 116, 116);
+      c.fillStyle = '#27495c';
+      for (let v = 12; v < 118; v += 16) c.fillRect(x + 9, y + v, 110, 3);
+      for (let u = 10; u < 120; u += 9) {
+        c.fillStyle = '#344e60';
+        c.fillRect(x + u, y + 8, 5, 112);
+        c.fillStyle = '#567387';
+        c.fillRect(x + u, y + 8, 2, 112);
       }
-      c.fillStyle = glow;
-      c.fillRect(x + 9, y + 9, 110, 110);
-      c.strokeStyle = '#8ea4b5';
-      c.lineWidth = 4;
+      c.strokeStyle = '#506879';
+      c.lineWidth = 5;
       c.strokeRect(x + 4, y + 4, 120, 120);
-      c.fillStyle = '#d3f7ff';
-      c.fillRect(x + 15, y + 12, 98, 4);
-      c.fillStyle = 'rgba(25,77,109,0.32)';
-      for (const dx of [22, 102]) c.fillRect(x + dx, y + 18, 4, 100);
-      c.fillStyle = '#172a40';
+      c.strokeStyle = '#718797';
+      c.lineWidth = 1;
+      c.strokeRect(x + 2, y + 2, 124, 124);
+      c.fillStyle = '#23323c';
       for (const dx of [5, 120]) for (const dy of [5, 120]) c.fillRect(x + dx, y + dy, 3, 3);
     }
   });
+}
+
+// 工区标牌共用底色和字号，文字在静态图集里烘焙。
+function areaSign(text, color) {
+  return std(canvasTex(384, 128, (c, w, h) => {
+    c.fillStyle = color;
+    c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#dce5df';
+    c.lineWidth = 4;
+    c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = '#f3f1e4';
+    c.font = 'bold 60px "Microsoft YaHei", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text, w / 2, h / 2 + 2, w - 32);
+  }), 0.8, 0.03);
 }
 
 function metalTex() {
@@ -401,6 +420,16 @@ function eastSign(text) {
   }), 0.65, 0.2);
 }
 
+function shaftSign(title, sub, bg) {
+  return std(canvasTex(512, 224, (c, w, h) => {
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#f5e9cd'; c.lineWidth = 5; c.strokeRect(7, 7, w - 14, h - 14);
+    c.fillStyle = '#fff5df'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 76px "Microsoft YaHei", sans-serif'; c.fillText(title, w / 2, 87, w - 32);
+    c.font = '32px "Microsoft YaHei", sans-serif'; c.fillText(sub, w / 2, 174, w - 32);
+  }), 0.8, 0.05);
+}
+
 function toxicTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#3f8f46';
@@ -448,8 +477,16 @@ export function createNukeKit() {
     rampArrow: eastSign('铁板 →'),
     lockerSign: eastSign('更衣室'),
     rampSign: eastSign('铁板'),
-    heavenSign: eastSign('↑ 天堂'),
-    reactorFloor: std(reactorFloorTex(), 0.32, 0.42),
+    shaftUp: shaftSign('A  ↑  天堂', '梯井 · 7.2 m', '#286164'),
+    shaftRamp: shaftSign('B  →  铁板', '北侧行政通道', '#8a3828'),
+    shaftUpper: shaftSign('天堂  A', '天桥层 · 7.2 m', '#286164'),
+    reactorFloor: std(reactorFloorTex(), 0.78, 0.18),
+    signSingle: areaSign('单门 · 消毒间', '#845722'),
+    signDouble: areaSign('双门 · 楼梯', '#24566a'),
+    signDoubleRight: areaSign('双门 →', '#24566a'),
+    signB: areaSign('B 厅 · 地下', '#943d35'),
+    signVent: areaSign('风管 · A 厅', '#376650'),
+    signK1: areaSign('K1 · 外场', '#376650'),
     reactorLabel: std(canvasTex(288, 112, (c, w, h) => {
       c.fillStyle = '#f3f5fa';
       c.fillRect(0, 0, w, h);

@@ -326,35 +326,51 @@ function buildDoorways(ctx) {
 }
 
 function signs(ctx) {
-  function plaque(text, color) {
-    const map = canvasTex(256, 112, (c) => {
-      c.fillStyle = color;
-      c.fillRect(0, 0, 256, 112);
-      c.strokeStyle = c.fillStyle = '#f7f5eb';
-      c.lineWidth = 5;
-      c.strokeRect(4, 4, 248, 104);
-      c.font = 'bold 78px "Microsoft YaHei", sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(text, 128, 58, 218);
-    });
-    return new THREE.MeshStandardMaterial({ map });
-  }
-  const down = plaque('B ↘', '#a52521');
-  const exit = plaque('出口 →', '#176d47');
-  const sign = (x, y, z, yaw, material) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.5), material);
+  // 标牌贴在岔口侧墙，避开门洞中央及角色的视线遮挡。
+  const wallSign = (x, y, z, yaw, material, height = 0.55, width = 1.65) => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
     mesh.position.set(x, y, z);
     mesh.rotation.y = yaw;
     ctx.group.add(mesh);
   };
-  sign(24.5, LOWER_H + 1.72, 14.54, Math.PI, down);
-  sign(24.7, B_Y + 1.7, north + 0.06, 0, plaque('← B', '#a52521'));
-  sign(DOUBLE_STAIR.x1 - 0.06, LOWER_H + 1.6, EAST_OPENING[0] + 0.9, -Math.PI / 2, exit);
-  sign(12.6, LOWER_H + 1.1, hallS - 0.06, Math.PI, down);
-  sign(32.6, 0.36, 57.25, 0, down);
-  sign(40.35, LOWER_H + 1.72, 61.74, Math.PI, exit);
-  sign(18.5, LOWER_H + 1.72, hallN + 0.05, 0, exit);
+  wallSign(16.23, LOWER_H + 1.65, hallN + 0.045, 0, ctx.kit.signVent, 0.55, 1.24);
+  wallSign(18.1, LOWER_H + 1.65, hallS - 0.055, Math.PI, ctx.kit.signSingle);
+  wallSign(29.2, LOWER_H + 1.65, hallS - 0.055, Math.PI, ctx.kit.signDoubleRight);
+  wallSign(DOUBLE_STAIR.x1 - 0.045, LOWER_H + 1.65, 37, -Math.PI / 2, ctx.kit.signDouble);
+  wallSign(DOUBLE_STAIR.x0 + 0.045, LOWER_H + 1.65, 38.1, Math.PI / 2, ctx.kit.signVent);
+  wallSign(42.14, LOWER_H + 1.65, 49, -Math.PI / 2, ctx.kit.signB);
+  wallSign(42.14, LOWER_H + 1.65, 44.5, -Math.PI / 2, ctx.kit.signK1);
+  wallSign(24.5, LOWER_H + 1.72, 14.55, Math.PI, ctx.kit.signB);
+  wallSign(5.4, B_Y + 1.65, SINGLE_ROOM.z0 + 0.05, 0, ctx.kit.signB);
+  wallSign(32, B_Y + 1.65, north + 0.045, 0, ctx.kit.signB);
+}
+
+function routeArrows(ctx) {
+  // 单个箭头面片沿地坪摆放，箭尖指向下一段通道。
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.09, -0.48);
+  shape.lineTo(0.09, -0.48);
+  shape.lineTo(0.09, 0.05);
+  shape.lineTo(0.3, 0.05);
+  shape.lineTo(0, 0.48);
+  shape.lineTo(-0.3, 0.05);
+  shape.lineTo(-0.09, 0.05);
+  shape.closePath();
+  const geometry = new THREE.ShapeGeometry(shape);
+  function arrow(x, y, z, heading) {
+    const mesh = new THREE.Mesh(geometry, ctx.kit.linePaint);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = heading;
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, y + 0.022, z);
+    ctx.group.add(mesh);
+  }
+  arrow(14.5, LOWER_H, 41.2, 0);
+  arrow(17.7, LOWER_H, 41.2, Math.PI / 2);
+  arrow(22.1, LOWER_H, 41.2, -Math.PI / 2);
+  arrow(24.7, LOWER_H, 37.3, 0);
+  arrow(24.7, B_Y, 26.1, Math.PI / 2);
+  arrow(9.6, B_Y, 27.6, -Math.PI / 2);
 }
 
 export function buildUnderground(ctx) {
@@ -363,4 +379,5 @@ export function buildUnderground(ctx) {
   buildGlassRoomTrim(ctx);
   buildDoorways(ctx);
   signs(ctx);
+  routeArrows(ctx);
 }
