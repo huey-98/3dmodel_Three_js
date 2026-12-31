@@ -20,7 +20,7 @@ function visible(from, to) {
     object.visible && object.material.depthWrite && !object.material.transparent);
 }
 
-test('警家能看清两层入口，室内能透过更衣室落地窗观察外场', () => {
+test('警家能看清两层入口，室内能透过更衣室普通窗观察外场', () => {
   const { x, y, z } = SPAWNS.ct;
   const eye = [x, y + EYE_HEIGHT, z];
   assert.ok(visible([x + 4.15, y + 3.22, z], eye), '初始机位在东墙内侧');
@@ -29,13 +29,31 @@ test('警家能看清两层入口，室内能透过更衣室落地窗观察外�
   for (const height of [1.4, 2.2]) {
     assert.ok(visible(eye, [25, SPAWNS.heaven.y + height, 13.9]), '上层门洞不被夹层遮住');
   }
-  for (const px of [21.5, 23.3, 25.1, 26.9, 28.7, 30.5]) {
-    const start = new THREE.Vector3(px, EYE_HEIGHT, 28);
+  for (const px of [23.8, 25.1, 26.4, 27.7, 28.4]) {
+    const start = new THREE.Vector3(px, 1.85, 28);
     const hits = new THREE.Raycaster(start, new THREE.Vector3(0, 0, 1), 0, 15).intersectObject(world.group, true);
     assert.ok(hits.some(h => h.object.material.transparent && Math.abs(h.point.z - 30) < 0.1), '窗格有玻璃');
     assert.ok(!hits.some(h => h.object.material.depthWrite && !h.object.material.transparent), '窗前没有实墙');
     assert.ok(blockedAt(world, px, 30, PERSON_R, 0));
   }
+  for (const px of [21.5, 22.5, 29.6, 30.5]) {
+    const hits = new THREE.Raycaster(new THREE.Vector3(px, 1.85, 28), new THREE.Vector3(0, 0, 1), 0, 15)
+      .intersectObject(world.group, true);
+    assert.ok(hits.some(h => h.object.material.depthWrite && !h.object.material.transparent && Math.abs(h.point.z - 30) < 0.1), '窗口两侧收为实墙');
+    assert.ok(blockedAt(world, px, 30, PERSON_R, 0));
+  }
+  const sillRay = new THREE.Raycaster(new THREE.Vector3(26, 0.5, 28), new THREE.Vector3(0, 0, 1), 0, 15)
+    .intersectObject(world.group, true);
+  assert.ok(sillRay.some(h => h.object.material.depthWrite && !h.object.material.transparent && Math.abs(h.point.z - 30) < 0.1), '窗户底边抬到窗台高度');
+  const topRay = new THREE.Raycaster(new THREE.Vector3(26, 3.1, 28), new THREE.Vector3(0, 0, 1), 0, 15)
+    .intersectObject(world.group, true);
+  assert.ok(topRay.some(h => h.object.material.transparent && Math.abs(h.point.z - 30) < 0.1), '玻璃顶部仍接近墙顶');
+  const mullions = [];
+  world.group.traverseVisible((obj) => {
+    if (obj.isMesh && !obj.material.transparent && obj.material.depthWrite
+      && Math.abs(obj.geometry.parameters?.height - 2.45) < 0.05) mullions.push(obj);
+  });
+  assert.equal(mullions.length, 0, '玻璃上不再有灰色竖条');
 });
 
 test('从东门进附房后向北过 Mini，双向可走且合批后门洞没有遮挡', () => {
@@ -59,7 +77,7 @@ test('从东门进附房后向北过 Mini，双向可走且合批后门洞没有
 });
 
 test('南卷帘和西墙封闭，屋顶可站且与大厅屋顶连通', () => {
-  for (const [x, z] of [[13, 40.9], [9.45, 38], [20.3, 34], [20.3, 40]]) {
+  for (const [x, z] of [[13, 40.9], [9.45, 38], [20.3, 32.4], [20.3, 40.2]]) {
     assert.ok(blockedAt(world, x, z, PERSON_R, 0));
   }
   assert.ok(!visible([13, 1.6, 46], [13, 1.6, 38]));
@@ -101,11 +119,10 @@ test('外场装卸区保留车库与 K1 视线，长箱不遮挡入口', () => {
   }
 });
 
-test('变压器撬架可绕行、阻挡穿行并提供顶面', () => {
-  assert.ok(blockedAt(world, 18.5, 47, PERSON_R, 0));
-  assert.equal(groundAt(world, 18.5, 47, PERSON_R, 1.3), 1.3);
-  assert.equal(blockedAt(world, 18.5, 47, PERSON_R, 1.3), false);
-  for (const z of [45.5, 48.5]) {
+test('外场变压器撬架已删除，装卸区畅通', () => {
+  assert.equal(blockedAt(world, 18.5, 47, PERSON_R, 0), false);
+  assert.equal(groundAt(world, 18.5, 47, PERSON_R, 0), 0);
+  for (const z of [45.5, 47, 48.5]) {
     for (let x = 16; x <= 21; x += 0.1) {
       assert.equal(blockedAt(world, x, z, PERSON_R, 0), false);
     }
@@ -123,14 +140,10 @@ test('匪家分流分别穿过大厅东口和外场南口', () => {
       assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
     }
   }
-  for (const eye of [[-30, EYE_HEIGHT, 35.6], [-36, 4, 35.6]]) {
-    assert.ok(visible(eye, [-22.16, 2.96, 35.7]), '大厅导向牌前无遮挡');
-    assert.ok(visible(eye, [-25.86, 3.18, 38.35]), '外场导向牌前无遮挡');
-  }
 });
 
 test('缩小后的车库、Mini 和 K1 墙体边界闭合', () => {
-  for (const [x, z] of [[35.3, 50], [30, 54.9], [36.5, 55.6], [9.45, 38], [14, 40.9], [20.3, 36.3]]) {
+  for (const [x, z] of [[35.3, 50], [30, 54.9], [36.5, 55.6], [9.45, 38], [14, 40.9], [20.3, 32.4]]) {
     assert.ok(blockedAt(world, x, z, PERSON_R, 0), `墙体 ${x}, ${z}`);
   }
   for (const [x, z] of [[35.95, 50], [26, 49], [20.3, 38], [24.8, 55.6]]) {

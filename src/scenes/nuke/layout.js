@@ -50,7 +50,7 @@ export const HEAVEN_HEAD = BRIDGE_Y + 3.4;
 export const HEAVEN_WIN = { z0: 13.05, z1: 18.15 };
 export const CT_DOOR = [14.2, 17];
 export const LOCKER_DOOR = [26.6, 29.4];
-export const LOCKER_WINDOW = [20.6, 31.4];
+export const LOCKER_WINDOW = [23.2, 28.8];
 export const BALCONY_DOOR = [HEAVEN_WIN.z0, 14.75];
 // A 厅外壳。顶棚板底抬到夹层之上，墙再高出一截做女儿墙。顶上不铺可站楼板。
 export const A_ROOF = 12.2;
@@ -60,7 +60,7 @@ export const WALL_H = 6;
 export const VOID_Y = -14.5;
 
 const SILO = { x: 2.5, z: 46.5, r: 4.1 };
-export const MINI_EAST_DOOR = [36.8, 39.2];
+export const MINI_EAST_DOOR = [32.8, 39.8];
 
 export const MARKS = {
   silo: SILO,
@@ -328,7 +328,7 @@ const SKIN = { bottom: VOID_Y, top: 8, kind: 'concrete', thick: 0.7 };
 export const RAMP_DOORS = [
   { axis: 'x', at: 14, from: -16, to: -4, gap: [-13.2, -9.6] },
   { axis: 'z', at: -4, from: 2.6, to: 14, gap: [9.6, 12.4] },
-  { axis: 'x', at: 8, from: -3.4, to: 5.6, gap: [-1.6, 1.2] },
+  { axis: 'x', at: 8, from: -3.4, to: 9.4, gap: [-1.6, 1.2] },
   { axis: 'z', at: 9.4, from: 2.6, to: 8, gap: [3.6, 6.4] },
 ];
 export const RAMP_DOOR_HEIGHT = 2.8;
@@ -428,21 +428,22 @@ export const WALLS = [
   // 售货机房仍从匪厅北门进入。
   ...RAMP_DOORS.flatMap(rampDoorWall),
   ...alongX(14, -4, 6, [], G),
-  // 奖杯房东墙封到匪厅，控制台退到红廊南侧凹室，不能横穿到铁板。
+  // 奖杯房东墙封到匪厅，红廊北墙填实原控制室凹室，不能横穿到铁板。
   ...alongZ(5, 8.6, 14, [], G),
   ...alongZ(15, 8, 12, [], G),
   // 铁板大厅三面围合，右侧西门通红廊，东南角通三楼下。
   ...alongZ(9.4, -16, 2.6, [], G),
-  ...alongZ(27, -16, 8, [[3.6, 6.4]], G),
-  ...alongZ(27, 3.6, 6.4, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
+  ...alongZ(27, -16, 8, [], G),
   ...alongX(-16.6, 9.4, 27.6, [], G),
   ...alongX(8, 9.4, 24, [], G),
   ...alongX(8, 24, 27.6, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
   // A 厅北墙和东墙。东墙封住原来地狱进包点的门
   ...alongX(12, 5, 20, [], TALL),
-  // 行政北侧和东侧封住，外场不能绕到售货机再进大厅
-  ...alongX(12, 20, 32, [[24, 29]], G),
-  ...alongX(12, 24, 29, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
+  // 行政北侧和东侧封住，外场不能绕到售货机再进大厅；三楼下到铁板收为直廊
+  ...alongX(12, 20, 32, [[24, 27.6]], G),
+  ...alongX(12, 24, 27.6, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
+  ...alongZ(23.4, 8.6, 12, [], G),
+  ...alongZ(27.6, 8, 12, [], G),
   ...alongZ(32, 2, 12, [], G),
   // 东墙朝地狱开高窗。窗台以下、窗顶以上仍封死
   ...alongZ(19.4, 12, 32, [[HEAVEN_WIN.z0, HEAVEN_WIN.z1]], TALL),
@@ -454,8 +455,9 @@ export const WALLS = [
   ...alongX(18.6, 20, 32, [LOCKER_DOOR], { ...G, thick: 0.3 }),
   ...alongX(18.6, ...LOCKER_DOOR, [], { ...G, bottom: 2.8, thick: 0.3 }),
   ...alongX(30, 20, 32, [LOCKER_WINDOW], G),
+  ...alongX(30, ...LOCKER_WINDOW, [], { ...G, top: 0.95 }),
   ...alongX(30, ...LOCKER_WINDOW, [], { ...G, bottom: 3.4 }),
-  ...alongX(30, ...LOCKER_WINDOW, [], { ...G, top: 3.4, thick: 0.06, kind: 'glass' }),
+  ...alongX(30, ...LOCKER_WINDOW, [], { ...G, bottom: 0.95, top: 3.4, thick: 0.06, kind: 'glass' }),
   // 高楼只包住梯井，东墙退至 x=25。平台的门在梯口以北。
   ...alongX(12, 20, 25, [], { ...G, bottom: 4, top: HEAVEN_HEAD + 0.4 }),
   ...alongX(18.6, 20, 25.6, [], { ...G, bottom: MEZZ_Y, top: HEAVEN_HEAD + 0.4 }),
@@ -607,8 +609,8 @@ const EAST_ROOMS = [
   { x0: 20, x1: 25, z0: 12.6, z1: 18.6, y0: 0, y1: HEAVEN_HEAD + 0.4, decks: HEAVEN_DECKS },
   { x0: 25, x1: 32, z0: 12.6, z1: 18.6, y0: 0, y1: 3.8 },
   { x0: 32, x1: 32.6, z0: CT_DOOR[0], z1: CT_DOOR[1], y0: 0, y1: 2.8 },
-  { x0: 24, x1: 29, z0: 12, z1: 12.6, y0: 0, y1: RAMP_DOOR_HEIGHT },
-  { x0: 22, x1: 32, z0: 8, z1: 12, y0: 0, y1: 4 },
+  { x0: 24, x1: 27.6, z0: 12, z1: 12.6, y0: 0, y1: RAMP_DOOR_HEIGHT },
+  { x0: 24, x1: 27.6, z0: 8.6, z1: 12, y0: 0, y1: 4 },
   { x0: LOCKER_DOOR[0], x1: LOCKER_DOOR[1], z0: 18.6, z1: 18.9, y0: 0, y1: 2.8 },
   { x0: 20, x1: 32, z0: 18.9, z1: 30, y0: 0, y1: 3.8 },
 ];
@@ -643,7 +645,6 @@ export const ROOMS = [
   { x0: -15.4, x1: -4, z0: 2.6, z1: 14.6, y0: 0, y1: 4 },
   { x0: -4, x1: 5, z0: 8, z1: 14, y0: 0, y1: 4 },
   { x0: -3.4, x1: 10, z0: 2.6, z1: 8.6, y0: 0, y1: 4 },
-  { x0: 5.6, x1: 15, z0: 8, z1: 12, y0: 0, y1: 4 },
   { x0: 12, x1: 22, z0: -16, z1: 2, y0: -0.5, y1: 7.2, connected: true },
   { x0: 10, x1: 12, z0: -16, z1: 2, y0: 0, y1: 4, connected: true },
   { x0: 22, x1: 27, z0: -16, z1: 2, y0: 0, y1: 4, connected: true },
@@ -731,7 +732,6 @@ export const ZONES = [
   { name: '售货机', x0: -16, x1: -4, z0: 2, z1: 14, y0: -0.5, y1: 1.6 },
   { name: '奖杯房', x0: -4, x1: 5.6, z0: 8, z1: 14, y0: -0.5, y1: 1.6 },
   { name: '铁板红廊', x0: -4, x1: 9.4, z0: 2, z1: 8, y0: -0.5, y1: 1.6 },
-  { name: '控制室', x0: 5.6, x1: 15, z0: 8, z1: 12, y0: -0.5, y1: 1.6 },
   { name: '铁板西门', x0: 9.4, x1: 15, z0: -12, z1: 8, y0: -1, y1: 1.6 },
   { name: '铁板大厅', x0: 10, x1: 27, z0: -16, z1: 8, y0: -0.5, y1: 4 },
   { name: '斜坡', x0: 14, x1: 19, z0: -12, z1: -2, y0: LOWER_H - 0.5, y1: 0.3 },
@@ -739,7 +739,7 @@ export const ZONES = [
   { name: 'B 斜坡', x0: 13, x1: 18, z0: 5, z1: 14, y0: B_Y - 0.4, y1: LOWER_H + 0.6 },
   { name: 'B 走道', x0: 8.6, x1: 22, z0: 2, z1: B_SOUTH, y0: LOWER_H - 0.5, y1: LOWER_H + 2 },
   { name: '行政', x0: 27, x1: 32, z0: 2, z1: 8, y0: -0.5, y1: 1.6 },
-  { name: '行政', x0: 22, x1: 32, z0: 8, z1: 12, y0: -0.5, y1: 1.6 },
+  { name: '行政', x0: 24, x1: 27.6, z0: 8, z1: 12, y0: -0.5, y1: 1.6 },
   { name: '更衣室', x0: 20, x1: 32, z0: 18.6, z1: 30, y0: -0.5, y1: 2.5 },
   { name: '三楼下', x0: 20, x1: 32.6, z0: 12, z1: 18.6, y0: -0.5, y1: 2.5 },
   { name: '三楼下', x0: 20, x1: 25, z0: 12.6, z1: 18.6, y0: 2.5, y1: BRIDGE_Y - SLAB },

@@ -206,26 +206,6 @@ function addMaintenanceBridge(ctx) {
   }
 }
 
-function addExitSigns(ctx) {
-  // 两侧门都通往地下，色带和中文名称用于从坡道区分出口。
-  function sign(x, z, yaw, material) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.51), material);
-    mesh.position.set(x, B_Y + 1.72, z);
-    mesh.rotation.y = yaw;
-    ctx.group.add(mesh);
-  }
-  sign(8.65, SINGLE_DOOR[0] - 1.02, Math.PI / 2, ctx.kit.signSingle);
-  sign(21.95, DOUBLE_DOOR[0] - 1.02, -Math.PI / 2, ctx.kit.signDouble);
-  // 坡道正对南走道后墙，牌面固定在墙上并高于走道踏面。
-  for (const [x, material] of [[10.5, ctx.kit.signSingle], [20.1, ctx.kit.signDouble]]) {
-    ctx.box(2.45, 0.88, 0.05, M.dark, x, LOWER_H + 1.3, B_SOUTH - 0.025);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 0.78), material);
-    mesh.position.set(x, LOWER_H + 1.3, B_SOUTH - 0.055);
-    mesh.rotation.y = Math.PI;
-    ctx.group.add(mesh);
-  }
-}
-
 function addCeilingStructure(ctx) {
   // 黄色桁架与冷白吊灯悬在低顶棚下方，避开门洞正前方的垂挂物。
   const ceiling = -SLAB - 0.08;
@@ -357,7 +337,6 @@ export function buildBSite(ctx) {
   addCeilingStructure(ctx);
   addFloorMarkings(ctx);
   addMaintenanceBridge(ctx);
-  addExitSigns(ctx);
   addReactor(ctx);
   addEquipment(ctx);
 }

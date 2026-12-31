@@ -78,22 +78,6 @@ function reactorFloorTex() {
   });
 }
 
-// 工区标牌共用底色和字号，文字在静态图集里烘焙。
-function areaSign(text, color) {
-  return std(canvasTex(384, 128, (c, w, h) => {
-    c.fillStyle = color;
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#dce5df';
-    c.lineWidth = 4;
-    c.strokeRect(5, 5, w - 10, h - 10);
-    c.fillStyle = '#f3f1e4';
-    c.font = 'bold 60px "Microsoft YaHei", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, w / 2, h / 2 + 2, w - 32);
-  }), 0.8, 0.03);
-}
-
 function metalTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#8f989f';
@@ -202,34 +186,6 @@ function fenceTex() {
   });
   map.repeat.set(18, 2);
   return map;
-}
-
-function voltageTex() {
-  return canvasTex(256, 128, (c, w, h) => {
-    c.fillStyle = '#f9f9f6';
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#ffda29';
-    c.fillRect(6, 6, w - 12, h - 12);
-    c.fillStyle = c.strokeStyle = '#1f262b';
-    c.lineWidth = 5;
-    c.lineJoin = 'round';
-    c.beginPath();
-    c.moveTo(58, 19);
-    c.lineTo(13, 105);
-    c.lineTo(103, 105);
-    c.closePath();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(56, 41);
-    for (const [x, y] of [[68, 41], [57, 64], [71, 60], [54, 94], [57, 71], [45, 74]]) c.lineTo(x, y);
-    c.closePath();
-    c.fill();
-    c.textAlign = 'center';
-    c.font = 'bold 38px "Microsoft YaHei", sans-serif';
-    c.fillText('危险', 171, 54);
-    c.font = 'bold 28px "Microsoft YaHei", sans-serif';
-    c.fillText('高压设备', 171, 95);
-  });
 }
 
 function roofTex() {
@@ -406,30 +362,6 @@ function grateTex() {
   });
 }
 
-function eastSign(text) {
-  return std(canvasTex(256, 72, (c, w, h) => {
-    c.fillStyle = '#23495f';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = c.fillStyle = '#f6f9ff';
-    c.lineWidth = 3;
-    c.strokeRect(3, 3, w - 6, h - 6);
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = 'bold 44px "Microsoft YaHei", sans-serif';
-    c.fillText(text, w / 2, h / 2 + 1, w - 16);
-  }), 0.65, 0.2);
-}
-
-function shaftSign(title, sub, bg) {
-  return std(canvasTex(512, 224, (c, w, h) => {
-    c.fillStyle = bg; c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#f5e9cd'; c.lineWidth = 5; c.strokeRect(7, 7, w - 14, h - 14);
-    c.fillStyle = '#fff5df'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = 'bold 76px "Microsoft YaHei", sans-serif'; c.fillText(title, w / 2, 87, w - 32);
-    c.font = '32px "Microsoft YaHei", sans-serif'; c.fillText(sub, w / 2, 174, w - 32);
-  }), 0.8, 0.05);
-}
-
 function toxicTex() {
   return canvasTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#3f8f46';
@@ -465,7 +397,6 @@ export function createNukeKit() {
     hazard: std(hazardTex(), 0.52, 0.18),
     yard: std(yardTex(), 0.9, 0.02),
     fence: new THREE.MeshBasicMaterial({ map: fenceTex(), alphaTest: 0.26, side: THREE.DoubleSide }),
-    voltage: std(voltageTex(), 0.5, 0.15),
     roof: std(roofTex(), 0.55, 0.32),
     dark: new THREE.MeshStandardMaterial({ color: 0x262c32, roughness: 0.96, metalness: 0.05 }),
     crate: std(crateTex(), 0.88, 0.02),
@@ -473,20 +404,7 @@ export function createNukeKit() {
     blueBox: std(blueBoxTex(), 0.5, 0.42),
     door: std(doorTex(), 0.46, 0.36),
     blueDoor: std(blueDoorTex(), 0.46, 0.36),
-    lockerArrow: eastSign('← 更衣室'),
-    rampArrow: eastSign('铁板 →'),
-    lockerSign: eastSign('更衣室'),
-    rampSign: eastSign('铁板'),
-    shaftUp: shaftSign('A  ↑  天堂', '梯井 · 7.2 m', '#286164'),
-    shaftRamp: shaftSign('B  →  铁板', '北侧行政通道', '#8a3828'),
-    shaftUpper: shaftSign('天堂  A', '天桥层 · 7.2 m', '#286164'),
     reactorFloor: std(reactorFloorTex(), 0.78, 0.18),
-    signSingle: areaSign('单门 · 消毒间', '#845722'),
-    signDouble: areaSign('双门 · 楼梯', '#24566a'),
-    signDoubleRight: areaSign('双门 →', '#24566a'),
-    signB: areaSign('B 厅 · 地下', '#943d35'),
-    signVent: areaSign('风管 · A 厅', '#376650'),
-    signK1: areaSign('K1 · 外场', '#376650'),
     reactorLabel: std(canvasTex(288, 112, (c, w, h) => {
       c.fillStyle = '#f3f5fa';
       c.fillRect(0, 0, w, h);
@@ -521,8 +439,6 @@ export function createNukeKit() {
     }), 0.9, 0.05),
     lobbyLight: new THREE.MeshBasicMaterial({ color: 0xfff4db }),
     aPaint: new THREE.MeshStandardMaterial({ color: 0xad2823 }),
-    escapeSign: eastSign('逃生梯'),
-    warningSign: eastSign('⚠  辐射危险'),
     aSign: std(aSignTex(), 0.5, 0.2),
     grate: std(grateTex(), 0.4, 0.55),
     glass: new THREE.MeshStandardMaterial({

@@ -325,26 +325,6 @@ function buildDoorways(ctx) {
   }
 }
 
-function signs(ctx) {
-  // 标牌贴在岔口侧墙，避开门洞中央及角色的视线遮挡。
-  const wallSign = (x, y, z, yaw, material, height = 0.55, width = 1.65) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = yaw;
-    ctx.group.add(mesh);
-  };
-  wallSign(16.23, LOWER_H + 1.65, hallN + 0.045, 0, ctx.kit.signVent, 0.55, 1.24);
-  wallSign(18.1, LOWER_H + 1.65, hallS - 0.055, Math.PI, ctx.kit.signSingle);
-  wallSign(29.2, LOWER_H + 1.65, hallS - 0.055, Math.PI, ctx.kit.signDoubleRight);
-  wallSign(DOUBLE_STAIR.x1 - 0.045, LOWER_H + 1.65, 37, -Math.PI / 2, ctx.kit.signDouble);
-  wallSign(DOUBLE_STAIR.x0 + 0.045, LOWER_H + 1.65, 38.1, Math.PI / 2, ctx.kit.signVent);
-  wallSign(42.14, LOWER_H + 1.65, 49, -Math.PI / 2, ctx.kit.signB);
-  wallSign(42.14, LOWER_H + 1.65, 44.5, -Math.PI / 2, ctx.kit.signK1);
-  wallSign(24.5, LOWER_H + 1.72, 14.55, Math.PI, ctx.kit.signB);
-  wallSign(5.4, B_Y + 1.65, SINGLE_ROOM.z0 + 0.05, 0, ctx.kit.signB);
-  wallSign(32, B_Y + 1.65, north + 0.045, 0, ctx.kit.signB);
-}
-
 function routeArrows(ctx) {
   // 单个箭头面片沿地坪摆放，箭尖指向下一段通道。
   const shape = new THREE.Shape();
@@ -378,6 +358,5 @@ export function buildUnderground(ctx) {
   buildDuct(ctx);
   buildGlassRoomTrim(ctx);
   buildDoorways(ctx);
-  signs(ctx);
   routeArrows(ctx);
 }

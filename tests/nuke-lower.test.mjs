@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
-import { B_Y, LOWER_H, SINGLE_DOOR, DOUBLE_DOOR, CROSS_HALL } from '../src/scenes/nuke/layout.js';
+import { B_Y, LOWER_H } from '../src/scenes/nuke/layout.js';
 import { createWorldHelpers } from '../src/scenes/nuke/world/helpers.js';
 import { ceilingAt, groundAt, blockedAt, roomAt } from '../src/scenes/nuke/physics.js';
 import { B_WALK_Z, B_SOUTH } from '../src/scenes/nuke/layout.js';
@@ -11,34 +11,11 @@ setupWorldTestEnvironment();
 const { buildUnderground } = await import('../src/scenes/nuke/world/underground.js');
 const { buildBSite } = await import('../src/scenes/nuke/world/bsite.js');
 const base = new THREE.MeshBasicMaterial();
-const signs = Object.fromEntries(['signSingle', 'signDouble', 'signB', 'signVent'].map(k => [k, new THREE.MeshBasicMaterial()]));
-const kit = new Proxy(signs, { get: (obj, key) => obj[key] ?? base });
+const kit = new Proxy({}, { get: () => base });
 const ctx = { kit, group: new THREE.Group(), solids: [], platforms: [], ladders: [], geoCache: new Map() };
 Object.assign(ctx, createWorldHelpers(ctx));
 buildUnderground(ctx);
 buildBSite(ctx);
-
-test('地下分流牌位于岔口侧墙，分别标出单门、双门和风管', () => {
-  const plaques = ctx.group.children.filter(m => m.geometry?.type === 'PlaneGeometry');
-  for (const name of ['signSingle', 'signDouble', 'signVent']) {
-    assert.ok(plaques.some(m => m.material === signs[name] && m.position.y > LOWER_H), name);
-  }
-  const hall = plaques.find(m => m.material === signs.signSingle && Math.abs(m.position.z - CROSS_HALL.z1) < 0.1);
-  assert.ok(hall);
-  const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(hall.quaternion);
-  assert.ok(normal.z < -0.99, '横廊南墙标牌朝向路口');
-});
-
-test('B 厅两侧门牌朝向厅内并避开门洞', () => {
-  const plaques = ctx.group.children.filter(m => m.geometry?.type === 'PlaneGeometry' && Math.abs(m.position.y - (B_Y + 1.72)) < 0.001);
-  for (const [name, opening, direction] of [['signSingle', SINGLE_DOOR, 1], ['signDouble', DOUBLE_DOOR, -1]]) {
-    const sign = plaques.find(m => m.material === signs[name]);
-    assert.ok(sign, name);
-    assert.ok(sign.position.z < opening[0] - 0.76);
-    const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(sign.quaternion);
-    assert.ok(normal.x * direction > 0.99);
-  }
-});
 
 test('地面箭头按路口和进 B 方向摆放', () => {
   const arrows = ctx.group.children.filter(m => m.geometry?.type === 'ShapeGeometry');
@@ -48,22 +25,6 @@ test('地面箭头按路口和进 B 方向摆放', () => {
     assert.ok(arrow, `缺少箭头 ${x}, ${z}`);
     const direction = new THREE.Vector3(0, 1, 0).applyQuaternion(arrow.quaternion);
     assert.ok(Math.abs(direction.x - dx) < 0.001 && Math.abs(direction.z - dz) < 0.001);
-  }
-});
-
-test('B 斜坡可见南走道后墙两端的门牌', async () => {
-  const { createNukeWorld } = await import('../src/scenes/nuke/world.js');
-  const world = createNukeWorld();
-  world.group.updateMatrixWorld(true);
-  const start = new THREE.Vector3(15.5, -2.3, 7.25);
-  for (const x of [10.5, 20.1]) {
-    const target = new THREE.Vector3(x, LOWER_H + 1.3, 29.345);
-    const direction = target.clone().sub(start);
-    const distance = direction.length();
-    const ray = new THREE.Raycaster(start, direction.normalize(), 0, distance + 0.03);
-    const hit = ray.intersectObject(world.group, true).find(({ object }) =>
-      object.visible && !object.material.transparent && object.material.depthWrite);
-    assert.ok(hit && Math.abs(hit.distance - distance) < 0.08, `门牌 ${x} 应从坡道可见`);
   }
 });
 

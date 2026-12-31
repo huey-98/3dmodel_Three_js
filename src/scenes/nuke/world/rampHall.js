@@ -51,7 +51,7 @@ export function buildRampHall(ctx) {
   }
   // 西门留给红廊。
   wallBands('x', 10, 24, 8, -1);
-  wallBands('z', -16, 8, 27, -1, [3.6, 6.4]);
+  wallBands('z', -16, 8, 27, -1);
   wallBands('z', -16, 8, 10, 1, [3.6, 6.4]);
   wallBands('x', 10, 27, -16, 1);
 

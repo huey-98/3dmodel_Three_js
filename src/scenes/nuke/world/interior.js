@@ -8,17 +8,6 @@ function zoneByName(name) {
   return null;
 }
 
-function bulb(ctx, x, y, z, color) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.06, 0.06, 0.06),
-    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.7, roughness: 0.4 }),
-  );
-  mesh.position.set(x, y, z);
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  ctx.group.add(mesh);
-}
-
 function buildVending(ctx) {
   const room = zoneByName('售货机');
   if (!room) return;
@@ -92,58 +81,6 @@ function buildTrophy(ctx) {
   group.add(lamp);
 }
 
-function buildControl(ctx) {
-  const room = zoneByName('控制室');
-  if (!room) return;
-  const { box, kit, group } = ctx;
-  const rw = room.x1 - room.x0;
-  const rd = room.z1 - room.z0;
-  const w = Math.min(2.8, rw - 2.2);
-  const d = Math.min(2.0, rd - 2.2);
-  if (w < 1.5 || d < 1.3) return;
-  const cx = (room.x0 + room.x1) / 2;
-  const cz = (room.z0 + room.z1) / 2;
-  const h = 0.76;
-  const t = 0.48;
-  const y = FLOOR_Y + h / 2;
-  box(w - t * 2, h, t, kit.panel, cx, y, cz - d / 2 + t / 2);
-  box(t, h, d, kit.panel, cx - w / 2 + t / 2, y, cz);
-  box(t, h, d, kit.panel, cx + w / 2 - t / 2, y, cz);
-  const screen = new THREE.MeshStandardMaterial({
-    color: 0x0c1218, emissive: 0x3ecf8e, emissiveIntensity: 0.85, roughness: 0.35,
-  });
-  const mz = cz - d / 2 + t + 0.05;
-  const m1 = box(0.42, 0.28, 0.04, screen, cx - 0.38, FLOOR_Y + h + 0.2, mz);
-  const m2 = box(0.42, 0.28, 0.04, screen, cx + 0.38, FLOOR_Y + h + 0.2, mz);
-  if (m1) m1.castShadow = false;
-  if (m2) m2.castShadow = false;
-  const colors = [0x3ee07a, 0xffc857, 0xff5d4a, 0x4ec3ff];
-  for (let i = 0; i < colors.length; i++) {
-    bulb(ctx, cx - 0.45 + i * 0.3, FLOOR_Y + h + 0.08, mz + 0.04, colors[i]);
-  }
-  const light = new THREE.PointLight(0xd7e6ff, 8, 7, 2);
-  light.castShadow = false;
-  light.position.set(cx, FLOOR_Y + 1.75, cz);
-  group.add(light);
-}
-
-// 控制室南墙上的监控屏。
-function buildControlTv(ctx) {
-  const { box, kit, group } = ctx;
-  const x = 10;
-  const screenMat = new THREE.MeshStandardMaterial({ color: 0x101719, emissive: 0x56d7c8, emissiveIntensity: 0.85, roughness: 0.3 });
-  // 高位壁挂屏不占控制台和穿行空间。
-  box(5.2, 0.12, 0.18, kit.metal, x, 3.25, 11.55);
-  for (let i = 0; i < 3; i++) {
-    const screen = box(1.0, 0.62, 0.045, screenMat, x - 1.15 + i * 1.15, 2.55, 11.68);
-    if (screen) screen.castShadow = false;
-  }
-  const glow = new THREE.PointLight(0x84d9d0, 5, 8, 2);
-  glow.position.set(x, 2.5, 10.4);
-  glow.castShadow = false;
-  group.add(glow);
-}
-
 function buildRedCorridor(ctx) {
   const { box, volume, kit, group } = ctx;
 
@@ -215,6 +152,4 @@ export function buildInterior(ctx) {
   buildRedCorridor(ctx);
   buildVending(ctx);
   buildTrophy(ctx);
-  buildControl(ctx);
-  buildControlTv(ctx);
 }

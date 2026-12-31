@@ -43,18 +43,18 @@ function buildSqueaky(ctx) {
   frame(ctx, 'x', 26.52, LOBBY_DOOR, 0, 2.75, blue);
   frame(ctx, 'z', 5.98, SQUEAKY_DOOR, 0, 2.55, gold);
   frame(ctx, 'z', 6.62, SQUEAKY_DOOR, 0, 2.55, gold);
-  // 蓝色门扇向走廊内打开，开口和转弯处都留出整个人宽。
+  // 两扇蓝色门扇都向东贴墙打开，开口和转弯处都留出整个人宽。
   box(1.38, 2.62, 0.075, blue, LOBBY_DOOR[0] - 0.7, 1.35, 26.56);
   box(1.36, 0.26, 0.09, kit.beam, LOBBY_DOOR[0] - 0.7, 0.21, 26.56);
   box(0.31, 0.5, 0.09, kit.dark, LOBBY_DOOR[0] - 0.7, 1.97, 26.56);
   {
-    const x = LOBBY_DOOR[1];
-    box(0.075, 2.62, 1.38, blue, x, 1.35, 27.2);
-    solid(x - 0.04, x + 0.04, 26.5, 27.89, 0, 2.67);
-    box(0.087, 0.26, 1.36, kit.beam, x, 0.21, 27.2);
-    box(0.087, 0.58, 0.39, kit.beam, x, 1.97, 27.22);
-    box(0.093, 0.5, 0.31, kit.dark, x, 1.97, 27.22);
-    box(0.21, 0.055, 0.16, kit.trim, x, 1.12, 27.71);
+    const x = LOBBY_DOOR[1] + 0.69;
+    box(1.38, 2.62, 0.075, blue, x, 1.35, 26.56);
+    solid(x - 0.69, x + 0.69, 26.5, 26.62, 0, 2.67);
+    box(1.36, 0.26, 0.09, kit.beam, x, 0.21, 26.56);
+    box(0.39, 0.58, 0.087, kit.beam, x, 1.97, 26.56);
+    box(0.31, 0.5, 0.093, kit.dark, x, 1.97, 26.56);
+    box(0.16, 0.055, 0.21, kit.trim, x + 0.51, 1.12, 26.71);
   }
   for (const z of SQUEAKY_DOOR) volume(-1.44, 7.7, 0.002, 0.012, z - 0.033, z + 0.033, yellow);
   for (const x of LOBBY_DOOR) box(0.068, 0.011, 1.64, yellow, x, 0.006, 27.28);
@@ -81,7 +81,6 @@ function buildSqueaky(ctx) {
     box(1.18, 0.86, 0.83, kit.redBox, x, 0.43, 30.87);
     platform(x - 0.59, x + 0.59, 30.455, 31.285, 0.86, 0);
   }
-  board(ctx, kit.warningSign, 1.55, 0.44, 1.1, 1.71, 31.37, Math.PI);
   board(ctx, kit.aSign, 0.68, 0.68, 4.8, 1.58, 31.37, Math.PI);
   extinguisher(ctx, 5.87, 30.32);
 }
@@ -118,7 +117,6 @@ function buildHut(ctx) {
   }
   box(0.23, 0.35, 6.26, gold, 2.86, 3.61, 22.96);
   box(0.25, 0.11, 6.26, kit.hazard, 2.86, 3.83, 22.96);
-  board(ctx, kit.escapeSign, 0.82, 0.24, 4.37, 1.61, 20.98, -Math.PI / 2);
   board(ctx, kit.aSign, 0.76, 0.86, 4.36, 1.65, 22.65, -Math.PI / 2);
   board(ctx, kit.aSign, 1.75, 1.85, 6.66, 2.03, 16.35, Math.PI / 2);
   // 箭头朝南，指向黄房台阶。
@@ -132,22 +130,8 @@ export function buildLobby(ctx) {
   const { box, kit, volume, solid } = ctx;
   buildHut(ctx);
   buildSqueaky(ctx);
-  // 横梁落在两侧墙柱上，斜撑留在柱顶，不跨过门洞。
-  for (const z of [16.4, 19, 22.5, 25.6]) {
-    box(7.8, 0.2, 0.16, kit.lobbyGold, 0.2, 3.87, z);
-    for (const [x, side] of [[-3.7, 1], [4.1, -1]]) {
-      // 黄房西墙在此段承托梁端，墙上的 A 指示保持完整可见。
-      if (x > 0 && z === 22.5) {
-        box(0.28, 0.23, 0.28, kit.beam, 4.31, 3.86, z);
-        continue;
-      }
-      box(0.16, 3.78, 0.16, kit.lobbyGold, x, 1.89, z);
-      box(0.27, 0.18, 0.27, kit.stepFace, x, 0.09, z);
-      solid(x - 0.08, x + 0.08, z - 0.08, z + 0.08, 0, 3.78);
-      box(0.9, 0.075, 0.09, kit.lobbyGold, x + side * 0.31, 3.52, z).rotation.z = side * 0.65;
-    }
-    light(ctx, -1.2, 3.69, z);
-  }
+  // 匪厅顶灯沿原有分跨悬挂。
+  for (const z of [16.4, 19, 22.5, 25.6]) light(ctx, -1.2, 3.69, z);
   // 黄线从大厅引至入口，检修盖板与地面齐平。
   volume(-9, 3.22, 0.001, 0.011, 23.38, 23.45, kit.linePaint);
   volume(-9, 3.22, 0.001, 0.011, 25.55, 25.62, kit.linePaint);

@@ -17,9 +17,6 @@ function buildFence({ kit, box, volume, solid, group }) {
     box(0.16, 0.16, 0.16, kit.beam, x, cap + 0.12, north - 0.14);
   }
   box(east - west, 0.08, 0.08, kit.metal, wire.position.x, cap + 2, north - 0.14);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.64), kit.voltage);
-  sign.position.set(42.3, CT_Y + 1.02, north + 0.012);
-  group.add(sign);
 }
 
 // 坡道和平台沿边都用双横杆。按两端高度生成斜杆和对应的分段碰撞。

@@ -47,7 +47,7 @@ test('匪厅经售货机房、奖杯房和红廊双向走通铁板西门', () =>
   for (const route of [path, [...path].reverse()]) {
     assert.equal(walk(route.map(([x, z]) => [x, z, 0])), 0);
   }
-  assert.equal(walk([[7, 5, 0], [7, 10]]), 0, '控制室仍能进入');
+  assert.ok(blockedAt(world, 7, 8.3, 0.34, 0), '原控制室凹室已用实墙填封');
   const { x, y, z } = SPAWNS.rampWest;
   assert.equal(walk([[12, 5, 0], [x, z]]), y);
   assert.equal(walk([[x, z, y], [12, 5]]), 0);
@@ -59,6 +59,12 @@ test('铁板红廊必须经转角通行，旧直线和绕过西门的路径已�
     assert.ok(blockedAt(world, x, z, 0.34, 0), `墙体缺失 (${x}, ${z})`);
   }
   assert.equal(blockedAt(world, 14.6, 2.3, 0.34, 0), false, '铁板大厅南侧通行政');
+});
+
+test('铁板大厅东墙通行政的门洞已填实，行政仍从南侧开口进出', () => {
+  assert.ok(blockedAt(world, 27, 5, 0.34, 0), '原东墙门洞已封');
+  assert.equal(blockedAt(world, 25.8, 8, 0.34, 0), false, '南侧行政开口保留');
+  assert.equal(zoneAt(25.8, 10, 0), '行政');
 });
 
 test('铁板第一坡、休息厅和 B 第二坡双向连通', () => {

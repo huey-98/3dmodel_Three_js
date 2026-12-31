@@ -12,13 +12,6 @@ const pale = paint(0xb5c5cd);
 const teal = paint(0x5b8587);
 const slats = paint(0x986c46);
 
-function sign(ctx, material, x, y, z, yaw, width) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 72 / 256), material);
-  mesh.rotation.y = yaw;
-  mesh.position.set(x, y, z);
-  ctx.group.add(mesh);
-}
-
 // 东门双扇贴墙打开。天堂门外的墙面较窄，单扇绕北侧铰链斜开，避让平台护栏。
 function eastDoor({ box, volume, solid, kit }, x, y, [north, south], single = false) {
   const mid = (north + south) / 2;
@@ -64,8 +57,6 @@ function facade(ctx) {
     volume(x - 0.06, x + 0.13, top - 0.08, top + 0.02, z0, z1, steel);
     eastDoor(ctx, x, y, door, y > 0);
   }
-  sign(ctx, kit.lockerArrow, 32.66, 1.91, 19.68, Math.PI / 2, 1.65);
-  sign(ctx, kit.rampArrow, 32.66, 1.35, 19.68, Math.PI / 2, 1.65);
   // 低屋面压边与檐下横肋收至外墙。
   box(0.23, 0.17, 18.6, steel, 32.6, MEZZ_Y - 0.075, 21.3);
   box(0.3, 0.055, 18.6, pale, 32.6, MEZZ_Y + 0.015, 21.3);
@@ -100,11 +91,10 @@ function facade(ctx) {
 }
 
 function lockerRoom({ box, volume, solid, platform, kit }) {
-  // 窗面连到地板，仅有细框与防撞标线。柜组和长凳沿侧墙布置，门到窗之间留空。
+  // 无竖框的通高玻璃窗，仅保留上下细框；柜组和长凳沿侧墙布置，门到窗之间留空。
   const [x0, x1] = LOCKER_WINDOW;
-  for (let i = 0; i <= 6; i++) box(0.085, 3.4, 0.17, steel, x0 + (x1 - x0) * i / 6, 1.7, 30.03);
-  for (const y of [0.055, 2.79, 3.38]) box(x1 - x0, 0.1, 0.17, steel, 26, y, 30.03);
-  for (const y of [0.91, 0.98]) box(x1 - x0, 0.035, 0.08, kit.trim, 26, y, 30.03);
+  const sill = 0.95, head = 3.4;
+  for (const y of [sill + 0.05, head - 0.05]) box(x1 - x0, 0.1, 0.17, steel, 26, y, 30.03);
   box(12.6, 0.58, 0.12, blue, 26.3, 3.7, 30.65);
   box(12.72, 0.12, 0.24, steel, 26.3, 4.56, 30.6);
   for (const side of [-1, 1]) {
@@ -132,7 +122,7 @@ function lockerRoom({ box, volume, solid, platform, kit }) {
 
 // 梯井西壁的检修带和灯具区分地面与天堂标高。
 function heavenShaft(ctx) {
-  const { box, volume, group, kit } = ctx;
+  const { box, volume } = ctx;
   const light = new THREE.MeshStandardMaterial({ color: 0xffe1a1, emissive: 0xffc16b, emissiveIntensity: 1.1 });
   const upper = paint(0x337579);
   volume(20.01, 20.045, 0.14, 1.15, 12.65, 18.52, steel);
@@ -146,15 +136,6 @@ function heavenShaft(ctx) {
       box(0.06, 0.91, 0.16, light, 20.3, y, z);
     }
   }
-  function board(mat, z, y, width) {
-    const marker = new THREE.Mesh(new THREE.PlaneGeometry(width, width * 224 / 512), mat);
-    marker.rotation.y = Math.PI / 2;
-    marker.position.set(20.14, y, z);
-    group.add(marker);
-  }
-  board(kit.shaftUp, 17.22, 2.48, 2.05);
-  board(kit.shaftRamp, 13.94, 2.48, 2.05);
-  board(kit.shaftUpper, 15.6, (MEZZ_Y + BRIDGE_Y - SLAB) / 2, 2.1);
   // 托架固定在西壁，东门与梯口保持通畅。
   for (const z of [13.2, 18.0]) {
     box(2.55, 0.14, 0.14, steel, 21.4, BRIDGE_Y - SLAB - 0.06, z);
@@ -170,12 +151,10 @@ export function buildEastWing(ctx) {
   const { box, kit, group } = ctx;
   facade(ctx);
   lockerRoom(ctx);
-  for (const [z, [left, right]] of [[18.75, LOCKER_DOOR], [12.3, [24, 29]]]) {
+  for (const [z, [left, right]] of [[18.75, LOCKER_DOOR], [12.3, [24, 27.6]]]) {
     for (const x of [left, right]) box(0.12, 2.8, 0.73, steel, x, 1.4, z);
     box(right - left + 0.12, 0.14, 0.73, steel, (left + right) / 2, 2.81, z);
   }
-  sign(ctx, kit.lockerSign, 28, 3.25, 18.55, Math.PI, 1.92);
-  sign(ctx, kit.rampSign, 26.5, 3.25, 12.66, 0, 1.92);
   heavenShaft(ctx);
   for (const [x, z] of [[28.8, 15.6], [23, 21.8], [29, 21.8], [23, 26.8], [29, 26.8]]) {
     box(2.1, 0.1, 0.48, steel, x, 3.94, z);

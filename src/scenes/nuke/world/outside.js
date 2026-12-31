@@ -164,33 +164,6 @@ function buildCurbLines(ctx) {
   }
 }
 
-// 南侧装卸区的变压器撬架，底座、机柜和顶盖共用一个可站立轮廓。
-function buildServiceSkid(ctx) {
-  const { box, solid, platform, kit } = ctx;
-  const x = 18.5;
-  const z = 47;
-  const w = 3.6;
-  const d = 1.6;
-  const h = 1.3;
-  box(w, 0.2, d, kit.dark, x, 0.1, z);
-  box(w - 0.12, h - 0.3, d - 0.12, kit.beam, x, (h + 0.1) / 2, z);
-  box(w, 0.12, d, kit.metal, x, h - 0.06, z);
-  for (const side of [-1, 1]) {
-    const faceZ = z + side * (d / 2 - 0.045);
-    for (const dx of [-1.12, 0, 1.12]) {
-      box(0.92, 0.72, 0.035, kit.dark, x + dx, 0.66, faceZ);
-      for (let i = 0; i < 4; i++) {
-        box(0.78, 0.035, 0.045, kit.metal, x + dx, 0.42 + i * 0.15, faceZ + side * 0.025);
-      }
-    }
-  }
-  for (const dx of [-1.65, 1.65]) {
-    box(0.1, 0.08, d, kit.safetyYellow, x + dx, h - 0.03, z);
-  }
-  solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, FLOOR_Y, FLOOR_Y + h);
-  platform(x - w / 2, x + w / 2, z - d / 2, z + d / 2, FLOOR_Y + h, FLOOR_Y);
-}
-
 function frameSide(ctx, x, z0, z1, height, mat) {
   const { box, volume } = ctx;
   const jamb = 0.32;
@@ -214,21 +187,6 @@ function k1SignMaterial() {
     ctx.fillText('K1', w / 2, h / 2 + 4);
   });
   return new THREE.MeshStandardMaterial({ map, roughness: 0.62, metalness: 0.08 });
-}
-
-function garageSignMaterial() {
-  const map = canvasTex(512, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#173c50';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#e9bc55';
-    ctx.fillRect(0, h - 12, w, 12);
-    ctx.fillStyle = '#f1f4ef';
-    ctx.font = 'bold 65px "Microsoft YaHei", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('设备车库', w / 2, h / 2 - 4);
-  });
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.7 });
 }
 
 function buildGarage(ctx) {
@@ -272,13 +230,6 @@ function buildGarage(ctx) {
     const brace = box(1.05, 0.1, 0.1, kit.beam, g.x0 - 0.3, 3.88, z);
     brace.rotation.z = -0.65;
   }
-  const label = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.8, 0.34), garageSignMaterial(),
-  );
-  label.rotation.y = -Math.PI / 2;
-  label.position.set(facadeX - 0.085, 4.01, (gap.from + gap.to) / 2);
-  group.add(label);
-
   // 热交换器在降低后的屋面上，管道与底座接至屋面。
   box(0.7, 0.48, 7.8, kit.beam, 28.4, ceil + 0.84, cz);
   for (const z of [47, 51.8]) {
@@ -340,9 +291,10 @@ function buildMiniRoom(ctx) {
   for (const z of [z0 - 0.05, z1 + 0.05]) {
     box(0.6, 3, 0.1, kit.metal, 20.3, 1.5, z);
   }
-  box(1.6, 0.2, 4, kit.beam, 21.3, 3.48, 38);
-  box(0.1, 0.13, 3.9, kit.dark, 22.07, 3.36, 38);
-  for (const z of [36.25, 39.75]) {
+  const doorMid = (z0 + z1) / 2;
+  box(1.6, 0.2, z1 - z0 + 0.4, kit.beam, 21.3, 3.48, doorMid);
+  box(0.1, 0.13, z1 - z0 + 0.3, kit.dark, 22.07, 3.36, doorMid);
+  for (const z of [z0 + 0.55, z1 - 0.55]) {
     const brace = box(1.5, 0.1, 0.1, kit.beam, 21.25, 3.15, z);
     brace.rotation.z = 0.42;
   }
@@ -351,9 +303,9 @@ function buildMiniRoom(ctx) {
   for (const x of [6.2, 19.8]) {
     box(0.22, 1.05, 0.28, kit.beam, x, 5.15, 32.8);
   }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), kit.aSign);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), kit.aSign);
   sign.rotation.y = Math.PI / 2;
-  sign.position.set(20.65, 2, 35.2);
+  sign.position.set(20.65, 2.1, 32.4);
   group.add(sign);
   const front = sign.clone();
   front.rotation.y = 0;
@@ -398,27 +350,6 @@ function buildYard(ctx) {
     box(2.2, 0.82, 0.5, kit.concrete, x, 0.41, 64);
     ctx.solid(x - 1.1, x + 1.1, 63.75, 64.25, 0, 0.82);
   }
-}
-
-function directionBoard(ctx, text, x, y, z, width) {
-  const map = canvasTex(512, 128, (c, w, h) => {
-    c.fillStyle = '#183747';
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#e0b84d';
-    c.fillRect(0, h - 9, w, 9);
-    c.fillStyle = '#f5f3df';
-    c.font = 'bold 68px "Microsoft YaHei", sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, w / 2, h / 2 - 3);
-  });
-  const { box, kit, group } = ctx;
-  box(0.12, 0.55, width + 0.12, kit.dark, x + 0.06, y, z);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(width, 0.47),
-    new THREE.MeshStandardMaterial({ map, roughness: 0.75 }));
-  face.rotation.y = -Math.PI / 2;
-  face.position.set(x - 0.006, y, z);
-  group.add(face);
 }
 
 function floorArrow(ctx, x, z, south = false) {
@@ -474,17 +405,11 @@ function buildWestApproach(ctx) {
     box(0.31, 0.23, 0.22, kit.stepFace, -16.04, 0.115, z);
   }
   box(0.26, 0.26, 3.72, kit.beam, -16.03, 3.55, 35.7);
-  box(0.1, 0.54, 0.1, kit.beam, -22.06, 3.46, 35.7);
-  directionBoard(ctx, '↑ 大厅', -22.15, 2.96, 35.7, 2.45);
-  // 南门架与门洞边界对齐，导向牌挂在门洞北侧。
+  // 南门架与门洞边界对齐。
   for (const x of [-30.26, -26.34]) {
     box(0.15, 3.5, 0.26, kit.lobbyBlue, x, 1.75, 39.6);
   }
   box(4.08, 0.24, 0.26, kit.beam, -28.3, 3.5, 39.6);
-  // 支臂从南墙伸出，牌背固定在支臂北端。
-  box(0.14, 0.16, 1.34, kit.beam, -25.72, 3.18, 38.99);
-  box(0.28, 0.48, 0.12, kit.beam, -25.72, 3.18, 39.56);
-  directionBoard(ctx, '外场 →', -25.85, 3.18, 38.35, 1.72);
   floorArrow(ctx, -24.1, 35.6);
   floorArrow(ctx, -19.8, 35.6);
   floorArrow(ctx, -28.3, 37.85, true);
@@ -497,7 +422,6 @@ export function buildOutside(ctx) {
   buildRedHouse(ctx);
   buildBlueBox(ctx);
   buildCurbLines(ctx);
-  buildServiceSkid(ctx);
   buildGarage(ctx);
   buildMiniRoom(ctx);
   buildYard(ctx);
