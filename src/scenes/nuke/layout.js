@@ -107,8 +107,9 @@ const HEAVEN_DECKS = [
 export const FLOORS = [
   ground(-38, -23, 26, 40, 'yard', true),
   ground(-23, -16, 33, 40, 'yard', true),
-  // 匪家东缘原直梯的占地，改成平地，北缘有矮墙，爬梯立在这块上
+  // 匪家东缘原直梯的占地，改成平地。北缘围墙已拆除，空地向北填平到大厅北墙线。
   ground(-23, -16, 26, 33, 'yard', true),
+  ground(-38, -16, 14, 26, 'yard', true),
   ground(-16, -4, 14, 40, 'service'),
   // 附房内的混凝土地面接到南墙，墙外连续铺设沥青。
   // 横廊从附房和车库入口下穿，地面在这里改用楼板。
@@ -184,8 +185,6 @@ export const FLOORS = [
   deck(-16, 4, 2, 14, MEZZ_Y, 'hallTile', 4),
   deck(4, 8, 2, 12, MEZZ_Y, 'hallTile', 4),
   deck(8, 15, 2, 8, MEZZ_Y, 'hallTile', 4),
-  // 匪家楼梯顶端接到屋顶西缘，北侧用这块板接上，不再对着虚空
-  deck(-23, -15, 24, 26, MEZZ_Y, 'metal', 4),
   deck(8, 44, 8, 10, MEZZ_Y, 'metal', 4),
   // 椽架在 A 厅北墙处断开：墙外走到 z=12，厅内从 z=12.6 再接
   deck(8, 20, 10, 12, MEZZ_Y, 'metal', 4),
@@ -262,8 +261,6 @@ export const VENT_LADDER = {
 
 export const LADDERS = [
   VENT_LADDER,
-  // 匪家东缘，一层上大厅屋顶北侧平台。抓住范围伸到平台上，站在梯口就能上下。
-  { x: -19.8, z: 26.9, x0: -20.4, x1: -19.2, z0: 25.55, z1: 27.26, bottom: FLOOR_Y, top: MEZZ_Y, exitX: -19.8, exitZ: 25.15, yaw: Math.PI },
   // 黄房西墙的逃生梯，向东跨上屋面。
   { x: 3.9, z: 21.7, railX: 4.25, railMaterial: 'columnYellow', axis: 'z',
     x0: 3.5, x1: 5.3, z0: 21.2, z1: 22.2, bottom: 0, top: HUT_Y, exitX: 5, exitZ: 21.7, yaw: Math.PI / 2 },
@@ -395,21 +392,19 @@ function serviceWall({ axis, at, start, end, side, from, to }) {
 }
 
 export const WALLS = [
-  ...alongZ(-38, 26, 66, [], SKIN),
+  // 西侧厂界向南延伸到填平区北界（z=14），与大厅北墙线对齐。
+  ...alongZ(-38, 14, 66, [], SKIN),
   ...alongZ(49.3, 2, 66, [], SKIN),
   ...alongX(65.3, -38, 50, [], { ...SKIN, top: 0.3 }),
   ...alongX(65.55, -38, 50, [[30.2, 38.2]], RAMP_RAIL),
-  ...alongX(26, -38, -23, [], SKIN),
+  // 匪家北侧原 z=26 围墙拆除，空地填平后以北面新厂界收口。
+  ...alongX(14, -38, -16, [], SKIN),
   ...alongX(2, -16, 10, [], G),
   ...alongX(2, 27, 50, [], G),
   ...alongZ(-16, 2, 26, [], G),
-  ...alongZ(-16, 26, 42, [[34, 37.4]], G),
-  ...alongX(32.6, -38, -23, [], G),
-  ...alongX(39.6, -38, -16, [[-30.2, -26.4]], G),
-  ...alongX(23.4, -23, -15, [], RAIL),
-  ...alongZ(-23, 24, 26, [], RAIL),
-  // 爬梯平台北缘。板在 z=26 处悬空，矮墙挡住一层的人
-  { x0: -23, x1: -16, z0: 25.55, z1: 26.02, bottom: -0.05, top: 1.15, kind: 'concrete' },
+  // 匪家东墙。东门北移与加宽后的通道口对齐，老门洞位置封实。
+  ...alongZ(-16, 26, 42, [[29.6, 33]], G),
+  // 走廊南北两道墙全部拆除，匪家南面整边开放通外场。屋顶西缘平台与栏杆一并移除。
   // 匪厅朝东。右转穿蓝门进吱吱走廊，黄框单门开在管道井北边。
   ...alongZ(-4, 26.2, 32, [], LOW),
   ...alongX(31.4, -4, 6.6, [], { ...LOW, thick: 0.6 }),
@@ -714,7 +709,7 @@ export const SPAWNS = {
 };
 
 export const ZONES = [
-  { name: '匪家', x0: -38, x1: -16, z0: 33, z1: 39.6, y0: -0.5, y1: 1.6 },
+  { name: '匪家', x0: -38, x1: -16, z0: 14, z1: 39.6, y0: -0.5, y1: 1.6 },
   { name: '外场', x0: -38, x1: 26, z0: 40, z1: 66, y0: -0.5, y1: 1.6 },
   { name: '外场', x0: 20.6, x1: 32, z0: 30.6, z1: 44, y0: -0.5, y1: 1.6 },
   { name: '外场', x0: 38, x1: 50, z0: 44, z1: 66, y0: -0.5, y1: 1.6 },

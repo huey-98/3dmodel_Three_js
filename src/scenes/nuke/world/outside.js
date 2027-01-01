@@ -352,67 +352,15 @@ function buildYard(ctx) {
   }
 }
 
-function floorArrow(ctx, x, z, south = false) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.9, -0.1);
-  shape.lineTo(0.18, -0.1);
-  shape.lineTo(0.18, -0.38);
-  shape.lineTo(0.9, 0);
-  shape.lineTo(0.18, 0.38);
-  shape.lineTo(0.18, 0.1);
-  shape.lineTo(-0.9, 0.1);
-  shape.closePath();
-  const geo = new THREE.ShapeGeometry(shape);
-  geo.rotateX(-Math.PI / 2);
-  const arrow = new THREE.Mesh(geo, ctx.kit.linePaint);
-  arrow.rotation.y = south ? -Math.PI / 2 : 0;
-  arrow.position.set(x, FLOOR_Y + 0.018, z);
-  ctx.group.add(arrow);
-}
-
-// 匪家装卸通道的墙裙、门架与两条出口标记。
+// 匪家只保留北移后的东门门框，地面导向箭头已移除。
 function buildWestApproach(ctx) {
-  const { box, kit, solid } = ctx;
-  const wallBlueGray = new THREE.MeshStandardMaterial({ color: 0x607987, roughness: 0.82, metalness: 0.12 });
-  const wallRuns = [
-    [-37.35, -23.05, 33.22, 1],
-    [-37.35, -30.25, 39.58, -1],
-    [-26.35, -16.05, 39.58, -1],
-  ];
-  for (const [a, b, z, side] of wallRuns) {
-    const mid = (a + b) / 2;
-    box(b - a, 0.23, 0.13, kit.stepFace, mid, 0.115, z + side * 0.055);
-    box(b - a, 1.12, 0.09, kit.lobbyBlue, mid, 0.79, z + side * 0.04);
-    box(b - a, 0.1, 0.12, kit.beam, mid, 1.39, z + side * 0.05);
-    box(b - a, 1.78, 0.06, wallBlueGray, mid, 2.33, z + side * 0.025);
-    for (let x = a + 0.12; x < b - 0.08; x += 2.35) {
-      box(0.075, 3.4, 0.13, kit.beam, x, 1.7, z + side * 0.065);
-    }
-  }
-  // 跨梁贴近顶板，立柱固定在通行净宽之外。
-  for (const x of [-22, -17.1]) {
-    box(0.18, 0.22, 6.1, kit.beam, x, 3.82, 36.4);
-    box(0.12, 0.06, 3.8, kit.lobbyLight, x, 3.68, 36.4);
-  }
-  for (const x of [-22, -17.1]) {
-    box(0.18, 3.73, 0.18, kit.beam, x, 1.865, 33.4);
-    box(0.32, 0.2, 0.32, kit.stepFace, x, 0.1, 33.4);
-    solid(x - 0.09, x + 0.09, 33.31, 33.49, 0, 3.73);
-    box(0.18, 3.73, 0.18, kit.beam, x, 1.865, 39.46);
-  }
-  for (const z of [33.92, 37.48]) {
+  const { box, kit } = ctx;
+  // 东门门框与 z=29.6-33 门洞边界对齐。
+  for (const z of [29.52, 33.08]) {
     box(0.26, 3.55, 0.16, kit.lobbyBlue, -16.03, 1.775, z);
     box(0.31, 0.23, 0.22, kit.stepFace, -16.04, 0.115, z);
   }
-  box(0.26, 0.26, 3.72, kit.beam, -16.03, 3.55, 35.7);
-  // 南门架与门洞边界对齐。
-  for (const x of [-30.26, -26.34]) {
-    box(0.15, 3.5, 0.26, kit.lobbyBlue, x, 1.75, 39.6);
-  }
-  box(4.08, 0.24, 0.26, kit.beam, -28.3, 3.5, 39.6);
-  floorArrow(ctx, -24.1, 35.6);
-  floorArrow(ctx, -19.8, 35.6);
-  floorArrow(ctx, -28.3, 37.85, true);
+  box(0.26, 0.26, 3.72, kit.beam, -16.03, 3.55, 31.3);
 }
 
 export function buildOutside(ctx) {

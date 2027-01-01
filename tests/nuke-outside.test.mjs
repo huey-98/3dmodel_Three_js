@@ -129,8 +129,8 @@ test('外场变压器撬架已删除，装卸区畅通', () => {
   }
 });
 
-test('匪家分流分别穿过大厅东口和外场南口', () => {
-  for (const [tx, tz] of [[-14, 35.6], [-28.3, 42]]) {
+test('匪家分流穿过北移后的东门，南面整边开放', () => {
+  for (const [tx, tz] of [[-14, 31.3], [-28.3, 42]]) {
     const { x, z } = SPAWNS.t;
     const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
     for (let i = 0; i <= n; i++) {
@@ -139,6 +139,19 @@ test('匪家分流分别穿过大厅东口和外场南口', () => {
       assert.equal(blockedAt(world, px, pz, PERSON_R, 0), false, `路线 ${px}, ${pz}`);
       assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
     }
+  }
+  // 走廊南北围墙全部拆除，老东门位置封实，新东门贯通。
+  for (const [x, z] of [[-30, 32.6], [-35, 39.6], [-30, 39.6], [-22, 39.6], [-18, 39.6], [-30, 26]]) {
+    assert.equal(blockedAt(world, x, z, PERSON_R, 0), false, `开口 ${x}, ${z}`);
+  }
+  assert.ok(blockedAt(world, -16, 35.6, PERSON_R, 0), '老东门位置封死');
+  assert.equal(blockedAt(world, -16, 31.3, PERSON_R, 0), false, '新东门贯通');
+  // 北侧空地填平到 z=14，北界与西厂界收口。
+  for (const [x, z] of [[-30, 20], [-20, 25], [-20, 15.5]]) {
+    assert.equal(groundAt(world, x, z, PERSON_R, 0), 0, `填平 ${x}, ${z}`);
+  }
+  for (const [x, z] of [[-30, 14], [-38, 20]]) {
+    assert.ok(blockedAt(world, x, z, PERSON_R, 0), `新厂界 ${x}, ${z}`);
   }
 });
 
