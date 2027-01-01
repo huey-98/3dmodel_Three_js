@@ -60,7 +60,11 @@ export const WALL_H = 6;
 export const VOID_Y = -14.5;
 
 const SILO = { x: 2.5, z: 46.5, r: 4.1 };
+// 外场水塔（筒仓）顶面，高于低屋面，顶部不设排气塔。
+export const SILO_TOP = 12;
 export const MINI_EAST_DOOR = [32.8, 39.8];
+// 匪家东墙的门洞，占满 z=20–24 两格墙板。
+export const T_EAST_DOOR = [20, 24];
 
 export const MARKS = {
   silo: SILO,
@@ -110,7 +114,9 @@ export const FLOORS = [
   // 匪家东缘原直梯的占地，改成平地。北缘围墙已拆除，空地向北填平到大厅北墙线。
   ground(-23, -16, 26, 33, 'yard', true),
   ground(-38, -16, 14, 26, 'yard', true),
-  ground(-16, -4, 14, 40, 'service'),
+  ground(-16, -4, 14, 32, 'service'),
+  // 南墙北移到 z=31.4 后，檐下空间与原过道连成一片，统一铺混凝土地砖。
+  ground(-16, -4, 32, 40, 'concrete'),
   // 附房内的混凝土地面接到南墙，墙外连续铺设沥青。
   // 横廊从附房和车库入口下穿，地面在这里改用楼板。
   ground(-38, 2, 40, 43.6, 'yard', true),
@@ -173,10 +179,8 @@ export const FLOORS = [
   ground(26, 35.6, 44, 55.2, 'concrete'),
   ground(35.6, 38, 44, 55.2, 'yard'),
   ground(26, 38, 55.2, 56, 'yard'),
-  deck(-16, -4, 26, 42, MEZZ_Y, 'roof', 4),
-  deck(-4, -2, 32, 42, MEZZ_Y, 'roof', 4),
-  // 大厅和 Mini 之间的过道，和大厅屋顶齐平，南缘伸到天桥上方
-  deck(-2, 9.2, 32, 42, MEZZ_Y, 'roof', 4),
+  // 大厅屋顶只盖到南墙 z=32；原过道和檐下的屋顶已拆除，南侧露天。
+  deck(-16, -4, 26, 32, MEZZ_Y, 'roof', 4),
   deck(9.2, 20.6, 32.6, 41.2, MEZZ_Y, 'roof', 4),
   // 与大厅屋顶同一标高的屋面，原来只画在 CEILS 里，走上去会穿透
   deck(-16, -8, 14, 24, MEZZ_Y, 'concrete', 4),
@@ -401,13 +405,14 @@ export const WALLS = [
   ...alongX(14, -38, -16, [], SKIN),
   ...alongX(2, -16, 10, [], G),
   ...alongX(2, 27, 50, [], G),
-  ...alongZ(-16, 2, 26, [], G),
-  // 匪家东墙。东门北移与加宽后的通道口对齐，老门洞位置封实。
-  ...alongZ(-16, 26, 42, [[29.6, 33]], G),
+  ...alongZ(-16, 2, 26, [T_EAST_DOOR], G),
+  // 匪家东墙。东门北移到 z=20–24；南端收到大厅南墙 z=32，原檐下西墙已拆除。
+  ...alongZ(-16, 26, 32, [], G),
   // 走廊南北两道墙全部拆除，匪家南面整边开放通外场。屋顶西缘平台与栏杆一并移除。
   // 匪厅朝东。右转穿蓝门进吱吱走廊，黄框单门开在管道井北边。
   ...alongZ(-4, 26.2, 32, [], LOW),
-  ...alongX(31.4, -4, 6.6, [], { ...LOW, thick: 0.6 }),
+  // 大厅和吱吱共用南墙，从匪厅西墙 (x=-16) 连续到 x=6.6。
+  ...alongX(31.4, -16, 6.6, [], { ...LOW, thick: 0.6 }),
   ...alongX(26.2, -4, 6, [LOBBY_DOOR], LOW),
   ...alongX(26.2, ...LOBBY_DOOR, [], { ...LOW, bottom: 2.75 }),
   ...alongZ(6, 12, 32, [[20.4, 26.2], SQUEAKY_DOOR], TALL),
@@ -465,8 +470,6 @@ export const WALLS = [
   { x0: 10.5, x1: 15.5, z0: 32, z1: 32.6, bottom: A_DOOR, top: A_WALL_TOP, kind: 'aWall' },
   // 顶棚。只挡头顶，不是可站屋面
   { x0: 6.55, x1: 19.45, z0: 12.55, z1: 32.05, bottom: A_ROOF, top: A_ROOF + SLAB, kind: 'concrete' },
-  // 大厅、过道南侧。墙顶贴着屋顶下皮，屋顶上仍可走到南缘
-  ...alongX(39.15, -16, 9.2, [], { bottom: 0, top: 4, kind: 'concrete', thick: 0.47 }),
   // 外场从东门进附房，向北过 Mini。南面卷帘关闭，西侧与大厅隔断。
   ...alongZ(9.2, 32.6, 40.6, [], { ...G, top: 1.05, kind: 'concrete', thick: 0.5 }),
   ...alongZ(9.2, 32.6, 40.6, [], { ...G, bottom: 1.05, kind: 'metal', thick: 0.5 }),
@@ -613,8 +616,7 @@ const EAST_ROOMS = [
 // 黄房占用 A 厅西沿，按实际墙面切分，避免相机从厅里穿过房顶或门楣。
 const A_DECKS = FLOORS.filter(f => f.top === BRIDGE_Y && f.x0 < 20);
 const A_ROOMS = [
-  { x0: -15.4, x1: -4, z0: 14.6, z1: 39.15 },
-  { x0: -4, x1: 8, z0: 32, z1: 39.15 },
+  { x0: -15.4, x1: -4, z0: 14.6, z1: 31.4 },
   { x0: -4, x1: 4.4, z0: 14.6, z1: 26.2 },
   { x0: 4.4, x1: 6, z0: 14.6, z1: 20.4 },
   { x0: LOBBY_DOOR[0], x1: LOBBY_DOOR[1], z0: 26.2, z1: 26.5, y1: 2.75 },
@@ -695,8 +697,8 @@ export const SPAWNS = {
   glassInside: { x: 28, y: LOWER_H, z: 9.7, yaw: -1.28, label: '玻璃房' },
   bWalk: { x: 10.2, y: LOWER_H, z: 12.6, yaw: 1.22, label: 'B 走道' },
   heaven: { x: 21.3, y: BRIDGE_Y, z: 15.6, yaw: -Math.PI / 2, label: '天堂' },
-  roof: { x: -10, y: MEZZ_Y, z: 34, yaw: 0, label: '屋顶' },
-  silo: { x: SILO.x, y: MEZZ_Y, z: SILO.z, yaw: Math.PI / 2, label: '筒仓' },
+  roof: { x: -10, y: MEZZ_Y, z: 29, yaw: 0, label: '屋顶' },
+  silo: { x: SILO.x, y: SILO_TOP, z: SILO.z, yaw: Math.PI / 2, label: '筒仓' },
   vent: { x: 18.4, y: LOWER_H, z: 31.1, yaw: -Math.PI / 2, label: '通风' },
   ventTop: { x: 7.25, y: FLOOR_Y, z: 31.1, yaw: Math.PI / 2, label: 'A 管道口' },
   doubleStairs: { x: 24.7, y: LOWER_H, z: EAST_OPENING[0] + 0.9, yaw: Math.PI, label: '双门楼梯' },
@@ -718,9 +720,9 @@ export const ZONES = [
   { name: '车库', x0: 26, x1: 35.6, z0: 44, z1: 55.2, y0: -0.5, y1: 1.6 },
   { name: '密道', x0: 28, x1: 38, z0: 56, z1: 65, y0: B_Y - 0.4, y1: 1.2 },
   { name: 'K1 回环', x0: 38.6, x1: 42.2, z0: hallN, z1: 64.8, y0: LOWER_H - 0.5, y1: LOWER_H + 1.1 },
-  { name: '大厅', x0: -16, x1: -4, z0: 14, z1: 40, y0: -0.5, y1: 1.6 },
+  { name: '大厅', x0: -16, x1: -4, z0: 14, z1: 31.4, y0: -0.5, y1: 1.6 },
   { name: '匪厅', x0: -4, x1: 6, z0: 14.6, z1: 26.2, y0: -0.5, y1: 3.9 },
-  { name: '大厅', x0: -4, x1: 8, z0: 32, z1: 39.15, y0: -0.5, y1: 2 },
+  { name: '外场', x0: -16, x1: 9.2, z0: 32, z1: 40, y0: -0.5, y1: 1.6 },
   { name: '黄房', ...MARKS.hut, y0: 0, y1: 3.9 },
   { name: '吱吱', ...MARKS.squeaky, y0: -0.5, y1: 2.4 },
   { name: 'Mini', x0: 9.2, x1: 20.6, z0: 32, z1: 41.2, y0: -0.5, y1: 2.4 },
@@ -762,9 +764,9 @@ export const ZONES = [
   { name: '天桥', x0: 6.65, x1: 8.45, z0: 14.45, z1: 30.25, y0: BRIDGE_Y - SLAB, y1: BRIDGE_Y + 2.2 },
   { name: '天桥', x0: 17.65, x1: 19.45, z0: 14.45, z1: 30.25, y0: BRIDGE_Y - SLAB, y1: BRIDGE_Y + 2.2 },
   { name: '椽架', x0: 4, x1: 44, z0: 8, z1: 14.5, y0: 4.1, y1: 6.4 },
-  { name: '屋顶', x0: -16, x1: 8, z0: 26, z1: 42, y0: 4.1, y1: 6.4 },
+  { name: '屋顶', x0: -16, x1: -4, z0: 26, z1: 32, y0: 4.1, y1: 6.4 },
   { name: '屋顶', x0: 9.2, x1: 20.6, z0: 32.6, z1: 41.2, y0: 4.1, y1: 6.4 },
-  { name: '筒仓', x0: SILO.x - SILO.r, x1: SILO.x + SILO.r, z0: SILO.z - SILO.r, z1: SILO.z + SILO.r, y0: 4.1, y1: 6.4 },
+  { name: '筒仓', x0: SILO.x - SILO.r, x1: SILO.x + SILO.r, z0: SILO.z - SILO.r, z1: SILO.z + SILO.r, y0: SILO_TOP - 0.5, y1: SILO_TOP + 1.8 },
   { name: '黄房屋顶', ...MARKS.hut, y0: 4.1, y1: 5.2 },
   { name: '屋顶', x0: -8, x1: 6, z0: 14, z1: 32, y0: 4.1, y1: 5.2 },
   { name: '吊车', x0: 8.4, x1: 17.7, z0: 26.95, z1: 28.05, y0: BRIDGE_Y - SLAB, y1: BRIDGE_Y + 2.2 },

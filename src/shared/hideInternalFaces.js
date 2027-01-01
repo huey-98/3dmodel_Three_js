@@ -7,6 +7,8 @@ export const OCCLUDE_EPS = 0.08;
 const CONTACT_EPS = 1e-5;
 const CELL_SIZE = 8;
 const cell = (x) => Math.floor(x / CELL_SIZE);
+/** 共面判定：同一平面、同一朝向，且位置差在这个范围内。 */
+const COPLANAR_EPS = 1e-4;
 
 function applyBoxUv(geo, w, h, d, uvPerM) {
   const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -51,17 +53,269 @@ function isPlainBox(mesh) {
     && Math.abs(mesh.rotation.z) < 1e-4;
 }
 
+function isOpaqueBox(mesh) {
+  if (!isPlainBox(mesh) || !mesh.visible) return false;
+  const mat = mesh.material;
+  return !!mat && !Array.isArray(mat) && mat.visible && !mat.transparent
+    && mat.opacity >= 1 && !(mat.alphaTest > 0);
+}
+
+/** 记录原始盒子包围盒，供后续共面重叠裁剪使用（几何可能先被内面剥离替换）。 */
+function collectBoxRecords(meshes) {
+  const records = [];
+  for (let i = 0; i < meshes.length; i += 1) {
+    const mesh = meshes[i];
+    if (!isOpaqueBox(mesh)) continue;
+    const { width: w, height: h, depth: d } = mesh.geometry.parameters;
+    const x = mesh.position.x;
+    const y = mesh.position.y;
+    const z = mesh.position.z;
+    records.push({
+      mesh,
+      order: i,
+      min: [x - w / 2, y - h / 2, z - d / 2],
+      max: [x + w / 2, y + h / 2, z + d / 2],
+    });
+  }
+  return records;
+}
+
+/** 建立共面面索引：同一平面、同一法线方向的盒子面。 */
+function indexCoplanarFaces(records) {
+  const faces = new Map();
+  const keyFor = (axis, sign, plane) => `${axis}|${sign}|${Math.round(plane * 1000)}`;
+  for (const record of records) {
+    for (let axis = 0; axis < 3; axis += 1) {
+      const a = (axis + 1) % 3;
+      const b = (axis + 2) % 3;
+      for (const sign of [1, -1]) {
+        const plane = sign > 0 ? record.max[axis] : record.min[axis];
+        const key = keyFor(axis, sign, plane);
+        let list = faces.get(key);
+        if (!list) {
+          list = [];
+          faces.set(key, list);
+        }
+        list.push({
+          record,
+          plane,
+          rect: [record.min[a], record.max[a], record.min[b], record.max[b]],
+        });
+      }
+    }
+  }
+  return { faces, keyFor };
+}
+
+// 2D 多边形顶点：[a, b, u, v]。裁剪时线性插值 UV。
+function clipHalfPlane(poly, axis, bound, keepLess) {
+  const out = [];
+  const inside = (p) => (keepLess ? p[axis] <= bound + 1e-9 : p[axis] >= bound - 1e-9);
+  for (let i = 0; i < poly.length; i += 1) {
+    const cur = poly[i];
+    const prev = poly[(i + poly.length - 1) % poly.length];
+    const curIn = inside(cur);
+    const prevIn = inside(prev);
+    if (curIn !== prevIn) {
+      const d = cur[axis] - prev[axis];
+      const t = Math.abs(d) < 1e-12 ? 0 : (bound - prev[axis]) / d;
+      out.push([
+        prev[0] + (cur[0] - prev[0]) * t,
+        prev[1] + (cur[1] - prev[1]) * t,
+        prev[2] + (cur[2] - prev[2]) * t,
+        prev[3] + (cur[3] - prev[3]) * t,
+      ]);
+    }
+    if (curIn) out.push(cur);
+  }
+  return out;
+}
+
+function polyArea2(poly) {
+  let area = 0;
+  for (let i = 0; i < poly.length; i += 1) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  return area / 2;
+}
+
+function subtractRect(poly, rect) {
+  const [a0, a1, b0, b1] = rect;
+  const pieces = [];
+  const push = (p) => {
+    if (p.length >= 3 && Math.abs(polyArea2(p)) > 1e-9) pieces.push(p);
+  };
+  push(clipHalfPlane(poly, 0, a0, true));
+  push(clipHalfPlane(poly, 0, a1, false));
+  const middle = clipHalfPlane(clipHalfPlane(poly, 0, a0, false), 0, a1, true);
+  if (middle.length >= 3) {
+    push(clipHalfPlane(middle, 1, b0, true));
+    push(clipHalfPlane(middle, 1, b1, false));
+  }
+  return pieces;
+}
+
 /**
- * 删掉轴对齐盒子里完全埋进另一只盒子的三角面。
- * 外观只留并集体的外皮，碰撞仍用原来的 AABB 登记，不读这些网格。
+ * 同一平面上、同向的重叠面只保留后创建的盒子。
+ * 墙拐角、楼板与围墙外皮这类贴合面此前会各画一张共面三角形，深度相同时闪烁。
+ */
+function clipCoplanarOverlaps(records) {
+  const { faces, keyFor } = indexCoplanarFaces(records);
+  for (const record of records) {
+    const mesh = record.mesh;
+    if (!mesh.visible) continue;
+    const geo = mesh.geometry;
+    const pos = geo.getAttribute('position');
+    const nrm = geo.getAttribute('normal');
+    const uvAttr = geo.getAttribute('uv');
+    if (!pos || !nrm) continue;
+    const index = geo.index;
+    const triCount = index ? index.count / 3 : pos.count / 3;
+    const origin = mesh.position;
+    const outPos = [];
+    const outNrm = [];
+    const outUv = [];
+    let changed = false;
+    const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const world = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const triUv = [[0, 0], [0, 0], [0, 0]];
+
+    const emitTriangle = (poly, axis, sign, planeLocal) => {
+      // 扇形三角化；裁剪后的多边形保持凸性。
+      for (let k = 1; k + 1 < poly.length; k += 1) {
+        for (const vi of [0, k, k + 1]) {
+          const v = poly[vi];
+          const local = [0, 0, 0];
+          local[axis] = planeLocal;
+          local[(axis + 1) % 3] = v[0] - origin.getComponent((axis + 1) % 3);
+          local[(axis + 2) % 3] = v[1] - origin.getComponent((axis + 2) % 3);
+          outPos.push(local[0], local[1], local[2]);
+          const n = [0, 0, 0];
+          n[axis] = sign;
+          outNrm.push(n[0], n[1], n[2]);
+          outUv.push(v[2], v[3]);
+        }
+      }
+    };
+
+    for (let t = 0; t < triCount; t += 1) {
+      const i0 = index ? index.getX(t * 3) : t * 3;
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+      const ids = [i0, i1, i2];
+      for (let k = 0; k < 3; k += 1) {
+        const id = ids[k];
+        tri[k].fromBufferAttribute(pos, id);
+        world[k].copy(tri[k]).add(origin);
+        if (uvAttr) triUv[k] = [uvAttr.getX(id), uvAttr.getY(id)];
+        else triUv[k] = [0, 0];
+      }
+      const ab = new THREE.Vector3().subVectors(world[1], world[0]);
+      const ac = new THREE.Vector3().subVectors(world[2], world[0]);
+      const n = new THREE.Vector3().crossVectors(ab, ac);
+      if (n.lengthSq() < 1e-14) continue;
+      n.normalize();
+      let axis = -1;
+      for (let k = 0; k < 3; k += 1) {
+        if (Math.abs(n.getComponent(k)) > 0.999) {
+          axis = k;
+          break;
+        }
+      }
+      if (axis < 0) {
+        // 非轴对齐三角形不参与共面裁剪，原样保留。
+        for (let k = 0; k < 3; k += 1) {
+          const id = ids[k];
+          outPos.push(tri[k].x, tri[k].y, tri[k].z);
+          outNrm.push(nrm.getX(id), nrm.getY(id), nrm.getZ(id));
+          outUv.push(triUv[k][0], triUv[k][1]);
+        }
+        continue;
+      }
+      const sign = n.getComponent(axis) > 0 ? 1 : -1;
+      const plane = world[0].getComponent(axis);
+      const list = faces.get(keyFor(axis, sign, plane));
+      let rects = null;
+      if (list) {
+        for (const face of list) {
+          if (face.record.order <= record.order) continue;
+          if (Math.abs(face.plane - plane) > COPLANAR_EPS) continue;
+          if (!rects) rects = [];
+          rects.push(face.rect);
+        }
+      }
+      if (!rects) {
+        for (let k = 0; k < 3; k += 1) {
+          const id = ids[k];
+          outPos.push(tri[k].x, tri[k].y, tri[k].z);
+          outNrm.push(nrm.getX(id), nrm.getY(id), nrm.getZ(id));
+          outUv.push(triUv[k][0], triUv[k][1]);
+        }
+        continue;
+      }
+      const a = (axis + 1) % 3;
+      const b = (axis + 2) % 3;
+      let polys = [[
+        [world[0].getComponent(a), world[0].getComponent(b), triUv[0][0], triUv[0][1]],
+        [world[1].getComponent(a), world[1].getComponent(b), triUv[1][0], triUv[1][1]],
+        [world[2].getComponent(a), world[2].getComponent(b), triUv[2][0], triUv[2][1]],
+      ]];
+      for (const rect of rects) {
+        const next = [];
+        for (const poly of polys) {
+          const minA = Math.min(...poly.map((p) => p[0]));
+          const maxA = Math.max(...poly.map((p) => p[0]));
+          const minB = Math.min(...poly.map((p) => p[1]));
+          const maxB = Math.max(...poly.map((p) => p[1]));
+          if (maxA <= rect[0] + 1e-9 || minA >= rect[1] - 1e-9
+            || maxB <= rect[2] + 1e-9 || minB >= rect[3] - 1e-9) {
+            next.push(poly);
+          } else {
+            next.push(...subtractRect(poly, rect));
+          }
+        }
+        polys = next;
+        if (!polys.length) break;
+      }
+      const before = outPos.length;
+      for (const poly of polys) emitTriangle(poly, axis, sign, plane - origin.getComponent(axis));
+      if (polys.length !== 1 || outPos.length - before !== 9
+        || Math.abs(Math.abs(polyArea2(polys[0])) - Math.abs(polyArea2([[
+          world[0].getComponent(a), world[0].getComponent(b), 0, 0,
+        ], [
+          world[1].getComponent(a), world[1].getComponent(b), 0, 0,
+        ], [
+          world[2].getComponent(a), world[2].getComponent(b), 0, 0,
+        ]]))) > 1e-7) {
+        changed = true;
+      }
+    }
+
+    if (!changed) continue;
+    if (!outPos.length) {
+      mesh.visible = false;
+      continue;
+    }
+    const next = new THREE.BufferGeometry();
+    next.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+    next.setAttribute('normal', new THREE.Float32BufferAttribute(outNrm, 3));
+    next.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2));
+    mesh.geometry = next;
+  }
+}
+
+/**
+ * 删掉轴对齐盒子里完全埋进另一只盒子的三角面，并消除同向共面重叠。
+ * 外观只留并集的外皮，碰撞仍用原来的 AABB 登记，不读这些网格。
  */
 export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_EPS, uvPerM = 0.48 } = {}) {
+  const records = collectBoxRecords(meshes);
   // 能完全覆盖三角形的盒子必然包含其包围盒的最小角。查询时只需检查这一格。
   const columns = new Map();
   for (const mesh of meshes) {
-    if (!isPlainBox(mesh) || !mesh.visible) continue;
-    const mat = mesh.material;
-    if (Array.isArray(mat) || !mat.visible || mat.transparent || mat.opacity < 1 || mat.alphaTest > 0) continue;
+    if (!isOpaqueBox(mesh)) continue;
     const { width: w, height: h, depth: d } = mesh.geometry.parameters;
     const x = mesh.position.x;
     const y = mesh.position.y;
@@ -111,6 +365,7 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
 
   for (const mesh of meshes) {
     if (!isPlainBox(mesh)) continue;
+    if (!isOpaqueBox(mesh)) continue;
     const geo = mesh.geometry;
     const { width: w, height: h, depth: d } = geo.parameters;
     const sx = Math.max(1, Math.ceil(w / tile - 1e-6));
@@ -144,4 +399,6 @@ export function stripInternalBoxFaces(meshes, { tile = FACE_TILE, eps = OCCLUDE_
     mesh.geometry = sliceNonIndexed(nonIndexed, keep);
     nonIndexed.dispose();
   }
+
+  clipCoplanarOverlaps(records);
 }

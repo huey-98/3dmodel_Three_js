@@ -59,6 +59,7 @@ export function buildCtYard(ctx) {
   box(east - x1 - 0.5, 0.012, 0.1, kit.linePaint, (x1 + east + 0.5) / 2, paint, 13.16);
   box(5.1, 0.012, 0.1, kit.linePaint, x1 + 3.05, paint, 18.35);
   for (let i = 0; i < 6; i++) {
-    box(0.11, 0.012, 1.55, kit.linePaint, x1 + 1.08 + i * 0.79, paint, 18.96).rotation.y = Math.PI / 4;
+    // 斜线略低于横线和护栏压条，交叠处不共面。
+    box(0.11, 0.012, 1.55, kit.linePaint, x1 + 1.08 + i * 0.79, paint - 0.005, 18.96).rotation.y = Math.PI / 4;
   }
 }

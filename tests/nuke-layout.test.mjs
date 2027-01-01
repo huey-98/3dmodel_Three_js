@@ -8,7 +8,7 @@ import { buildWalls } from '../src/scenes/nuke/world/walls.js';
 import { buildBSite } from '../src/scenes/nuke/world/bsite.js';
 import { buildCtYard } from '../src/scenes/nuke/world/ctYard.js';
 import { buildEastWing } from '../src/scenes/nuke/world/eastWing.js';
-import { SPAWNS, B_Y, LOWER_H, VENT_LADDER, B_SOUTH, CROSS_HALL, SINGLE_DOOR, DOUBLE_DOOR, FIRST_RAMP, SECOND_RAMP } from '../src/scenes/nuke/layout.js';
+import { SPAWNS, B_Y, LOWER_H, MEZZ_Y, VENT_LADDER, B_SOUTH, CROSS_HALL, SINGLE_DOOR, DOUBLE_DOOR, FIRST_RAMP, SECOND_RAMP } from '../src/scenes/nuke/layout.js';
 import { blockedAt, groundAt, indexWorld, ladderAt, stairAt, walkGround, zoneAt } from '../src/scenes/nuke/physics.js';
 import { PERSON_R, RUN_SPEED } from '../src/scenes/nuke/constants.js';
 
@@ -52,6 +52,32 @@ test('匪厅经售货机房、奖杯房和红廊双向走通铁板西门', () =>
   assert.equal(walk([[12, 5, 0], [x, z]]), y);
   assert.equal(walk([[x, z, y], [12, 5]]), 0);
   assert.equal(y, 0, 'rampWest 出生点与西门齐平');
+});
+
+test('大厅南墙北移到 z=31.4，原墙外的檐下空间向院子敞开', () => {
+  // 新南墙接在吱吱南墙上，从匪家东墙 (x=-16) 连到 x=6.6。
+  for (const x of [-15.2, -12, -8, -4.5]) {
+    assert.ok(blockedAt(world, x, 31.7, 0.34, 0), `新南墙 ${x}`);
+  }
+  // 原 z=39.15 南墙拆除，从外场可直接走到檐下。
+  for (const x of [-14, -10, -6, 0, 4, 8]) {
+    assert.equal(blockedAt(world, x, 39.3, 0.34, 0), false, `原南墙位置 ${x}`);
+  }
+  for (const [x, z] of [[-12, 36], [0, 36], [6, 38]]) {
+    assert.equal(blockedAt(world, x, z, 0.34, 0), false, `檐下 ${x}, ${z}`);
+    assert.equal(groundAt(world, x, z, 0.34, 0), 0, `地面 ${x}, ${z}`);
+    assert.equal(zoneAt(x, z, 0), '外场');
+  }
+  assert.equal(zoneAt(-12, 30, 0), '大厅');
+  assert.equal(walk([[-12, 45, 0], [-12, 34]]), 0);
+  assert.equal(walk([[-8, 45, 0], [-8, 34]]), 0);
+  // 檐下西墙和屋顶也已拆除：匪家可直接走到院子，檐下露天且大厅屋顶只到 z=32。
+  for (const z of [32.5, 36, 40.5]) {
+    assert.equal(blockedAt(world, -16, z, 0.34, 0), false, `原西墙 ${z}`);
+  }
+  assert.equal(walk([[-24, 36, 0], [-8, 36]]), 0);
+  assert.equal(groundAt(world, -10, 36, 0.34, MEZZ_Y), 0, '檐下露天');
+  assert.equal(groundAt(world, -10, 29, 0.34, MEZZ_Y), MEZZ_Y, '大厅屋顶保留');
 });
 
 test('铁板红廊必须经转角通行，旧直线和绕过西门的路径已封闭', () => {

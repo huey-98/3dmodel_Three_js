@@ -1,7 +1,7 @@
 // 外场：筒仓、货箱、Mini 附房、车库与 K1 立面。墙洞与楼板由 layout.js 定义。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { MARKS, MINI_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y } from '../layout.js';
+import { MARKS, MINI_EAST_DOOR, T_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y, SILO_TOP } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 import { roundCladding } from './backdrop.js';
 
@@ -24,19 +24,21 @@ function ceilAt(x, z) {
 }
 
 function buildSilo(ctx) {
-  const { kit, group, platform, solid, box } = ctx;
+  const { kit, group, platform, box } = ctx;
   const s = MARKS.silo;
   const r = s.r;
-  cyl(group, r, r, MEZZ_Y, roundCladding(0xf0f4fc), s.x, MEZZ_Y / 2, s.z, 32);
-  for (const y of [0.25, 3.9, MEZZ_Y - 0.08]) {
+  const top = SILO_TOP;
+  cyl(group, r, r, top, roundCladding(0xf0f4fc), s.x, top / 2, s.z, 32);
+  for (const y of [0.25, 3.9, 7.75, top - 0.08]) {
     cyl(group, r + 0.08, r + 0.08, 0.12, kit.beam, s.x, y, s.z, 32);
   }
   // 竖向压条贴在筒壁外侧，留出南面检修口。
+  const ribH = top - 1.1;
   for (let i = 0; i < 20; i++) {
     const angle = i * Math.PI / 10;
     if (Math.cos(angle) > 0.97) continue;
-    const rib = box(0.055, 3.5, 0.09, kit.metal,
-      s.x + Math.sin(angle) * (r + 0.025), 2.05, s.z + Math.cos(angle) * (r + 0.025));
+    const rib = box(0.055, ribH, 0.09, kit.metal,
+      s.x + Math.sin(angle) * (r + 0.025), ribH / 2 + 0.3, s.z + Math.cos(angle) * (r + 0.025));
     rib.rotation.y = angle;
   }
   // 圆顶和筒壁共用条带，避开原来方板的四个悬角。
@@ -44,26 +46,12 @@ function buildSilo(ctx) {
   for (let i = 0; i < 20; i++) {
     const z = -r + i * dz;
     const dx = Math.sqrt(r * r - (z + dz / 2) ** 2);
-    platform(s.x - dx, s.x + dx, s.z + z, s.z + z + dz, MEZZ_Y, FLOOR_Y);
+    platform(s.x - dx, s.x + dx, s.z + z, s.z + z + dz, top, FLOOR_Y);
   }
   for (const dx of [-0.45, 0.45]) {
     box(0.09, 2.6, 0.12, kit.beam, s.x + dx, 1.3, s.z + r);
   }
   box(0.94, 0.16, 0.18, kit.beam, s.x, 2.6, s.z + r);
-
-  // 偏西侧的窄排气塔抬高轮廓；主筒仓顶仍是 4.6 米，塔脚外保留连续可走面。
-  const stackX = s.x - 3.15;
-  const stackR = 0.54;
-  const stackBottom = MEZZ_Y;
-  const stackTop = 16;
-  cyl(group, stackR, stackR * 1.08, stackTop - stackBottom, kit.beam, stackX,
-    (stackTop + stackBottom) / 2, s.z, 12);
-  for (const y of [5, 8, 11, 14]) {
-    cyl(group, stackR + 0.12, stackR + 0.12, 0.16, kit.beam, stackX, y, s.z);
-  }
-  cyl(group, stackR + 0.22, stackR + 0.08, 0.3, kit.metal,
-    stackX, stackTop - 0.08, s.z, 12);
-  solid(stackX - stackR, stackX + stackR, s.z - stackR, s.z + stackR, stackBottom, stackTop);
 }
 
 function buildRedBoxes(ctx) {
@@ -355,12 +343,13 @@ function buildYard(ctx) {
 // 匪家只保留北移后的东门门框，地面导向箭头已移除。
 function buildWestApproach(ctx) {
   const { box, kit } = ctx;
-  // 东门门框与 z=29.6-33 门洞边界对齐。
-  for (const z of [29.52, 33.08]) {
+  // 东门门框与 T_EAST_DOOR 门洞边界对齐。
+  const [z0, z1] = T_EAST_DOOR;
+  for (const z of [z0 - 0.08, z1 + 0.08]) {
     box(0.26, 3.55, 0.16, kit.lobbyBlue, -16.03, 1.775, z);
     box(0.31, 0.23, 0.22, kit.stepFace, -16.04, 0.115, z);
   }
-  box(0.26, 0.26, 3.72, kit.beam, -16.03, 3.55, 31.3);
+  box(0.26, 0.26, z1 - z0 + 0.32, kit.beam, -16.03, 3.55, (z0 + z1) / 2);
 }
 
 export function buildOutside(ctx) {

@@ -55,8 +55,9 @@ export function buildVerge({ box, kit }) {
   const grass = new THREE.MeshBasicMaterial({ map });
   box(96, 0.2, 5, kit.yard, 6, -0.1, 68.5);
   for (const z of [66.25, 70.75]) box(96, 0.015, 0.11, kit.trim, 6, 0.01, z);
-  box(96, 0.2, 27, grass, 6, -0.16, 84.5);
-  box(96, 0.16, 0.26, kit.concrete, 6, 0.02, 71);
-  box(96, 0.3, 7, grass, 6, 0.46, 74.5).rotation.x = -0.16;
-  box(96, 0.3, 9, grass, 6, 0.46, 82.4).rotation.x = 0.125;
+  // 各层宽度错开几厘米，远端草坡的侧面不共面。
+  box(96.04, 0.2, 27, grass, 6, -0.16, 84.5);
+  box(96.02, 0.16, 0.26, kit.concrete, 6, 0.02, 71);
+  box(96.06, 0.3, 7, grass, 6, 0.46, 74.5).rotation.x = -0.16;
+  box(96.08, 0.3, 9, grass, 6, 0.46, 82.4).rotation.x = 0.125;
 }

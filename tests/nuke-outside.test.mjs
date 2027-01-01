@@ -76,15 +76,19 @@ test('从东门进附房后向北过 Mini，双向可走且合批后门洞没有
   assert.equal(roomAt(world, 13, 38, 0).maxY, 4);
 });
 
-test('南卷帘和西墙封闭，屋顶可站且与大厅屋顶连通', () => {
+test('南卷帘和西墙封闭，附房屋顶可站，原檐下屋顶和西墙已拆除', () => {
   for (const [x, z] of [[13, 40.9], [9.45, 38], [20.3, 32.4], [20.3, 40.2]]) {
     assert.ok(blockedAt(world, x, z, PERSON_R, 0));
   }
   assert.ok(!visible([13, 1.6, 46], [13, 1.6, 38]));
   assert.ok(!visible([13, 7, 38], [13, 2, 38]));
-  for (let x = 5; x < 18; x += 0.2) {
+  for (let x = 9.4; x < 18; x += 0.2) {
     assert.equal(groundAt(world, x, 38, PERSON_R, MEZZ_Y), MEZZ_Y);
     assert.equal(blockedAt(world, x, 38, PERSON_R, MEZZ_Y), false);
+  }
+  // 原大厅过道和檐下的屋顶已拆，附房以西 z=32–42 露天。
+  for (const [x, z] of [[5, 38], [-10, 36], [8.8, 40.5]]) {
+    assert.equal(groundAt(world, x, z, PERSON_R, MEZZ_Y), 0, `露天 ${x}, ${z}`);
   }
 });
 
@@ -130,22 +134,31 @@ test('外场变压器撬架已删除，装卸区畅通', () => {
 });
 
 test('匪家分流穿过北移后的东门，南面整边开放', () => {
-  for (const [tx, tz] of [[-14, 31.3], [-28.3, 42]]) {
-    const { x, z } = SPAWNS.t;
-    const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
-    for (let i = 0; i <= n; i++) {
-      const px = x + (tx - x) * i / n;
-      const pz = z + (tz - z) * i / n;
-      assert.equal(blockedAt(world, px, pz, PERSON_R, 0), false, `路线 ${px}, ${pz}`);
-      assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
+  const routes = [
+    [[-18, 22], [-14, 22]],
+    [[-28.3, 42]],
+  ];
+  for (const route of routes) {
+    let [x, z] = [SPAWNS.t.x, SPAWNS.t.z];
+    for (const [tx, tz] of route) {
+      const n = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
+      for (let i = 0; i <= n; i++) {
+        const px = x + (tx - x) * i / n;
+        const pz = z + (tz - z) * i / n;
+        assert.equal(blockedAt(world, px, pz, PERSON_R, 0), false, `路线 ${px}, ${pz}`);
+        assert.equal(groundAt(world, px, pz, PERSON_R, 0), 0);
+      }
+      [x, z] = [tx, tz];
     }
   }
   // 走廊南北围墙全部拆除，老东门位置封实，新东门贯通。
   for (const [x, z] of [[-30, 32.6], [-35, 39.6], [-30, 39.6], [-22, 39.6], [-18, 39.6], [-30, 26]]) {
     assert.equal(blockedAt(world, x, z, PERSON_R, 0), false, `开口 ${x}, ${z}`);
   }
-  assert.ok(blockedAt(world, -16, 35.6, PERSON_R, 0), '老东门位置封死');
-  assert.equal(blockedAt(world, -16, 31.3, PERSON_R, 0), false, '新东门贯通');
+  assert.ok(blockedAt(world, -16, 31.3, PERSON_R, 0), '老东门位置封死');
+  for (const z of [20.5, 22, 23.5]) {
+    assert.equal(blockedAt(world, -16, z, PERSON_R, 0), false, `新东门贯通 z=${z}`);
+  }
   // 北侧空地填平到 z=14，北界与西厂界收口。
   for (const [x, z] of [[-30, 20], [-20, 25], [-20, 15.5]]) {
     assert.equal(groundAt(world, x, z, PERSON_R, 0), 0, `填平 ${x}, ${z}`);
@@ -162,7 +175,7 @@ test('缩小后的车库、Mini 和 K1 墙体边界闭合', () => {
   for (const [x, z] of [[35.95, 50], [26, 49], [20.3, 38], [24.8, 55.6]]) {
     assert.equal(blockedAt(world, x, z, PERSON_R, 0), false, `通路 ${x}, ${z}`);
   }
-  for (let x = 8.5; x <= 10; x += 0.1) {
+  for (let x = 9.3; x <= 10; x += 0.1) {
     assert.equal(groundAt(world, x, 38, PERSON_R, MEZZ_Y), MEZZ_Y);
   }
 });

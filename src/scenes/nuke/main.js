@@ -337,7 +337,7 @@ function animate(now) {
         camera.position.copy(controls.target).addScaledVector(camDir, Math.min(dist, roomD));
       }
     }
-    if (Math.abs(p.y - MEZZ_Y) < 0.2 && p.x >= -16 && p.x <= 20.6 && p.z >= 32 && p.z <= 42) {
+    if (Math.abs(p.y - MEZZ_Y) < 0.2 && p.x >= 9.2 && p.x <= 20.6 && p.z >= 32.6 && p.z <= 41.2) {
       camDir.copy(camera.position).sub(controls.target);
       const dist = camDir.length();
       if (dist > 1e-4) {
