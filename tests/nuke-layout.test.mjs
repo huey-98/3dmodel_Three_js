@@ -41,12 +41,16 @@ function walk(points) {
 }
 
 test('匪厅经售货机房、奖杯房和红廊双向走通铁板西门', () => {
-  const path = [[-11.4, 18], [-11.4, 11], [-0.2, 11], [-0.2, 5], [12, 5], [12, 2.8]];
+  const path = [[-6.8, 18], [-6.8, 11], [-0.2, 11], [-0.2, 5], [12, 5], [12, 2.8]];
   assert.deepEqual(path.map(([x, z]) => zoneAt(x, z, 0)),
     ['大厅', '售货机', '奖杯房', '铁板红廊', '铁板西门', '铁板西门']);
   for (const route of [path, [...path].reverse()]) {
     assert.equal(walk(route.map(([x, z]) => [x, z, 0])), 0);
   }
+  // 售货机房入口再东移一个门宽，旧门洞封闭；房间北墙南移、西墙东移收窄。
+  assert.ok(blockedAt(world, -10.4, 14.3, 0.34, 0), '旧门洞已封');
+  assert.ok(blockedAt(world, -6, 6.3, 0.34, 0), '售货机北墙');
+  assert.ok(blockedAt(world, -9.7, 10, 0.34, 0), '售货机西墙');
   assert.ok(blockedAt(world, 7, 8.3, 0.34, 0), '原控制室凹室已用实墙填封');
   const { x, y, z } = SPAWNS.rampWest;
   assert.equal(walk([[12, 5, 0], [x, z]]), y);
@@ -81,7 +85,7 @@ test('大厅南墙北移到 z=31.4，原墙外的檐下空间向院子敞开', (
 });
 
 test('铁板红廊必须经转角通行，旧直线和绕过西门的路径已封闭', () => {
-  for (const [x, z] of [[-3.7, 5], [3, 8.3], [5.3, 11], [9.7, 7.3], [12, 8.3]]) {
+  for (const [x, z] of [[-2.7, 5], [3, 8.3], [6.3, 11], [9.7, 7.3], [12, 8.3]]) {
     assert.ok(blockedAt(world, x, z, 0.34, 0), `墙体缺失 (${x}, ${z})`);
   }
   assert.equal(blockedAt(world, 14.6, 2.3, 0.34, 0), false, '铁板大厅南侧通行政');

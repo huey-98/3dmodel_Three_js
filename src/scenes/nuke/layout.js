@@ -125,10 +125,11 @@ export const FLOORS = [
   ground(8, 20.6, 40, 43.6, 'concrete'),
   ground(20.6, 22, 40, 43.6, 'yard'),
   ground(-38, 22, 43.6, 66, 'yard', true),
-  ground(-16, -4, 2, 14, 'hallTile'),
-  ground(-4, 5, 2, 14, 'hallTile'),
+  ground(-16, -3, 2, 14, 'hallTile'),
+  ground(-3, 5, 2, 14, 'hallTile'),
   ground(5, 10, 2, 8, 'hallTile'),
   ground(5, 15, 8, 12, 'hallTile'),
+  ground(5, 6, 12, 14, 'hallTile'),
   ground(27, 32, 2, 8, 'panel'),
   ground(22, 32, 8, 12, 'panel'),
   ground(-4, 6, 14, 32, 'service'),
@@ -191,10 +192,11 @@ export const FLOORS = [
   deck(4, 8, 2, 12, MEZZ_Y, 'hallTile', 4),
   deck(8, 15, 2, 8, MEZZ_Y, 'hallTile', 4),
   deck(8, 44, 8, 10, MEZZ_Y, 'metal', 4),
-  // 椽架在 A 厅北墙处断开：墙外走到 z=12，厅内从 z=12.6 再接
+  // 椽架在 A 厅北墙处断开：墙外走到 z=12，厅内从 z=12.6 再接。
+  // A 厅北墙退到 x=6 后，x=4–6 段的椽架一直连到 z=12，封住奖杯房东南角的顶棚。
   deck(8, 20, 10, 12, MEZZ_Y, 'metal', 4),
   deck(8, 19.4, 12.6, 14, MEZZ_Y, 'metal', 4),
-  deck(4, 6, 12.6, 14.5, MEZZ_Y, 'metal', 4),
+  deck(4, 6, 12, 14.5, MEZZ_Y, 'metal', 4),
   deck(6.6, 8, 12.6, 14.5, MEZZ_Y, 'metal', 4),
   // 匪厅梯井留空，黄房朝包点突出。吊车随南侧天桥抬高。
   deck(-4, 3.1, 14, 26.2, HUT_Y, 'roof', 4),
@@ -327,10 +329,13 @@ const SKIN = { bottom: VOID_Y, top: 8, kind: 'concrete', thick: 0.7 };
 
 // 面向东，从售货机房穿门进奖杯房，左转向北进红廊，右转向东出铁板西门。
 // 门洞、门楣、装饰共用同一组边界。axis 表示墙体延伸方向。
+// 奖杯房和售货机房整体东移 1 米，中隔墙、奖杯房通往红廊的北门和售货机房入口一起东移。
+// 大厅北墙 (z=14) 并入售货机房入口墙，整道墙从 x=-16 连续到 x=6。
+// 售货机房入口再向东移一个门宽 (3.6)，门洞从 x=-8.6 到 -5.0。
 export const RAMP_DOORS = [
-  { axis: 'x', at: 14, from: -16, to: -4, gap: [-13.2, -9.6] },
-  { axis: 'z', at: -4, from: 2.6, to: 14, gap: [9.6, 12.4] },
-  { axis: 'x', at: 8, from: -3.4, to: 9.4, gap: [-1.6, 1.2] },
+  { axis: 'x', at: 14, from: -16, to: 6, gap: [-8.6, -5] },
+  { axis: 'z', at: -3, from: 2.6, to: 14, gap: [9.6, 12.4] },
+  { axis: 'x', at: 8, from: -2.4, to: 9.4, gap: [-0.6, 2.2] },
   { axis: 'z', at: 9.4, from: 2.6, to: 8, gap: [3.6, 6.4] },
 ];
 export const RAMP_DOOR_HEIGHT = 2.8;
@@ -426,11 +431,13 @@ export const WALLS = [
   ...alongX(20.4, ...HUT_EXIT, [], { ...LOW, bottom: 3.1 }),
   ...alongZ(HUT_EAST - LOW.thick, 20.7, 26.2, [], LOW),
   ...alongX(25.9, 4.7, HUT_EAST - LOW.thick, [], LOW),
-  // 售货机房仍从匪厅北门进入。
+  // 售货机房入口开在大厅北墙上，门洞再东移一个门宽；整道墙按红廊护墙分色。
   ...RAMP_DOORS.flatMap(rampDoorWall),
-  ...alongX(14, -4, 6, [], G),
-  // 奖杯房东墙封到匪厅，红廊北墙填实原控制室凹室，不能横穿到铁板。
-  ...alongZ(5, 8.6, 14, [], G),
+  // 售货机房东移后再收窄：北墙南移到 z=6，西墙东移到 x=-10，与西厂界和原北墙之间是封闭夹层。
+  ...alongX(6, -10, -3, [], G),
+  ...alongZ(-10, 6.6, 14, [], G),
+  // 奖杯房东墙退到 A 厅西墙线 (x=6)，北段封住东侧死角；红廊北墙填实原控制室凹室，不能横穿到铁板。
+  ...alongZ(6, 8.6, 12, [], G),
   ...alongZ(15, 8, 12, [], G),
   // 铁板大厅三面围合，右侧西门通红廊，东南角通三楼下。
   ...alongZ(9.4, -16, 2.6, [], G),
@@ -438,8 +445,8 @@ export const WALLS = [
   ...alongX(-16.6, 9.4, 27.6, [], G),
   ...alongX(8, 9.4, 24, [], G),
   ...alongX(8, 24, 27.6, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
-  // A 厅北墙和东墙。东墙封住原来地狱进包点的门
-  ...alongX(12, 5, 20, [], TALL),
+  // A 厅北墙和东墙。北墙西端从 A 厅西墙 (x=6) 起，奖杯房东南角不再被截断；东墙封住原来地狱进包点的门
+  ...alongX(12, 6, 20, [], TALL),
   // 行政北侧和东侧封住，外场不能绕到售货机再进大厅；三楼下到铁板收为直廊
   ...alongX(12, 20, 32, [[24, 27.6]], G),
   ...alongX(12, 24, 27.6, [], { ...G, bottom: RAMP_DOOR_HEIGHT }),
@@ -640,9 +647,9 @@ export const ROOMS = [
   ...A_ROOMS.map(r => ({ y0: 0, y1: 3.8, ...r, connected: true })),
   { x0: 26.6, x1: 35, z0: 44.6, z1: 54.6, y0: 0, y1: 3.6, connected: true },
   { x0: 26, x1: 26.6, z0: 46, z1: 52.6, y0: 0, y1: 3.8, connected: true },
-  { x0: -15.4, x1: -4, z0: 2.6, z1: 14.6, y0: 0, y1: 4 },
-  { x0: -4, x1: 5, z0: 8, z1: 14, y0: 0, y1: 4 },
-  { x0: -3.4, x1: 10, z0: 2.6, z1: 8.6, y0: 0, y1: 4 },
+  { x0: -9.4, x1: -3, z0: 6.6, z1: 14.6, y0: 0, y1: 4 },
+  { x0: -3, x1: 6, z0: 8, z1: 14, y0: 0, y1: 4 },
+  { x0: -2.4, x1: 10, z0: 2.6, z1: 8.6, y0: 0, y1: 4 },
   { x0: 12, x1: 22, z0: -16, z1: 2, y0: -0.5, y1: 7.2, connected: true },
   { x0: 10, x1: 12, z0: -16, z1: 2, y0: 0, y1: 4, connected: true },
   { x0: 22, x1: 27, z0: -16, z1: 2, y0: 0, y1: 4, connected: true },
@@ -685,8 +692,8 @@ export const SPAWNS = {
   squeaky: { x: -2.05, y: 0, z: 28.95, yaw: Math.PI / 2, pitch: 0, label: '吱吱' },
   hut: { x: 7.72, y: HUT_FLOOR, z: 24.5, yaw: Math.PI, pitch: -0.09, label: '黄房' },
   aView: { x: 17.74, y: BRIDGE_Y, z: 16.85, yaw: -0.52, pitch: -0.97, label: '天桥' },
-  vending: { x: -9, y: 0, z: 11, yaw: Math.PI / 2, label: '售货机' },
-  trophy: { x: -0.2, y: 0, z: 11, yaw: Math.PI, label: '奖杯房' },
+  vending: { x: -6.5, y: 0, z: 11, yaw: Math.PI / 2, label: '售货机' },
+  trophy: { x: 0.8, y: 0, z: 11, yaw: Math.PI, label: '奖杯房' },
   rampWest: { x: 12, y: FLOOR_Y, z: -2, yaw: 0, label: '铁板西门' },
   a: { x: 13.6, y: 0, z: 26.6, yaw: Math.PI, label: 'A 包点' },
   ct: { x: 44.9, y: CT_Y, z: 15.6, yaw: -Math.PI / 2, label: '警家' },
@@ -727,9 +734,9 @@ export const ZONES = [
   { name: '黄房', ...MARKS.hut, y0: 0, y1: 3.9 },
   { name: '吱吱', ...MARKS.squeaky, y0: -0.5, y1: 2.4 },
   { name: 'Mini', x0: 9.2, x1: 20.6, z0: 32, z1: 41.2, y0: -0.5, y1: 2.4 },
-  { name: '售货机', x0: -16, x1: -4, z0: 2, z1: 14, y0: -0.5, y1: 1.6 },
-  { name: '奖杯房', x0: -4, x1: 5.6, z0: 8, z1: 14, y0: -0.5, y1: 1.6 },
-  { name: '铁板红廊', x0: -4, x1: 9.4, z0: 2, z1: 8, y0: -0.5, y1: 1.6 },
+  { name: '售货机', x0: -10, x1: -3, z0: 6, z1: 14, y0: -0.5, y1: 1.6 },
+  { name: '奖杯房', x0: -3, x1: 6.6, z0: 8, z1: 14, y0: -0.5, y1: 1.6 },
+  { name: '铁板红廊', x0: -3, x1: 9.4, z0: 2, z1: 8, y0: -0.5, y1: 1.6 },
   { name: '铁板西门', x0: 9.4, x1: 15, z0: -12, z1: 8, y0: -1, y1: 1.6 },
   { name: '铁板大厅', x0: 10, x1: 27, z0: -16, z1: 8, y0: -0.5, y1: 4 },
   { name: '斜坡', x0: 14, x1: 19, z0: -12, z1: -2, y0: LOWER_H - 0.5, y1: 0.3 },

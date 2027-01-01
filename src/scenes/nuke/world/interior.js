@@ -41,7 +41,7 @@ function buildTrophy(ctx) {
   if (!room) return;
   const { box, solid, kit, group } = ctx;
   // 北墙门洞东侧的独立展柜，正面朝向售货机入口。
-  const x = 3.05, z = 8.98, width = 3.05, depth = 0.72;
+  const x = 4.05, z = 8.98, width = 3.05, depth = 0.72;
   const frame = new THREE.MeshStandardMaterial({ color: 0x43545b, metalness: 0.45, roughness: 0.4 });
   const back = new THREE.MeshStandardMaterial({ color: 0x554c40, roughness: 0.9 });
   const warm = new THREE.MeshStandardMaterial({ color: 0xffe1a1, emissive: 0xffbe67, emissiveIntensity: 1.2 });
@@ -115,11 +115,13 @@ function buildRedCorridor(ctx) {
     strip(axis, a - 0.12, b + 0.12, at + 0.3, 0.74, RAMP_DOOR_HEIGHT - 0.018, RAMP_DOOR_HEIGHT + 0.14, frame);
     strip(axis, a - 0.12, b + 0.12, at + 0.3, 0.66, RAMP_DOOR_HEIGHT + 0.14, 4, kit.trim);
   }
-  panel('x', -15.4, 9.4, 2.6, 1);
-  panel('z', 2.6, 14, -15.4, 1);
-  panel('x', -3.4, 5, 14, -1);
-  panel('z', 8.6, 14, 5, -1);
-  for (const [x, z] of [[-11, 10.8], [-7, 6], [-0.2, 11], [-0.2, 5.2], [4, 5.2], [8, 5.2], [12, 5.2]]) {
+  // 售货机房北墙和西墙内侧；房间收窄后北墙在 z=6.6、西墙在 x=-9.4。
+  panel('x', -3, 9.4, 2.6, 1);
+  panel('x', -10, -3, 6.6, 1);
+  panel('z', 6.6, 14, -9.4, 1);
+  // 奖杯房东墙贴在 A 厅西墙 (x=6) 内侧，从 z=8.6 一直收到南墙。
+  panel('z', 8.6, 14, 6, -1);
+  for (const [x, z] of [[-6.2, 8.4], [-6.2, 12], [0.8, 11], [-0.2, 5.2], [4, 5.2], [8, 5.2], [12, 5.2]]) {
     box(1.56, 0.08, 0.64, frame, x, 3.95, z);
     box(1.4, 0.04, 0.5, light, x, 3.89, z);
   }
@@ -140,7 +142,7 @@ function buildRedCorridor(ctx) {
   const sign = new THREE.MeshStandardMaterial({ map: signMap });
   // 朝东看到售货机房出口，朝北看到红廊向右转的指示。
   const board = new THREE.PlaneGeometry(1.44, 0.63);
-  for (const [x, z, yaw] of [[-4.04, 8.55, -Math.PI / 2], [-0.2, 2.64, 0]]) {
+  for (const [x, z, yaw] of [[-3.04, 8.55, -Math.PI / 2], [0.8, 2.64, 0]]) {
     const marker = new THREE.Mesh(board, sign);
     marker.position.set(x, 1.77, z);
     marker.rotation.y = yaw;

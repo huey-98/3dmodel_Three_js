@@ -25,9 +25,9 @@ test('完整厂区的每个出生点都可落脚且没有卡入设备', () => {
 });
 
 test('奖杯房的展柜有实体，玻璃前方可见杯身且通往红廊的转角无阻', () => {
-  assert.ok(blockedAt(world, 3.05, 9, PERSON_R, 0));
-  assert.ok(clear([3.05, 1.34, 11], [3.05, 1.34, 9.22]), '玻璃与展台之间没有实心柜板');
-  assert.ok(!clear([3.05, 1.34, 11], [3.05, 1.34, 8.98]), '视线命中中间的奖杯');
+  assert.ok(blockedAt(world, 4.05, 9, PERSON_R, 0));
+  assert.ok(clear([4.05, 1.34, 11], [4.05, 1.34, 9.22]), '玻璃与展台之间没有实心柜板');
+  assert.ok(!clear([4.05, 1.34, 11], [4.05, 1.34, 8.98]), '视线命中中间的奖杯');
   for (let x = -5; x <= 0; x += 0.1) assert.ok(!blockedAt(world, x, 11, PERSON_R, 0));
   for (let z = 11; z >= 5; z -= 0.1) assert.ok(!blockedAt(world, -0.2, z, PERSON_R, 0));
 });
@@ -228,10 +228,10 @@ test('铁板实际合批墙面让开四道门，售货机房看不穿红廊隔�
     const ray = new THREE.Raycaster(new THREE.Vector3(x, 1.65, z), dir.normalize(), 0, distance);
     return ray.intersectObjects(opaque, false).length === 0;
   }
-  const path = [[-11.4, 18], [-11.4, 11], [-0.2, 11], [-0.2, 5], [12, 5]];
+  const path = [[-6.8, 18], [-6.8, 11], [-0.2, 11], [-0.2, 5], [12, 5]];
   for (let i = 1; i < path.length; i++) {
     assert.ok(visible(path[i - 1], path[i]) && visible(path[i], path[i - 1]), `第 ${i} 道门有遮挡`);
   }
-  assert.equal(visible([-9, 5], [12, 5]), false);
-  assert.equal(visible([-9, 11], [12, 5]), false);
+  assert.equal(visible([-8.2, 8], [12, 5]), false);
+  assert.equal(visible([-8.2, 11], [12, 5]), false);
 });
