@@ -59,7 +59,8 @@ export const SLAB = 0.6;
 export const WALL_H = 6;
 export const VOID_Y = -14.5;
 
-const SILO = { x: 2.5, z: 46.5, r: 4.1 };
+// 筒仓紧贴附房西墙 (x=9.2) 与主楼南墙西南角 (6, 32.6) 之间的转角。
+const SILO = { x: 4.9, z: 36.7, r: 4.1 };
 // 外场水塔（筒仓）顶面，高于低屋面，顶部不设排气塔。
 export const SILO_TOP = 12;
 export const MINI_EAST_DOOR = [32.8, 39.8];
