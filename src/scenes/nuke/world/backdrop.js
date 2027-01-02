@@ -109,7 +109,8 @@ export function buildBackdrop(ctx) {
   const cladding = roundCladding(0xf3eee3);
   const plant = new THREE.MeshBasicMaterial({ color: 0x7d90a2, fog: true });
   const plantDark = new THREE.MeshBasicMaterial({ color: 0x6a7d90, fog: true });
-  addTower(group, mat, -36, -14, 51.5, 18);
+  // 西塔底缘在北界墙 (z=2) 以北，塔基不伸进填平后的匪家院子。
+  addTower(group, mat, -36, -20, 51.5, 18);
   // 东塔底边让开铁板北墙 (z=-16.6)。
   addTower(group, mat, 33, -28, 54, 13);
   const hallMid = (A_WEST + 19.4) / 2;
