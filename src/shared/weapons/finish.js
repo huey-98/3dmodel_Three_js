@@ -86,6 +86,78 @@ export function suppressor(parent, body, trim, edge, y, start, end, r) {
   collar(parent, trim, r * 0.52, 1, y, end);
 }
 
+// 圆柱周向贴图：UV 的 u 绕圆周，v 沿轴向；配合 collar 旋转后画布顶边朝枪口 +Z。
+// u=0.25 为 +X 侧面，u=0.75 为 -X 侧面，drawSide 内以毫米为单位正常左右绘制。
+export function cylinderWrapMaterial(textures, { r, length, base, drawBase, drawSide, roughness = 0.34, metalness = 0.16 }) {
+  const scale = 5;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(2 * Math.PI * r * scale);
+  canvas.height = Math.round(length * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (drawBase) drawBase(ctx, canvas.width, canvas.height, scale);
+  if (drawSide) {
+    for (const [u, angle] of [[0.25, Math.PI / 2], [0.75, -Math.PI / 2]]) {
+      ctx.save();
+      ctx.translate(canvas.width * u, canvas.height / 2);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+      drawSide(ctx);
+      ctx.restore();
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  textures.push(map);
+  return new THREE.MeshStandardMaterial({ map, roughness, metalness });
+}
+
+// 平面印花贴片：透明底图案，双面各贴一张，共用一份材质以便合批。
+export function decalPlanes(parent, textures, w, h, x, y, z, draw, ink = '#1e2329', rx = 0) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = Math.max(64, Math.round(512 * h / w));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+  draw(ctx, canvas.width, canvas.height);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  textures.push(map);
+  const material = new THREE.MeshStandardMaterial({ map, alphaTest: 0.3, roughness: 0.42, metalness: 0.08 });
+  for (const side of [-1, 1]) {
+    const geo = new THREE.PlaneGeometry(w / 1000, h / 1000);
+    const mesh = mount(parent, geo, material, side * x, y, z);
+    mesh.rotation.x = rx;
+    mesh.rotation.y = side * Math.PI / 2;
+  }
+  return material;
+}
+
+export function drawHeart(ctx, x, y, size, fill = true) {
+  ctx.beginPath();
+  ctx.moveTo(x, y + size * 0.32);
+  ctx.bezierCurveTo(x - size * 0.55, y - size * 0.12, x - size * 0.52, y - size * 0.55, x, y - size * 0.24);
+  ctx.bezierCurveTo(x + size * 0.52, y - size * 0.55, x + size * 0.55, y - size * 0.12, x, y + size * 0.32);
+  if (fill) ctx.fill();
+  else ctx.lineWidth = size * 0.08, ctx.stroke();
+}
+
+export function drawCross(ctx, cx, cy, arm, width) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.fillRect(-arm, -width / 2, arm * 2, width);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // 握把侧板用同一张菱形压纹贴图，底板跟随弹匣退出。
 export function pistolGrip(frame, mag, textures, polymer, trim, heavy = false) {
   const canvas = document.createElement('canvas');
@@ -127,55 +199,3 @@ export function pistolGrip(frame, mag, textures, polymer, trim, heavy = false) {
   mag.rotation.x = 0.2;
 }
 
-export function pistolDetails(id, frame, slide, textures, { dark, edge }) {
-  const heavy = id === 'deagle', compact = id === 'glock';
-  const top = heavy ? 74.5 : compact ? 69.5 : 63;
-  const side = heavy ? 22.5 : compact ? 17.5 : 16;
-  const front = heavy ? 190 : compact ? 130 : 150;
-  const rear = compact || heavy ? -60 : -50;
-  const black = new THREE.MeshStandardMaterial({ color: 0x191f28, roughness: 0.48, metalness: 0.42 });
-  const mark = new THREE.MeshStandardMaterial({ color: compact ? 0xd3f4cd : 0xffe6ac, roughness: 0.45 });
-  // 照门缺口、准星和背板都跟随套筒。
-  const notch = rear + 14;
-  block(slide, black, 29, 4, 17, 0, top + 1, notch, 1);
-  for (const sign of [-1, 1]) {
-    block(slide, black, 9, 8, 13, sign * 9, top + 6, notch - 1, 1.3);
-    if (compact) block(slide, mark, 1.7, 5, 0.6, sign * 5.7, top + 5, notch - 7.6);
-    else {
-      const dot = collar(slide, mark, 1.55, 0.8, top + 6, notch - 7.6, 12);
-      dot.position.x = sign * 0.0087;
-    }
-  }
-  if (compact) block(slide, mark, 13, 1.7, 0.6, 0, top + 2.4, notch - 8.6);
-  block(slide, black, 6, 10, 12, 0, top + 4, front - 16, 1);
-  collar(slide, mark, 1.6, 0.8, top + 6, front - 22, 12);
-  block(slide, dark, 23, 22, 3, 0, top - 16, rear, 2);
-  block(slide, black, 19, 17, 2, 0, top - 16, rear - 1.5, 1.5);
-  if (compact) {
-    for (let i = 0; i < 4; i++) block(slide, dark, 15, 1.4, 1, 0, top - 21 + 3 * i, rear - 2.5);
-  } else {
-    block(frame, black, 12, 23, 13, 0, top - 24, rear - 6, 3).rotation.x = -0.19;
-    for (let i = 0; i < 4; i++) block(frame, dark, 11, 1, 2, 0, top - 23 + 2.6 * i, rear - 12 - i * 0.47);
-  }
-  // 枪膛窗口、侧面斜纹、挂机杆和轴销。
-  block(slide, black, 23, 2, 47, -2, top, 23, 1);
-  block(slide, heavy ? dark : edge, 20, 2, 39, -2, top + 0.5, 21, 1);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < (heavy ? 8 : 6); i++) {
-      block(slide, black, 1.5, 21, 2.6, s * side, top - 19, rear + 8 + i * 5, compact ? 0 : 0.6)
-        .rotation.x = compact ? 0 : -0.24;
-    }
-    block(frame, black, 3, 6, 33, s * (side - 1), 24, -4, 1.3);
-    for (let i = 0; i < 4; i++) block(frame, dark, 1.4, 5, 1.3, s * (side + 0.6), 24, -17 + 3 * i);
-    stud(frame, dark, 3, 2, s * (side - 1), 12, 9);
-    stud(frame, black, 1.55, 2.4, s * (side - 1), 12, 9, 6);
-  }
-  if (heavy) {
-    for (let i = 0; i < 8; i++) block(slide, edge, 25, 4, 7, 0, top + 1, 57 + i * 14, 1);
-    for (let i = 0; i < 4; i++) block(frame, dark, 42, 3, 3, 0, 7, 132 + i * 12);
-    stud(slide, black, 6, 48, 0, 52, -6);
-    stud(slide, edge, 3, 49, 0, 52, -6, 6);
-  }
-  stamp(slide, textures, heavy ? 'EAGLE   .50' : compact ? '18   AUTO' : 'USP   .45', side + 0.15,
-    top - 17, heavy ? 104 : 84, heavy ? 68 : 53, compact ? '#e0e1d9' : '#384454');
-}

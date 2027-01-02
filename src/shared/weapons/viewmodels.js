@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 import { viewMesh, remember, leatherMap, clothMap } from './resources.js';
-import { block, collar, pistolDetails, pistolGrip, stamp, stud, suppressor } from './finish.js';
+import { block, collar, cylinderWrapMaterial, decalPlanes, drawCross, drawHeart, pistolGrip, stamp, stud } from './finish.js';
 import { buildHand, pointHand, addArm, buildRifleHands } from './hands.js';
 import { karambitBladeGeo, karambitSpineGeo, karambitEdgeGeo, karambitHandleGeo, karambitRingCenter } from './knifeMotion.js';
 import { RIFLE_MUZZLE_Z, PISTOL_MUZZLE_Z, KNIFE_SCALE } from './constants.js';
@@ -14,20 +14,11 @@ export function createWeaponViews({ scene }) {
   const textures = [];
 
   const gunMetal = new THREE.MeshStandardMaterial({ color: 0x4f5b6a, metalness: 0.57, roughness: 0.32 });
-  const slideMetal = new THREE.MeshStandardMaterial({ color: 0xc5ccd4, metalness: 0.72, roughness: 0.26 });
   const gunDark = new THREE.MeshStandardMaterial({ color: 0x252c36, metalness: 0.46, roughness: 0.46 });
   const polymer = new THREE.MeshStandardMaterial({ color: 0x24282e, metalness: 0.08, roughness: 0.62 });
-  const bodyGray = new THREE.MeshStandardMaterial({ color: 0x56616c, metalness: 0.32, roughness: 0.68 });
-  const skinOrange = new THREE.MeshStandardMaterial({ color: 0xff6600, metalness: 0.42, roughness: 0.38 });
-  const emblemRed = new THREE.MeshStandardMaterial({
-    color: 0xc41e24,
-    metalness: 0.2,
-    roughness: 0.5,
-    emissive: 0x8a1018,
-    emissiveIntensity: 0.28,
-  });
+  const pearl = new THREE.MeshStandardMaterial({ color: 0xeceee8, metalness: 0.16, roughness: 0.34 });
+  const pearlShade = new THREE.MeshStandardMaterial({ color: 0xd6dad3, metalness: 0.18, roughness: 0.4 });
   const blued = new THREE.MeshStandardMaterial({ color: 0x2a3140, metalness: 0.8, roughness: 0.34 });
-  const magSteel = new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.62, roughness: 0.38 });
   const bladeSteel = new THREE.MeshStandardMaterial({ color: 0x899aaf, metalness: 0.65, roughness: 0.36 });
   const bladeEdge = new THREE.MeshStandardMaterial({ color: 0xeef2f6, metalness: 0.35, roughness: 0.2 });
   const leather = new THREE.MeshStandardMaterial({ map: leatherMap, roughness: 0.52, metalness: 0.04 });
@@ -50,57 +41,74 @@ export function createWeaponViews({ scene }) {
     return mesh;
   };
 
-  // M4A1-S 造型：提把、消音器，枪管/缓冲管/扳机/拉机柄为橙色。+Z 朝枪口。
-  // 后托贴腮板与缓冲管共用机匣的合批，托底保留橡胶防滑齿。
-  collar(rifleView, skinOrange, 12, 135, 24, -185);
-  for (const z of [-145, -206]) collar(rifleView, gunMetal, 15, 9, 24, z);
+  // M4A1-S 印花集：珍珠白机匣/圆护木/弹匣/长消音器配黑色几何印花，枪管、三角准星、缓冲管、后托与握把为黑色。+Z 朝枪口。
+  collar(rifleView, gunDark, 12, 135, 24, -185);
+  for (const z of [-145, -206]) collar(rifleView, pearlShade, 14, 8, 24, z);
   block(rifleView, polymer, 42, 49, 123, 0, 35, -258, 8);
   block(rifleView, gunDark, 45, 92, 15, 0, 7, -322, 5);
   block(rifleView, polymer, 29, 23, 108, 0, -4, -267, 5).rotation.x = -0.46;
   for (const side of [-1, 1]) {
-    block(rifleView, gunMetal, 2, 12, 79, side * 21, 34, -258, 1);
-    block(rifleView, gunDark, 2, 6, 70, side * 22, 34, -258, 1);
-    stud(rifleView, magSteel, 4, 3, side * 21, 34, -210);
+    block(rifleView, gunMetal, 2, 10, 76, side * 21, 34, -258, 1);
+    block(rifleView, gunDark, 2, 5, 68, side * 22, 34, -258, 1);
+    stud(rifleView, gunMetal, 4, 3, side * 21, 34, -210);
   }
   for (let i = 0; i < 8; i++) block(rifleView, polymer, 37, 5, 4, 0, -28 + 10 * i, -330);
-  block(rifleView, bodyGray, 46, 56, 190, 0, 12, -40, 4);
-  block(rifleView, bodyGray, 42, 34, 200, 0, 50, -30, 5);
-  block(rifleView, bodyGray, 46, 52, 100, 0, 22, 90, 3);
-  block(rifleView, gunMetal, 50, 8, 100, 0, -3, 90, 2);
-  stamp(rifleView, textures, 'M4A1    5.56', 23.3, 17, 91, 63);
+  block(rifleView, pearl, 46, 56, 190, 0, 12, -40, 4);
+  block(rifleView, pearl, 42, 34, 200, 0, 50, -30, 5);
+  block(rifleView, pearl, 46, 52, 100, 0, 22, 90, 3);
+  block(rifleView, pearlShade, 48, 7, 100, 0, -3, 90, 2);
+  stamp(rifleView, textures, 'M4A1-S   5.56', 23.2, 14, -92, 64, '#23272d');
   for (const side of [-1, 1]) {
-    block(rifleView, gunDark, 2, 19, 80, side * 21, 51, -35, 1);
-    block(rifleView, gunMetal, 3, 13, 70, side * 21, 51, -34, 1);
-    block(rifleView, magSteel, 1, 2, 65, side * 22.7, 55, -34);
-    stud(rifleView, gunMetal, 9, 3, side * 23, 10, -69);
-    stud(rifleView, gunDark, 4, 4, side * 23, 10, -69, 6);
-    block(rifleView, skinOrange, 4, 5, 24, side * 25, 13, -80, 1).rotation.x = 0.25;
+    block(rifleView, pearlShade, 2, 15, 76, side * 21, 51, -35, 1);
+    block(rifleView, pearl, 3, 11, 64, side * 21, 51, -34, 1);
+    block(rifleView, pearlShade, 1, 2, 60, side * 22.7, 54, -34);
+    stud(rifleView, gunDark, 8, 3, side * 23, 10, -69);
+    stud(rifleView, gunDark, 3.6, 4, side * 23, 10, -69, 6);
+    block(rifleView, gunDark, 4, 4, 22, side * 25, 13, -80, 1).rotation.x = 0.25;
   }
   part(rifleView, new THREE.BoxGeometry(0.006, 0.022, 0.05), gunDark, -0.024, 0.048, 0.02);
   part(rifleView, new THREE.BoxGeometry(0.008, 0.014, 0.034), gunMetal, -0.026, 0.052, -0.04);
-  part(rifleView, new THREE.BoxGeometry(0.008, 0.01, 0.018), skinOrange, 0.026, 0.004, -0.04);
+  part(rifleView, new THREE.BoxGeometry(0.008, 0.01, 0.018), gunDark, 0.026, 0.004, -0.04);
   part(rifleView, new THREE.BoxGeometry(0.004, 0.008, 0.17), gunMetal, 0.023, 0.035, -0.037);
   for (const z of [-0.096, 0.035]) axle(rifleView, 0.004, 0.05, blued, 0, 0.017, z);
   part(rifleView, new THREE.BoxGeometry(0.004, 0.014, 0.026), gunDark, -0.026, -0.002, 0.045);
-  // 近镜头下让提把中间透出背景，避免右下轮廓读成一整块实心方盒。
-  block(rifleView, bodyGray, 34, 55, 19, 0, 91, -108, 3).rotation.x = -0.22;
-  block(rifleView, bodyGray, 34, 55, 19, 0, 91, 14, 3).rotation.x = 0.22;
-  block(rifleView, bodyGray, 34, 13, 151, 0, 119, -47, 3);
-  block(rifleView, gunDark, 14, 2, 134, 0, 125, -45, 1);
+  // 提把（顶部轨道）：加长到 184mm（原 151mm），高度从 125.5mm 降到 103.5mm，中段保持镂空。
+  block(rifleView, pearl, 30, 33, 18, 0, 80, -112, 2.5).rotation.x = -0.14;
+  block(rifleView, pearl, 30, 33, 18, 0, 80, 32, 2.5).rotation.x = 0.14;
+  block(rifleView, pearl, 30, 11, 184, 0, 98, -40, 2.5);
+  block(rifleView, pearlShade, 12, 2, 170, 0, 104, -38, 1);
   for (const s of [-1, 1]) {
-    block(rifleView, gunMetal, 6, 12, 141, 12 * s, 126, -46, 2);
-    block(rifleView, gunMetal, 6, 19, 31, 12 * s, 132, -103, 2);
-    stud(rifleView, gunDark, 13, 7, s * 19, 103, -107, 24);
-    stud(rifleView, magSteel, 10, 4, s * 22, 103, -107, 16);
-    stud(rifleView, gunDark, 5, 5, s * 22, 103, -107, 6);
-    for (let j = 0; j < 10; j++) {
-      const angle = j * Math.PI / 5;
-      block(rifleView, polymer, 6, 2, 3.5, s * 19, 103 + 13 * Math.cos(angle), -107 + 13 * Math.sin(angle)).rotation.x = angle;
+    block(rifleView, pearlShade, 4, 8, 172, 11 * s, 101, -38, 1.5);
+    block(rifleView, pearl, 5, 14, 26, 11 * s, 97, -110, 2);
+    stud(rifleView, gunDark, 11, 6, s * 18, 81, -108, 24);
+    stud(rifleView, pearlShade, 8, 4, s * 21, 81, -108, 16);
+    stud(rifleView, gunDark, 4, 5, s * 21, 81, -108, 6);
+    for (let j = 0; j < 12; j++) {
+      const angle = j * Math.PI / 6;
+      block(rifleView, gunDark, 5, 1.8, 2.8, s * 18, 81 + 11 * Math.cos(angle), -108 + 11 * Math.sin(angle)).rotation.x = angle;
     }
-    block(rifleView, skinOrange, 1, 3, 55, s * 17, 119, -10);
-    stud(rifleView, emblemRed, 6, 3, s * 17, 96, 14);
   }
-  part(rifleView, new THREE.TorusGeometry(0.007, 0.0025, 8, 24), gunDark, 0, 0.134, -0.101);
+  part(rifleView, new THREE.TorusGeometry(0.0052, 0.0018, 8, 24), gunDark, 0, 0.099, -0.106);
+  decalPlanes(rifleView, textures, 52, 26, 23.3, 29, 96, (ctx, w, h) => {
+    ctx.font = '900 168px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('XX', w / 2, h * 0.52, w * 0.9);
+  });
+  decalPlanes(rifleView, textures, 56, 32, 23.3, 9, 6, (ctx, w, h) => {
+    drawHeart(ctx, w * 0.2, h * 0.52, h * 0.56);
+    drawCross(ctx, w * 0.41, h * 0.3, h * 0.12, h * 0.06);
+    for (let i = 0; i < 16; i++) {
+      if (i % 3 === 1) continue;
+      ctx.fillRect(w * 0.52 + i * w * 0.026, h * 0.2, w * (i % 4 === 0 ? 0.014 : 0.007), h * 0.56);
+    }
+    ctx.fillRect(w * 0.52, h * 0.82, w * 0.4, h * 0.04);
+  });
+  decalPlanes(rifleView, textures, 70, 13, 21.2, 53, -30, (ctx, w, h) => {
+    for (let i = 0; i < 4; i++) ctx.fillRect(w * 0.06, h * (0.18 + i * 0.2), w * (0.34 + i * 0.05), h * 0.08);
+    drawCross(ctx, w * 0.6, h * 0.5, h * 0.28, h * 0.12);
+    for (let i = 0; i < 8; i++) ctx.fillRect(w * (0.7 + i * 0.032), h * 0.2, w * 0.014, h * 0.6);
+  });
   part(rifleView, new THREE.BoxGeometry(0.032, 0.092, 0.038), polymer, 0, -0.058, -0.1, 0.28);
   for (const y of [-0.038, -0.052, -0.066]) {
     part(rifleView, new THREE.BoxGeometry(0.006, 0.006, 0.034), gunDark, 0.017, y, -0.092);
@@ -111,14 +119,14 @@ export function createWeaponViews({ scene }) {
   rifleBolt.position.set(0, 0.073, -0.06);
   rifleView.add(rifleBolt);
   remember(rifleBolt);
-  part(rifleBolt, new THREE.BoxGeometry(0.012, 0.008, 0.034), skinOrange, 0, 0, 0);
-  part(rifleBolt, new THREE.BoxGeometry(0.022, 0.012, 0.014), skinOrange, 0, 0.006, -0.012);
+  part(rifleBolt, new THREE.BoxGeometry(0.012, 0.008, 0.034), gunDark, 0, 0, 0);
+  part(rifleBolt, new THREE.BoxGeometry(0.022, 0.012, 0.014), gunDark, 0, 0.006, -0.012);
   const rifleTrigger = new THREE.Group();
   rifleTrigger.position.set(0, -0.012, -0.036);
   part(rifleView, new THREE.BoxGeometry(0.014, 0.006, 0.09), polymer, 0, -0.043, -0.036);
   part(rifleView, new THREE.BoxGeometry(0.014, 0.034, 0.006), polymer, 0, -0.028, 0.008);
   rifleView.add(rifleTrigger);
-  part(rifleTrigger, new THREE.BoxGeometry(0.008, 0.028, 0.01), skinOrange, 0, -0.01, 0);
+  part(rifleTrigger, new THREE.BoxGeometry(0.008, 0.028, 0.01), gunDark, 0, -0.01, 0);
   const rifleMag = new THREE.Group();
   rifleMag.position.set(0, -0.004, 0.07);
   rifleView.add(rifleMag);
@@ -134,53 +142,152 @@ export function createWeaponViews({ scene }) {
     bevelThickness: 0.0015, bevelSegments: 2, curveSegments: 12 });
   shell.rotateY(Math.PI / 2);
   shell.translate(-0.014, 0, 0);
-  rifleMag.add(viewMesh(shell, magSteel));
+  rifleMag.add(viewMesh(shell, pearl));
   for (const side of [-1, 1]) {
-    for (const z of [-0.015, 0.003, 0.021]) {
-      const line = new THREE.QuadraticBezierCurve3(new THREE.Vector3(side * 0.0155, -0.01, z),
-        new THREE.Vector3(side * 0.0155, -0.078, z + 0.01),
-        new THREE.Vector3(side * 0.0155, -0.14 + z * 0.24, z + 0.033));
-      rifleMag.add(viewMesh(new THREE.TubeGeometry(line, 12, 0.0022, 8), gunDark));
+    for (let i = -2; i <= 2; i++) {
+      const z0 = 0.022 + i * 0.0075;
+      const line = new THREE.QuadraticBezierCurve3(new THREE.Vector3(side * 0.0148, -0.014, z0),
+        new THREE.Vector3(side * 0.0148, -0.078, z0 + 0.004),
+        new THREE.Vector3(side * 0.0148, -0.138, z0 + 0.02));
+      rifleMag.add(viewMesh(new THREE.TubeGeometry(line, 10, 0.0007, 6), pearlShade));
     }
   }
-  block(rifleMag, gunMetal, 36, 9, 72, 0, -152, 41, 2).rotation.x = -0.25;
-  part(rifleView, new THREE.BoxGeometry(0.012, 0.052, 0.014), gunMetal, 0, 0.02, 0.138);
-  block(rifleView, polymer, 54, 52, 257, 0, 23, 259, 7);
-  block(rifleView, gunMetal, 32, 26, 312, 0, 59, 272, 3);
-  for (let i = 0; i < 25; i++) block(rifleView, magSteel, 37, 6, 7, 0, 74, 117 + i * 12);
-  for (const s of [-1, 1]) {
-    block(rifleView, gunMetal, 6, 27, 234, s * 26, 23, 257, 2);
-    for (let i = 0; i < 10; i++) {
-      block(rifleView, gunDark, 2, 14, 16, s * 29, 23, 159 + 22 * i, 1);
-      block(rifleView, gunDark, 2, 9, 15, s * 16, 59, 159 + 22 * i, 1);
-    }
-    for (const z of [146, 365]) stud(rifleView, magSteel, 3, 4, s * 29, 23, z, 6);
-  }
-  collar(rifleView, gunMetal, 14, 272, 32, 514);
-  for (const z of [394, 427, 589, 622]) collar(rifleView, skinOrange, 15, 8, 32, z);
-  block(rifleView, gunMetal, 32, 47, 26, 0, 47, 436, 3);
-  block(rifleView, gunMetal, 14, 60, 12, 0, 87, 437, 2);
-  block(rifleView, gunMetal, 12, 90, 10, 0, 78, 471, 1).rotation.x = -0.74;
-  for (const s of [-1, 1]) block(rifleView, gunDark, 5, 23, 15, s * 10, 121, 437, 1);
-  block(rifleView, magSteel, 23, 7, 15, 0, 111, 437, 1);
-  block(rifleView, gunDark, 3, 18, 5, 0, 121, 437);
-  suppressor(rifleView, gunMetal, gunDark, skinOrange, 32, 642, RIFLE_MUZZLE_Z * 1000, 19);
+  decalPlanes(rifleMag, textures, 40, 110, 15.7, -80, 30, (ctx, w, h) => {
+    for (let i = 0; i < 5; i++) ctx.fillRect(w * (0.16 + i * 0.05), h * 0.08, w * 0.018, h * 0.8);
+    drawHeart(ctx, w * 0.68, h * 0.24, h * 0.12);
+    for (let i = 0; i < 8; i++) ctx.fillRect(w * (0.56 + i * 0.045), h * 0.48, w * 0.018, h * (i % 2 ? 0.12 : 0.24));
+    ctx.fillRect(w * 0.56, h * 0.84, w * 0.34, h * 0.02);
+  });
+  block(rifleMag, pearlShade, 36, 9, 72, 0, -152, 41, 2).rotation.x = -0.25;
+  part(rifleView, new THREE.BoxGeometry(0.012, 0.052, 0.014), pearlShade, 0, 0.02, 0.138);
+
+  // 白色圆肋护木（无高顶导轨），表面周向贴图直接画出散热槽与小型印花。
+  const handguardLength = 256;
+  const handguardMat = cylinderWrapMaterial(textures, {
+    r: 27.5, length: handguardLength, base: '#eceee8', roughness: 0.36, metalness: 0.14,
+    drawBase: (ctx, w, h, s) => {
+      ctx.fillStyle = '#d1d6ce';
+      for (let i = 1; i < 10; i++) ctx.fillRect(0, (h / 10) * i - s, w, s * 1.7);
+    },
+    drawSide: (ctx) => {
+      for (const cx of [-56, 62]) {
+        ctx.fillStyle = '#2a3036';
+        for (let gx = -1; gx <= 1; gx++) for (let gy = -1; gy <= 1; gy++) {
+          if (Math.abs(gx) + Math.abs(gy) === 2) continue;
+          ctx.fillRect(cx + gx * 3.2 - 1.2, -6 + gy * 3.2 - 1.2, 2.4, 2.4);
+        }
+      }
+    },
+  });
+  collar(rifleView, handguardMat, 27.5, handguardLength, 30, 268, 40);
+  collar(rifleView, pearlShade, 28.4, 11, 30, 141, 32);
+  collar(rifleView, pearlShade, 28.4, 10, 30, 392, 32);
+
+  // 黑色外露枪管与 A 字三角准星，长白色消音器从准星前方一直延伸到枪口。
+  collar(rifleView, gunDark, 11, 130, 32, 456, 24);
+  const sightShape = new THREE.Shape();
+  sightShape.moveTo(-20, 0); sightShape.lineTo(20, 0); sightShape.lineTo(0, 58); sightShape.closePath();
+  const sightHole = new THREE.Path();
+  sightHole.moveTo(-9.5, 8); sightHole.lineTo(9.5, 8); sightHole.lineTo(0, 37); sightHole.closePath();
+  sightShape.holes.push(sightHole);
+  const sightGeo = new THREE.ExtrudeGeometry(sightShape, { depth: 12, bevelEnabled: false });
+  sightGeo.translate(0, 0, -6);
+  sightGeo.rotateY(Math.PI / 2);
+  sightGeo.scale(0.001, 0.001, 0.001);
+  part(rifleView, sightGeo, gunDark, 0, 0.034, 0.422);
+  block(rifleView, gunDark, 6, 12, 6, 0, 95, 422, 1);
+  block(rifleView, gunDark, 24, 9, 26, 0, 38, 422, 2);
+  stud(rifleView, pearlShade, 3, 26, 0, 46, 422, 12);
+
+  const suppressorStart = 520;
+  const suppressorEnd = RIFLE_MUZZLE_Z * 1000;
+  const suppressorLength = suppressorEnd - suppressorStart;
+  const suppressorMat = cylinderWrapMaterial(textures, {
+    r: 21, length: suppressorLength, base: '#eff1eb', roughness: 0.3, metalness: 0.18,
+    drawSide: (ctx) => {
+      ctx.strokeStyle = '#23282e';
+      ctx.lineWidth = 1.4;
+      drawHeart(ctx, 124, -2, 18, false);
+      for (const x of [88, 95, 102]) {
+        ctx.beginPath();
+        ctx.moveTo(x, -10);
+        ctx.lineTo(x + 12, 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#23282e';
+      ctx.fillRect(-150, 12.5, 285, 1.1);
+      ctx.strokeRect(-124, -7, 14, 14);
+      ctx.fillRect(-119.5, -2.5, 5, 5);
+      drawCross(ctx, -92, 0, 6, 2.2);
+    },
+  });
+  collar(rifleView, suppressorMat, 21, suppressorLength, 32, (suppressorStart + suppressorEnd) / 2, 48);
+  collar(rifleView, gunDark, 21.4, 13, 32, suppressorStart + 6.5, 40);
+  collar(rifleView, gunDark, 18, 16, 32, suppressorStart - 6, 32);
+  collar(rifleView, pearlShade, 21.1, 5, 32, suppressorEnd - 2.5, 40);
+  collar(rifleView, gunDark, 7.5, 1.5, 32, suppressorEnd - 0.5, 24);
   const rifleMuzzle = new THREE.Object3D();
   rifleMuzzle.position.set(0, 0.032, RIFLE_MUZZLE_Z);
   rifleView.add(rifleMuzzle);
   const rifleHands = buildRifleHands(rifleView, leather, cloth, sleeve, 0.282);
 
+  // USP-S 印花集：珍珠白套筒与长消音器配黑色 XX / 条形码印花，黑色护圈与握把，握把底部一圈白色弹匣底板。
   const pistolSlide = remember(new THREE.Group());
   pistolView.add(pistolSlide);
-  block(pistolSlide, slideMetal, 32, 36, 200, 0, 45, 50, 3.5);
-  block(pistolSlide, gunMetal, 33, 4, 191, 0, 31, 50, 1);
-  pistolDetails('pistol', pistolView, pistolSlide, textures, { dark: gunMetal, edge: blued });
-  suppressor(pistolView, slideMetal, gunDark, gunMetal, 41, 150, PISTOL_MUZZLE_Z * 1000, 17.5);
+  block(pistolSlide, pearl, 32, 36, 200, 0, 45, 50, 3.5);
+  block(pistolSlide, gunDark, 32.4, 2.4, 190, 0, 28, 50, 0.8);
+  for (let i = 0; i < 10; i++) {
+    for (const side of [-1, 1]) {
+      const serr = block(pistolSlide, gunDark, 1.2, 24, 1.7, side * 16.02, 45, -44 + i * 4.4);
+      serr.rotation.z = side * 0.14;
+    }
+  }
+  block(pistolSlide, gunDark, 22, 4, 12, 0, 64.5, -38, 1);
+  for (const side of [-1, 1]) block(pistolSlide, gunDark, 6, 7, 10, side * 7, 68, -38, 1);
+  block(pistolSlide, gunDark, 4, 4.5, 8, 0, 65, 138, 0.8);
+  block(pistolSlide, gunDark, 5, 7, 10, 0, 58, -52, 1.5).rotation.x = -0.4;
+  decalPlanes(pistolSlide, textures, 46, 24, 16.15, 46, 108, (ctx, w, h) => {
+    ctx.font = '900 156px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('XX', w * 0.4, h * 0.52, w * 0.62);
+    drawCross(ctx, w * 0.82, h * 0.5, h * 0.2, h * 0.08);
+  });
+  decalPlanes(pistolSlide, textures, 50, 18, 16.15, 47, 56, (ctx, w, h) => {
+    for (let i = 0; i < 14; i++) {
+      if (i % 3 === 1) continue;
+      ctx.fillRect(w * (0.05 + i * 0.024), h * 0.16, w * (i % 4 === 0 ? 0.012 : 0.006), h * 0.44);
+    }
+    for (let i = 0; i < 3; i++) ctx.fillRect(w * 0.46, h * (0.22 + i * 0.16), w * (0.38 - i * 0.06), h * 0.06);
+    drawHeart(ctx, w * 0.5, h * 0.76, h * 0.22);
+    drawCross(ctx, w * 0.88, h * 0.78, h * 0.13, h * 0.05);
+  });
+  const uspSupStart = 146;
+  const uspSupEnd = PISTOL_MUZZLE_Z * 1000;
+  const uspSupLength = uspSupEnd - uspSupStart;
+  const uspSupMat = cylinderWrapMaterial(textures, {
+    r: 19.5, length: uspSupLength, base: '#eff1eb', roughness: 0.36, metalness: 0.14,
+    drawBase: (ctx, w, h, s) => {
+      ctx.fillStyle = '#dde1d8';
+      ctx.fillRect(0, h * 0.36, w, s * 0.8);
+    },
+    drawSide: (ctx) => {
+      ctx.strokeStyle = '#b6bcb3';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(102, -3, 6, 6);
+      ctx.fillStyle = '#aeb4ab';
+      for (let i = 0; i < 6; i++) ctx.fillRect(-108 + i * 2.4, -2, 1, 4);
+    },
+  });
+  collar(pistolView, uspSupMat, 19.5, uspSupLength, 41, (uspSupStart + uspSupEnd) / 2, 44);
+  collar(pistolView, gunDark, 18.2, 12, 41, uspSupStart + 2, 36);
+  collar(pistolView, pearlShade, 19.6, 4, 41, uspSupEnd - 2, 40);
+  collar(pistolView, gunDark, 7, 1.5, 41, uspSupEnd - 0.4, 24);
   part(pistolView, new THREE.BoxGeometry(0.014, 0.006, 0.061), polymer, 0, -0.029, 0.017);
   part(pistolView, new THREE.BoxGeometry(0.014, 0.034, 0.006), polymer, 0, -0.014, 0.046);
-  block(pistolView, polymer, 30, 30, 205, 0, 14, 42, 3);
-  block(pistolView, gunMetal, 27, 6, 78, 0, 1, 100, 1.5);
-  for (let i = 0; i < 6; i++) block(pistolView, gunDark, 29, 5, 5, 0, -3, 69 + 12 * i);
+  block(pistolView, pearl, 30, 11, 196, 0, 23, 48, 2);
+  block(pistolView, polymer, 30, 14, 184, 0, 10, 54, 2);
+  block(pistolView, gunMetal, 27, 4, 78, 0, 3, 100, 1.5);
   const pistolTrigger = new THREE.Group();
   pistolTrigger.position.set(0, 0.0, 0.02);
   pistolView.add(pistolTrigger);
@@ -189,7 +296,16 @@ export function createWeaponViews({ scene }) {
   pistolMag.position.set(0, -0.062, -0.033);
   pistolView.add(pistolMag);
   remember(pistolMag);
-  pistolGrip(pistolView, pistolMag, textures, polymer, magSteel);
+  pistolGrip(pistolView, pistolMag, textures, polymer, gunDark);
+  block(pistolMag, pearl, 37, 8, 52, 0, -49, 0, 2);
+  decalPlanes(pistolView, textures, 25, 58, 17.85, -55, -32, (ctx, w, h) => {
+    ctx.fillRect(w * 0.1, h * 0.08, w * 0.8, h * 0.07);
+    for (let i = 0; i < 4; i++) ctx.fillRect(w * (0.14 + i * 0.19), h * 0.18, w * 0.12, h * 0.035);
+    for (let i = 0; i < 3; i++) ctx.fillRect(w * (0.14 + i * 0.25), h * 0.8, w * 0.16, h * 0.035);
+    ctx.font = 'bold 52px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('45', w * 0.5, h * 0.34);
+  }, '#e8ebe4', 0.2);
   const pistolMuzzle = new THREE.Object3D();
   pistolMuzzle.position.set(0, 0.04, PISTOL_MUZZLE_Z);
   pistolView.add(pistolMuzzle);

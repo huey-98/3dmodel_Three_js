@@ -31,12 +31,12 @@ const CSS = `
 .weapon-picker__top { display:flex;align-items:center;justify-content:space-between;gap:8px; }
 .weapon-picker__key { display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border:1px solid #ffffff38;color:#e7e1d2;font-size:12px;font-weight:bold; }
 .weapon-picker__status { font-size:10px;color:#e0c087;letter-spacing:1px; }
-.weapon-picker canvas.weapon-picker__icon { position:static !important;display:block !important;width:100% !important;max-width:220px !important;height:clamp(50px,9vh,76px) !important;max-height:none !important;margin:0 auto !important;object-fit:contain;transform:none !important;opacity:.95; }
+.weapon-picker canvas.weapon-picker__icon { position:static !important;display:block !important;width:100% !important;max-width:250px !important;height:clamp(64px,10.5vh,88px) !important;max-height:none !important;margin:0 auto !important;object-fit:contain;transform:none !important;opacity:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
 .weapon-picker__bottom { display:flex;align-items:end;justify-content:space-between;gap:6px; }
 .weapon-picker__name { font-size:15px;font-weight:700;letter-spacing:.5px; }
 .weapon-picker__detail { color:#a6b0aa;font-size:10px;text-align:right;white-space:nowrap; }
 .weapon-picker__foot { padding:12px 27px;border-top:1px solid #ffffff1c;color:#9eaaa3;font-size:11px;letter-spacing:.5px; }
-@media (max-width:720px) { .weapon-picker { padding:10px; } .weapon-picker__panel { max-height:calc(100vh - 20px); } .weapon-picker__head { padding:16px; } .weapon-picker__title { font-size:20px; } .weapon-picker__body { grid-template-columns:1fr;gap:17px;padding:16px; } .weapon-picker__cards { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); } .weapon-picker__card { min-height:108px;padding:7px 9px; } .weapon-picker__bottom { flex-wrap:wrap;gap:2px; } .weapon-picker__detail { white-space:normal; } .weapon-picker__name {font-size:13px;} .weapon-picker canvas.weapon-picker__icon { height:46px !important; } .weapon-picker__foot { padding:12px 16px; } }
+@media (max-width:720px) { .weapon-picker { padding:10px; } .weapon-picker__panel { max-height:calc(100vh - 20px); } .weapon-picker__head { padding:16px; } .weapon-picker__title { font-size:20px; } .weapon-picker__body { grid-template-columns:1fr;gap:17px;padding:16px; } .weapon-picker__cards { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); } .weapon-picker__card { min-height:108px;padding:7px 9px; } .weapon-picker__bottom { flex-wrap:wrap;gap:2px; } .weapon-picker__detail { white-space:normal; } .weapon-picker__name {font-size:13px;} .weapon-picker canvas.weapon-picker__icon { height:50px !important; } .weapon-picker__foot { padding:12px 16px; } }
 `;
 
 // DOM 延迟到首次打开时创建，供不具备交互 DOM 的测试环境使用。
@@ -92,7 +92,7 @@ export function createWeaponPicker({ root, onSelect = () => {}, onClose = () => 
         button.className = 'weapon-picker__card';
         button.dataset.weapon = id;
         const detail = slot === 'knife' ? '轻击 / 重击' : `${weapon.mag} / ${weapon.reserve}　·　${weapon.auto ? '自动' : '半自动'}`;
-        button.innerHTML = `<div class="weapon-picker__top"><span class="weapon-picker__key">${PICKER_ORDER.indexOf(id) + 1}</span><span class="weapon-picker__status"></span></div><canvas class="weapon-picker__icon" width="448" height="192" aria-hidden="true"></canvas><div class="weapon-picker__bottom"><span class="weapon-picker__name"></span><span class="weapon-picker__detail"></span></div>`;
+        button.innerHTML = `<div class="weapon-picker__top"><span class="weapon-picker__key">${PICKER_ORDER.indexOf(id) + 1}</span><span class="weapon-picker__status"></span></div><canvas class="weapon-picker__icon" width="672" height="288" aria-hidden="true"></canvas><div class="weapon-picker__bottom"><span class="weapon-picker__name"></span><span class="weapon-picker__detail"></span></div>`;
         button.querySelector('.weapon-picker__name').textContent = weapon.label;
         button.querySelector('.weapon-picker__detail').textContent = detail;
         drawWeaponIcon(button.querySelector('canvas'), id);
