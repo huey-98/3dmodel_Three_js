@@ -92,26 +92,74 @@ function clamp(value, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
-function load() {
+export const CROSSHAIR_SHAPES = ['cross-dot', 'cross', 'dot', 'circle'];
+export const CROSSHAIR_COLORS = ['#3ddc6a', '#ffffff', '#ff4d4d', '#ffd84d', '#4de1ff', '#ff5cf0'];
+const CROSSHAIR_COLOR_DEFAULT = '#3ddc6a';
+const CROSSHAIR_SIZE_MIN = 0.5;
+const CROSSHAIR_SIZE_MAX = 2;
+
+export function normalizeCrosshairSettings(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    color: typeof source.crosshairColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(source.crosshairColor)
+      ? source.crosshairColor.toLowerCase() : CROSSHAIR_COLOR_DEFAULT,
+    size: clamp(source.crosshairSize, CROSSHAIR_SIZE_MIN, CROSSHAIR_SIZE_MAX, 1),
+    shape: CROSSHAIR_SHAPES.includes(source.crosshairShape) ? source.crosshairShape : 'cross-dot',
+  };
+}
+
+let crosshairState = null;
+const crosshairListeners = new Set();
+
+function storedRaw() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    return {
-      moveScale: clamp(raw.moveScale, MOVE_MIN, MOVE_MAX, 1),
-      lookScale: clamp(raw.lookScale, LOOK_MIN, LOOK_MAX, 1),
-      fov: clamp(raw.fov, FOV_MIN, FOV_MAX, FOV_DEFAULT),
-      // 音效默认关闭，只有明确存过 true 才打开
-      sound: raw.sound === true,
-      // 性能模式默认关闭，默认走完整画质
-      performance: raw.performance === true,
-    };
+    return raw && typeof raw === 'object' ? raw : {};
   } catch {
-    return { moveScale: 1, lookScale: 1, fov: FOV_DEFAULT, sound: false, performance: false };
+    return {};
   }
 }
 
-function save(state) {
+function loadCrosshair() {
+  if (!crosshairState) crosshairState = normalizeCrosshairSettings(storedRaw());
+  return crosshairState;
+}
+
+export function getCrosshairSettings() {
+  return { ...loadCrosshair() };
+}
+
+export function onCrosshairSettingsChange(fn) {
+  crosshairListeners.add(fn);
+  return () => crosshairListeners.delete(fn);
+}
+
+function updateCrosshair(patch) {
+  crosshairState = normalizeCrosshairSettings({
+    crosshairColor: patch.color ?? crosshairState.color,
+    crosshairSize: patch.size ?? crosshairState.size,
+    crosshairShape: patch.shape ?? crosshairState.shape,
+  });
+  save({ crosshairColor: crosshairState.color, crosshairSize: crosshairState.size, crosshairShape: crosshairState.shape });
+  for (const fn of crosshairListeners) fn(getCrosshairSettings());
+}
+
+function load() {
+  const raw = storedRaw();
+  return {
+    moveScale: clamp(raw.moveScale, MOVE_MIN, MOVE_MAX, 1),
+    lookScale: clamp(raw.lookScale, LOOK_MIN, LOOK_MAX, 1),
+    fov: clamp(raw.fov, FOV_MIN, FOV_MAX, FOV_DEFAULT),
+    // 音效默认关闭，只有明确存过 true 才打开
+    sound: raw.sound === true,
+    // 性能模式默认关闭，默认走完整画质
+    performance: raw.performance === true,
+  };
+}
+
+function save(patch) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...storedRaw(), ...patch }));
   } catch {
     // 隐私模式等环境写不进本地存储时，本次会话内的滑杆仍然有效
   }
@@ -194,6 +242,25 @@ export function createPlaySettings({ withSound = true } = {}) {
     });
   }
 
+  const crosshair = loadCrosshair();
+  addColorField(panel, '准星颜色', crosshair.color, CROSSHAIR_COLORS, (color) => {
+    crosshair.color = color;
+    updateCrosshair(crosshair);
+  });
+  addSlider(panel, '准星大小', crosshair.size * 100, CROSSHAIR_SIZE_MIN * 100, CROSSHAIR_SIZE_MAX * 100, 10, (n) => `${n}%`, (n) => {
+    crosshair.size = n / 100;
+    updateCrosshair(crosshair);
+  });
+  addSelectField(panel, '准星形状', crosshair.shape, [
+    ['cross-dot', '十字加圆点'],
+    ['cross', '十字'],
+    ['dot', '圆点'],
+    ['circle', '圆环'],
+  ], (shape) => {
+    crosshair.shape = shape;
+    updateCrosshair(crosshair);
+  });
+
   button.addEventListener('click', () => {
     const open = panel.style.display === 'none';
     panel.style.display = open ? 'flex' : 'none';
@@ -265,5 +332,60 @@ function addSlider(panel, name, current, min, max, step, format, onChange) {
     onChange(Number(input.value));
   });
   label.append(title, input);
+  panel.append(label);
+}
+
+function addColorField(panel, name, current, presets, onChange) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  const row = document.createElement('label');
+  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer';
+  const caption = document.createElement('span');
+  caption.textContent = name;
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = current;
+  input.style.cssText = 'width:36px;height:24px;padding:0;border:0;background:none;cursor:pointer';
+  input.addEventListener('input', () => {
+    onChange(input.value);
+    for (const btn of swatches.children) btn.style.outline = btn.dataset.color === input.value ? '2px solid #9ecbff' : 'none';
+  });
+  row.append(caption, input);
+
+  const swatches = document.createElement('div');
+  swatches.style.cssText = 'display:flex;gap:6px';
+  for (const color of presets) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.color = color;
+    btn.title = color;
+    btn.style.cssText = `flex:1;height:18px;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:${color};cursor:pointer;outline:${color === current ? '2px solid #9ecbff' : 'none'}`;
+    btn.addEventListener('click', () => {
+      input.value = color;
+      onChange(color);
+      for (const b of swatches.children) b.style.outline = b === btn ? '2px solid #9ecbff' : 'none';
+    });
+    swatches.append(btn);
+  }
+  wrap.append(row, swatches);
+  panel.append(wrap);
+}
+
+function addSelectField(panel, name, current, options, onChange) {
+  const label = document.createElement('label');
+  label.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px';
+  const caption = document.createElement('span');
+  caption.textContent = name;
+  const select = document.createElement('select');
+  select.style.cssText = 'background:#222;color:#fff;border:1px solid #555;border-radius:4px;padding:3px 6px;font:12px "Microsoft YaHei",sans-serif';
+  for (const [value, text] of options) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = text;
+    option.selected = value === current;
+    select.append(option);
+  }
+  select.addEventListener('change', () => onChange(select.value));
+  label.append(caption, select);
   panel.append(label);
 }

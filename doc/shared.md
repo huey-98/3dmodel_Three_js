@@ -138,7 +138,7 @@
 - 进入时保存相机相对轨道目标的偏移（过短时用 `(3.5, 2.2, 5)`）。有 `subject` 时按它的世界朝向设水平角，俯仰归零；否则从轨道偏移计算角度。随后关闭已传入的轨道控制、隐藏角色并显示已启用的准星。`enter()` 默认请求指针锁定，`enter({ lock: false })` 略过该请求。
 - 锁定时用 `movementX/Y`；未锁定时只接收画布上的鼠标位移。基础灵敏度是 `0.0026` 弧度/像素，再乘 `getLookScale()`。俯仰限制为 `±(π/2 - 0.02)`。锁定变化附近丢弃约 90 毫秒内的鼠标事件，切换移动来源时重建坐标基准；单轴锁定位移夹到 110 像素，未锁定且任一轴跳变超过该值时丢弃事件。
 - `apply(eyeWorld)` 设置相机世界坐标及视线方向。未处于第一人称时直接返回 `false`。`facingYaw()` 返回水平视线对应的角色 Y 轴旋转角。
-- `setCrosshairSpread(px)` 将绿色准星四条线向外推，最多 40 像素，中心圆点不动。荒漠迷城叠加移动、腾空与开火间距，炙热沙城 5v5 只使用开火间距。炙热沙城自由跑图与核子危机的准星保持合拢。
+- `setCrosshairSpread(px)` 将准星四条线向外推，最多 40 像素，中心圆点不动。准星样式来自 `playSettings.js` 的 `getCrosshairSettings()`：颜色（默认 `#3ddc6a`）、大小倍率（0.5–2，缩放线长、线宽与圆点）与形状（`cross-dot` 十字加圆点、`cross` 十字、`dot` 圆点、`circle` 圆环），订阅 `onCrosshairSettingsChange` 实时重排，纯布局函数为 `applyCrosshairStyle(nodes, config, spread)`。荒漠迷城叠加移动、腾空与开火间距，炙热沙城 5v5 只使用开火间距。炙热沙城自由跑图与核子危机的准星保持合拢。
 - Esc 释放指针锁定并保持第一人称。默认点击画布可重新锁定。炙热沙城 5v5 由场景接管点击事件，信标测试场点「继续控制」。允许按 V 退出时，恢复轨道视野与相对目标的偏移，恢复角色可见性并隐藏准星。
 
 ## 游玩设置 `playSettings.js`
@@ -152,6 +152,11 @@
 | 第一人称视野 | 70°–110° | 90° | 1° |
 | 性能模式 | 关 / 开 | 关（默认画质：`min(devicePixelRatio, 2) * 0.78`） | — |
 | 阴影贴图 | 说明文字 | 关（不可开） | — |
+| 准星颜色 | 取色器 + 6 个预设色块 | `#3ddc6a` | — |
+| 准星大小 | 50%–200% | 100% | 10% |
+| 准星形状 | 十字加圆点 / 十字 / 圆点 / 圆环 | 十字加圆点 | — |
+
+准星设置与移动、视野等设置写入同一个 `localStorage` 键 `3dmodel.playSettings`（字段 `crosshairColor`、`crosshairSize`、`crosshairShape`），读取时校验颜色格式、夹住大小范围并校验形状枚举。修改后立即通过 `onCrosshairSettingsChange` 通知第一人称准星刷新，无需重新进入第一人称。
 
 模块加载时 `fastOutputEncode.js` 把 `sRGBTransferOETF` 换成 Chilliant 三次 sqrt 逼近，避开片元 `pow(rgb, 1/2.4)`。四个场景都调用 `createSceneRenderer(exposure)`，通过 `webglContextAttributes()` 将抗锯齿设置直接传给 Three.js，其他画布的 `getContext` 不受影响。默认开 MSAA。性能模式下刷新后关闭 MSAA。
 

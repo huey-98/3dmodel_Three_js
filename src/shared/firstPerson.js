@@ -1,4 +1,48 @@
 import * as THREE from 'three';
+import { getCrosshairSettings, onCrosshairSettingsChange } from './playSettings.js';
+
+export function applyCrosshairStyle({ crosshair, ticks, dot, ring }, config, spread = 0) {
+  const scale = Number.isFinite(config?.size) ? config.size : 1;
+  const color = config?.color || '#3ddc6a';
+  const shape = config?.shape || 'cross-dot';
+  const gap = 5 * scale + spread;
+  const arm = 8 * scale;
+  const thick = Math.max(1, Math.round(2 * scale));
+  const size = (gap + arm) * 2;
+  crosshair.style.width = `${size}px`;
+  crosshair.style.height = `${size}px`;
+  const mid = size / 2;
+  const specs = [
+    [mid - gap - arm, mid - thick / 2, arm, thick],
+    [mid + gap, mid - thick / 2, arm, thick],
+    [mid - thick / 2, mid - gap - arm, thick, arm],
+    [mid - thick / 2, mid + gap, thick, arm],
+  ];
+  const showTicks = shape === 'cross' || shape === 'cross-dot';
+  ticks.forEach((tick, i) => {
+    const [x, y, w, h] = specs[i];
+    tick.style.display = showTicks ? 'block' : 'none';
+    tick.style.background = color;
+    tick.style.left = `${x}px`;
+    tick.style.top = `${y}px`;
+    tick.style.width = `${w}px`;
+    tick.style.height = `${h}px`;
+  });
+  const showDot = shape === 'cross-dot' || shape === 'dot';
+  const dotSize = (shape === 'dot' ? 4 : 3) * scale;
+  dot.style.display = showDot ? 'block' : 'none';
+  dot.style.background = color;
+  dot.style.left = `${mid - dotSize / 2}px`;
+  dot.style.top = `${mid - dotSize / 2}px`;
+  dot.style.width = `${dotSize}px`;
+  dot.style.height = `${dotSize}px`;
+  ring.style.display = shape === 'circle' ? 'block' : 'none';
+  ring.style.border = `${thick}px solid ${color}`;
+  ring.style.left = `${mid - size / 2}px`;
+  ring.style.top = `${mid - size / 2}px`;
+  ring.style.width = `${Math.max(0, size - thick * 2)}px`;
+  ring.style.height = `${Math.max(0, size - thick * 2)}px`;
+}
 
 // 第一人称切换。进入时记下轨道镜头相对目标的偏移，退出时按当前目标还原。
 const PITCH_LIMIT = Math.PI / 2 - 0.02;
@@ -29,6 +73,8 @@ export function createFirstPersonView({
   const crosshair = showCrosshair ? document.createElement('div') : null;
   const tickNodes = [];
   let centerDot;
+  let ringNode;
+  let crosshairConfig = getCrosshairSettings();
   if (crosshair) {
     crosshair.id = 'crosshair';
     crosshair.setAttribute('aria-hidden', 'true');
@@ -59,36 +105,23 @@ export function createFirstPersonView({
       'border-radius:50%',
     ].join(';');
     crosshair.appendChild(centerDot);
+    ringNode = document.createElement('div');
+    ringNode.style.cssText = [
+      'position:absolute',
+      'border-radius:50%',
+      'display:none',
+    ].join(';');
+    crosshair.appendChild(ringNode);
     document.body.appendChild(crosshair);
     layoutCrosshair();
+    onCrosshairSettingsChange((next) => {
+      crosshairConfig = next;
+      layoutCrosshair();
+    });
   }
 
   function layoutCrosshair() {
-    const gap = 5 + spread;
-    const arm = 8;
-    const thick = 2;
-    const size = (gap + arm) * 2;
-    crosshair.style.width = `${size}px`;
-    crosshair.style.height = `${size}px`;
-    const mid = size / 2;
-    const specs = [
-      [mid - gap - arm, mid - thick / 2, arm, thick],
-      [mid + gap, mid - thick / 2, arm, thick],
-      [mid - thick / 2, mid - gap - arm, thick, arm],
-      [mid - thick / 2, mid + gap, thick, arm],
-    ];
-    tickNodes.forEach((tick, i) => {
-      const [x, y, w, h] = specs[i];
-      tick.style.left = `${x}px`;
-      tick.style.top = `${y}px`;
-      tick.style.width = `${w}px`;
-      tick.style.height = `${h}px`;
-    });
-    const dot = 3;
-    centerDot.style.left = `${mid - dot / 2}px`;
-    centerDot.style.top = `${mid - dot / 2}px`;
-    centerDot.style.width = `${dot}px`;
-    centerDot.style.height = `${dot}px`;
+    applyCrosshairStyle({ crosshair, ticks: tickNodes, dot: centerDot, ring: ringNode }, crosshairConfig, spread);
   }
 
   function clampPitch() {
