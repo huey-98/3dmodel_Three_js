@@ -93,6 +93,7 @@ const combatRef = { current: null };
 const gun = createCarbine({
   scene,
   camera,
+  renderer,
   domElement: renderer.domElement,
   isFirstPerson: () => view.isActive(),
   traceWorld: arena.traceWorld,
@@ -145,6 +146,7 @@ if (mode === 'game') {
     const instance = createCombat({
       scene,
       camera,
+      renderer,
       arena,
       profile: bazaarCombatProfile,
       player,

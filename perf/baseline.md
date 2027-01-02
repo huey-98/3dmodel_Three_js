@@ -1,5 +1,24 @@
 # 场景性能基线
 
+## 2027-01-02 双卡基线与第一人称近景成本（探索性重测）
+
+Windows，生产构建本地预览（Vite `preview`），Chrome Headless，视口 1280×720、DPR 1.5（绘制缓冲 1497×842，pixelRatio 1.17），默认 MSAA 开、阴影关、`INTERNAL_PIXEL_SCALE` 0.78。默认无头 Chrome 实际落在 **Intel UHD Graphics (0x46A3)**；加 `--use-angle=d3d11 --force-high-performance-gpu` 后为 **RTX 4060 Laptop GPU (0x28A0)**。下表 `renderAvg` 为原 `scripts/measure-perf.mjs` 的 8×render+readPixels 口径；绘制调用为 `?stats` 快照值（已包含当次所有 render pass）。
+
+| 视点 | GPU | calls | triangles | jsAvgMs | renderAvg（P95，ms） | rAF P95（ms） |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Dust2 `spawn=a` | Intel UHD | 85 | 30,392 | 1.13 | 1.62 (1.75) | 16.80 |
+| Dust2 `spawn=t` | Intel UHD | 96 | 34,450 | 1.38 | 1.46 (1.75) | 16.80 |
+| 核子危机 | Intel UHD | 20 | 98,015 | 1.06 | 1.98 (2.24) | 16.90 |
+| 荒漠迷城自由跑图 | Intel UHD | 7 | 20,018 | 0.96 | 1.35 (1.48) | 16.80 |
+| 信标测试场 | Intel UHD | 2 | 562 | 1.00 | 1.00 (1.10) | 16.80 |
+| Dust2 `spawn=a` | RTX 4060 | 85 | 30,392 | 0.98 | 1.13 (1.99) | 18.70 |
+| Dust2 `spawn=t` | RTX 4060 | 96 | 34,450 | 1.17 | 1.24 (1.86) | 18.60 |
+| 核子危机 | RTX 4060 | 20 | 98,015 | 0.73 | 1.13 (1.71) | 18.60 |
+| 荒漠迷城自由跑图 | RTX 4060 | 7 | 20,018 | 0.64 | 1.10 (1.52) | 18.40 |
+| 信标测试场 | RTX 4060 | 2 | 562 | 0.56 | 1.13 (1.30) | 18.50 |
+
+补充实测（详见 [不降画质的运行性能优化计划](../plans/perf-optimization.md)）：持枪第一人称近景每次 render 固定 89 calls / 15,716 tris / 16 材质，近景 render JS 提交约 0.9–1.1 ms/帧，GPU 约 0.15–0.34 ms；对近景 `hands.js` 手指 pivot 合批后 calls 89→51。活跃交火（5v5 / 波次 / 3v3）主瓶颈是 shader 编译与特效材质释放重编译产生的 150–660 ms 长任务及反复 33–50 ms 尖峰，而不是三角面或像素填充。
+
 ## 当前采样方式
 
 先运行 `npm run build` 和 `npm run preview`，再在另一终端运行 `npm run perf`。[采样脚本](../scripts/measure-perf.mjs) 默认访问 `http://127.0.0.1:4173`，可通过 `PERF_BASE` 修改地址，通过 `CHROME` 指定浏览器可执行文件。

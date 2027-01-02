@@ -280,3 +280,30 @@ test('movement clamps long frame deltas to the bot speed budget', () => {
   const after = combat.getState().actors.find(({ id }) => id === 'attack-2').position;
   assert.ok(Math.hypot(after.x - before.x, after.z - before.z) <= LAB_COMBAT.botSpeed * 0.05 + 0.01);
 });
+
+test('bot tracer meshes and materials are pooled across shots and round resets', () => {
+  const { scene, arena, combat } = setup();
+  arena.traceWorld = () => null;
+  arena.traceDistance = (_origin, _direction, distance) => distance;
+  combat.reset('attack');
+  combat.syncPlayer({ position: { x: 16, y: 0, z: -7 } });
+
+  const tracers = new Set();
+  const disposeCounts = new Map();
+  const isTracer = (obj) => obj.isMesh && obj.geometry?.parameters?.width === 0.035
+    && obj.material?.blending === THREE.AdditiveBlending;
+  for (let step = 0; step < 800; step++) {
+    withFixedAim(() => combat.update(0.05, { state: LIVE, allowCombat: true }));
+    if (step % 120 === 119) combat.reset('attack');
+    for (const obj of scene.children) {
+      if (!isTracer(obj) || tracers.has(obj)) continue;
+      tracers.add(obj);
+      disposeCounts.set(obj, 0);
+      obj.material.addEventListener('dispose', () => disposeCounts.set(obj, disposeCounts.get(obj) + 1));
+    }
+  }
+  for (let step = 0; step < 5; step++) combat.update(0.05, { state: LIVE, allowCombat: false });
+  assert.ok(tracers.size > 0, 'bots spawned tracer meshes');
+  assert.ok(tracers.size <= 20, `tracer pool stayed bounded (${tracers.size})`);
+  for (const [mesh, count] of disposeCounts) assert.equal(count, 0, `pooled tracer material not disposed (${count})`);
+});

@@ -4,6 +4,7 @@ import { createCombatEffects } from './effects.js';
 import { createCombatAudio } from './audio.js';
 import { createCombatHudDom } from './hudDom.js';
 import { buildWaveQueue, waveTuning } from './wavePlan.js';
+import { scheduleIdlePrewarm } from '../shaderPrewarm.js';
 import {
   enemyShot, missShot, pickShotTarget, wallShot,
 } from '../shotResult.js';
@@ -21,7 +22,7 @@ const ARMOR_PER_WAVE = 20;
 const HIT_DAMAGE = 33;
 
 export function createCombat({
-  scene, camera, arena, profile, player, hudRoot = document.body,
+  scene, camera, renderer = null, arena, profile, player, hudRoot = document.body,
   getSound = () => true, onState,
 }) {
   let enemies = [];
@@ -46,7 +47,10 @@ export function createCombat({
   // 同局敌人共用角色图集；Combat 独占缓存并在终止时释放。
   const enemyAtlasCache = new Map();
 
-  const combatFx = createCombatEffects({ scene });
+  const combatFx = createCombatEffects({
+    scene, prewarmLight: Boolean(renderer), camera, renderer,
+  });
+  if (renderer) scheduleIdlePrewarm(() => combatFx.prewarm?.());
   const toneShot = createCombatAudio();
   const {
     top, waveLine, waveSub, banner, bannerMain, bannerSub, vignette,

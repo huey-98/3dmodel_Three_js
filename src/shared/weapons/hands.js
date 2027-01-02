@@ -1,9 +1,45 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { remember, viewMesh } from './resources.js';
 import { mergeStaticMeshes } from '../mergeStaticMeshes.js';
 
 // 手部近景建造器：手掌、手指关节、指向姿态与小臂。
+export const sharedHandGeometries = new Set();
+
+// 每个关节 pivot 下原本有 2–3 个共享同一变换与材质的子网格，烘焙成一份几何后按参数缓存。
+const fingerGeometryCache = new Map();
+
+function fingerGeometry(hasKnuckle, width, len) {
+  const key = `${hasKnuckle ? 1 : 0}:${width}:${len}`;
+  const cached = fingerGeometryCache.get(key);
+  if (cached) return cached;
+
+  const parts = [];
+  const add = (geo, matrix) => {
+    const flat = geo.index ? geo.toNonIndexed() : geo;
+    if (flat !== geo) geo.dispose();
+    if (matrix) flat.applyMatrix4(matrix);
+    parts.push(flat);
+  };
+  if (hasKnuckle) add(new THREE.SphereGeometry(width * 0.56, 8, 6), null);
+  add(
+    new RoundedBoxGeometry(width * 1.12, width, len, 1, width * 0.32),
+    new THREE.Matrix4().makeTranslation(0, 0, len * 0.46),
+  );
+  add(
+    new THREE.SphereGeometry(width * 0.46, 8, 6),
+    new THREE.Matrix4().makeTranslation(0, 0, len * 0.9).multiply(new THREE.Matrix4().makeScale(1, 1, 0.75)),
+  );
+  const merged = mergeGeometries(parts, false);
+  for (const geo of parts) geo.dispose();
+  merged.computeBoundingSphere();
+  merged.computeBoundingBox();
+  sharedHandGeometries.add(merged);
+  fingerGeometryCache.set(key, merged);
+  return merged;
+}
+
 export function addFinger(parent, x, y, z, lengths, width, mat) {
   const joints = [];
   let prev = null;
@@ -14,17 +50,7 @@ export function addFinger(parent, x, y, z, lengths, width, mat) {
     if (i === 0) pivot.position.set(x, y, z);
     else pivot.position.z = prevLen;
     (prev || parent).add(pivot);
-    if (i === 0) {
-      const knuckle = viewMesh(new THREE.SphereGeometry(width * 0.56, 8, 6), mat);
-      pivot.add(knuckle);
-    }
-    const seg = viewMesh(new RoundedBoxGeometry(width * 1.12, width, len, 1, width * 0.32), mat);
-    seg.position.z = len * 0.46;
-    pivot.add(seg);
-    const cap = viewMesh(new THREE.SphereGeometry(width * 0.46, 8, 6), mat);
-    cap.scale.z = 0.75;
-    cap.position.z = len * 0.9;
-    pivot.add(cap);
+    pivot.add(viewMesh(fingerGeometry(i === 0, width, len), mat));
     joints.push(pivot);
     prev = pivot;
     prevLen = len;
@@ -69,6 +95,12 @@ export function buildHand(leather, cloth, side, softGlove = false) {
   ].map((spec) => addFinger(root, spec.x * s, 0.01, spec.z, spec.lens, spec.w, leather));
 
   const thumb = addFinger(root, -0.04 * s, -0.006, 0.014, [0.028, 0.022], 0.018, leather);
+  // 手掌合批出的网格是新 Mesh，和关节内共用缓存的网格一样关掉视锥剔除与射线检测。
+  root.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.frustumCulled = false;
+    obj.raycast = () => {};
+  });
   function pose({ curl = 0.72, trigger = 0, thumbCurl = 0.5, index = null, tuck = 0 }) {
     fingers.forEach((joints, i) => {
       const pinky = i === 0;

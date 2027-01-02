@@ -63,7 +63,7 @@
 
 ## 战斗 `combat/`
 
-`createCombat({ scene, camera, arena, profile, player, hudRoot, getSound, onState })` 是波次防守的完整实现，不读 `location`、不注册全局按键、不挂全局对象：
+`createCombat({ scene, camera, arena, profile, player, hudRoot, getSound, onState, renderer = null })` 是波次防守的完整实现，不读 `location`、不注册全局按键、不挂全局对象：
 
 | 接口 | 说明 |
 | --- | --- |
@@ -72,9 +72,9 @@
 | `player` | `{ group, setVitals, refillAmmo, respawn }`，由场景接线到武器和角色 |
 | `hudRoot` / `getSound` | HUD 挂载的根节点、音效开关读取函数 |
 
-返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`mode` 固定为 `'game'`，`playing()` 仅在 `fight` 和 `break` 返回真。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、伤害数字、进行中的特效（连同每个特效自己 new 的材质）、枪口灯和音频上下文。敌人角色在单局 combat 内按阵营复用图集；移除敌人时释放其独占几何、蒙皮材质和深度材质，战斗销毁时释放该局持有的共享图集。
+返回 `{ mode, playing(), hurt(damage, dir), resolveShot(shot), update(dt), start(), restart(), debugPlayer(), debugEnemies(), debugEnemiesRaw(), dispose() }`。`mode` 固定为 `'game'`，`playing()` 仅在 `fight` 和 `break` 返回真。`start()` 只从 `idle` 开第一波，`restart()` 只在 `dead` 时重开当前波，两者重复调用都没有副作用；销毁后阶段变成 `disposed`，`hurt` / `resolveShot` / `update` / `start` / `restart` 全部直接返回。`dispose()` 可重复调用，清掉 HUD、敌人、进行中的池化特效与伤害数字（池内材质与缓存伤害数字纹理在此一次性释放，运行中不逐次 dispose）、枪口灯和音频上下文。传入 `renderer` 时，创建时即在场景预置一盏 `intensity: 0` 的敌人枪口 `PointLight`（避免敌人首次开火时灯数变化触发全场重编译），并在空闲调度里用 `compileAsync` 预热尘土、曳光、伤害数字样本以及主场景的两盏点光材质变体；未传 `renderer` 时不预置灯也不预热。敌人角色在单局 combat 内按阵营复用图集；移除敌人时释放其独占几何、蒙皮材质和深度材质，战斗销毁时释放该局持有的共享图集。
 
-`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、出生点与路径坐标有限、延迟有限且非负、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction, atlasCache })` 只通过 arena 移动、落地和查遮挡；同局敌人使用 combat 持有的 `atlasCache` 复用角色图集。敌人移除时释放自身几何、蒙皮材质和深度材质，命中盒材质是模块共享资源，不由敌人释放。死亡后以每秒 0.9 米向 `deathSinkTarget` 给出的高度下沉，超过 3 秒即隐藏。`effects.js` / `audio.js` / `hudDom.js` 分别负责敌人侧特效、枪声和波次界面。
+`wavePlan.js` 是纯函数：`waveTuning(n)` 给出移速、点射间隔和反应时间；`buildWaveQueue(profile, n)` 校验计划（非空、点位存在、出生点与路径坐标有限、延迟有限且非负、类型合法）后返回全新的可变队列，错误信息带地图 id 和波号。`enemy.js` 的 `spawnEnemy({ arena, scene, kind, spawn, path, speed, interval, reaction, atlasCache })` 只通过 arena 移动、落地和查遮挡；同局敌人使用 combat 持有的 `atlasCache` 复用角色图集。敌人移除时释放自身几何、蒙皮材质和深度材质，命中盒材质是模块共享资源，不由敌人释放。死亡后以每秒 0.9 米向 `deathSinkTarget` 给出的高度下沉，超过 3 秒即隐藏。`effects.js` 的尘土、曳光和伤害数字网格/材质按池复用，伤害数字 `CanvasTexture` 按数值字符串缓存到实例销毁时统一释放；`audio.js` / `hudDom.js` 分别负责枪声和波次界面。
 
 ## 回合规则 `defuse/`
 
@@ -89,7 +89,7 @@
 
 ## 武器 `weapons/`
 
-`createCarbine({ scene, camera, domElement, isFirstPerson, canSelect, traceWorld, hudRoot, getSound, onShot })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（仅 3v3 可使用武器）。
+`createCarbine({ scene, camera, domElement, isFirstPerson, canSelect, traceWorld, hudRoot, getSound, onShot, renderer = null })` 返回 `{ update, kick, render, setVitals, refillAmmo, crosshairGap, dispose }`。调用方是荒漠迷城、炙热沙城 5v5，以及信标测试场（仅 3v3 可使用武器），三处均传入 `renderer`。传入支持 `compileAsync` 的 `renderer` 时，武器在空闲调度里用 `shaderPrewarm.js` 的 `compileRootsAsync` 预热当前 `viewScene`、手枪与刀默认近景根节点，以及池化的世界与近景特效材质样本（样本放游离 Group 借对应场景灯光编译，不进场景）；每次从非第一人称切入第一人称时还会再对池化的世界特效样本做一次串行预热（已缓存程序直接命中缓存，用于补齐异步战斗枪口灯就位后的点光变体）。预热任务通过互斥标记避免并发占用同一份池样本，销毁后完成只归还样本不再挂节点。
 
 按 `B` 打开选择面板，点击卡片或按下面的编号立即装备。再次按 `B`、按 Esc、点背景或关闭按钮可取消。面板关闭后，`1` / `2` / `3` 分别切换当前装备的步枪、手枪、刀具，默认是 M4A1、USP、爪子刀。装备选择保存在当前场景的武器实例中，换装不补弹。每把枪单独保存弹匣和备弹，`refillAmmo()` 会补满全部五把枪。
 
@@ -115,7 +115,7 @@
 - 蝴蝶刀首刀参考爪子刀的节奏，先沉腕至左下蓄力，约 0.15 秒开始抬腕，刀尖斜向右上掠过准星附近，随后从低位收回。首刀冷却结束后 0.32 秒内再点左键，第二刀翻腕后从右上向左下反扫。两刀都合拢双柄，由持刀手带动刀面转动并向前送腕。主挥期间左手退让，收刀时恢复出刀前的走动起伏相位。冷却中点击不排队。第二刀后、超时、重击、检视、打开选择面板、切换武器、补给、失焦或退出第一人称后，下次轻击从首刀开始。
 - 右键重击先压腕，四指让出柄尾，合拢的双柄绕掌心换向后重新握紧。前臂伸向左前方，刺出后继续向左送腕，刀尖抬起，随后沉腕换回正握。`turn` 控制合柄换向，`spin` 控制检视翻转，`thumbReach` 控制拇指伸展。两次轻击都在各自出刀后 0.20 秒结算，重击在 0.30 秒结算。
 - 命中只走一条路：传了 `onShot` 就由它结算（战斗模块），没传就直接用 `traceWorld` 查地图。两种情况射线都从相机出发，枪口只做视觉。`onShot` 的返回值就是唯一结果，不会因为返回值再查一次地图。
-- 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指、扳机和枪口保留原有节点。
+- 近景武器按同一部件内的材质合并固定网格。步枪机匣、枪机、弹匣各自合批，手枪套筒和弹匣保留独立网格。手指保留各节关节 pivot 层级与 `pose`/`indexJoint` 接口，每个关节 pivot 内的指根球/指节/指尖合并为 1 个按 `(是否指根, 宽度, 节长)` 模块级缓存共享的几何（登记在 `hands.js` 的 `sharedHandGeometries` 中），单手网格从 36 个降到 17 个（含前臂）、默认步枪近景从 89 降到 51 个 Mesh。手部所有 Mesh（含手掌合批网格）统一设 `frustumCulled = false` 并禁用 `raycast`。扳机和枪口保留原有节点。枪口火焰、曳光、弹孔、碎屑、划痕与火花特效使用 `weapons/effects.js` 的材质/网格池，回收时只隐藏归还、不在每发生命周期结束时 `dispose()` 材质，`createCarbine.dispose()` 才统一释放池内材质（共享几何、贴图与共享手指几何不释放）。
 - 射程固定 72 世界米，刀距 2.1，不再乘任何地图比例。
 - 近景层用独立相机，基准垂直视野为 60°，与世界相机的视野设置互不影响。`frameViewmodel()` 在枪械窗口宽高比低于 1.15、持刀低于 1.55 时扩展纵向取景。枪械和爪子刀待机时按底边对齐，爪子刀主挥段用 `knifeLift()` 补偿取景偏移。蝴蝶刀待机时把新增高度的四分之一留在下方，给武器图标留出空间，攻击时随抬腕逐渐居中。
 - M4A1、AK-47 共用 `constants.js` 的 `RIFLE_VIEW` 与 `RIFLE_ROLL`。枪身从画面右下延伸，待机侧倾 8°，枪口位于准星右下。两把步枪的支撑手锚点分别贴合各自的护木，左掌从下方托住枪身，拇指沿护木近侧搭住，其余手指绕向另一侧。右手三指扣握把，拇指贴住后侧，食指单独随扳机屈伸。USP 的双手握持使用 `PISTOL_VIEW`。掌面、手背护垫与护腕按材质合批。
@@ -128,7 +128,7 @@
 - `tests/weapon-inspect.test.mjs` 检查七种武器的切换与检视、独立弹药、打断和两种刀具的刀尖投影。蝴蝶刀另测静止与跑动中的斜向挥刀、沉腕收刀、检视期间的腕角和袖口接缝、双销轴间距、展示时的拇指位置、提前检视和抢攻命中时机，并在四种窗口比例下检查翻腕方向、命中时的刀尖位置、合柄和复位。
 - `tests/weapon-views.test.mjs` 检查两把步枪的护木握点、食指与扳机的配合，以及各武器的活动组件层级。
 - `tests/viewmodel-pose.test.mjs` 检查 16∶9、4∶3 和 811×850 侧栏的枪口与刀尖投影、命中方向、插值和复位。
-- `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的特效、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图不释放。
+- `dispose()` 可重复调用：移除键鼠与失焦监听、HUD、进行中的池化特效（先归还池再统一释放池内材质）、加在世界场景上的枪口灯，以及实例独占的近景几何与材质；`resources.js` 里的共享几何与贴图、`sharedHandGeometries` 里的共享手指合并几何不释放。
 
 
 ## 第一人称 `firstPerson.js`

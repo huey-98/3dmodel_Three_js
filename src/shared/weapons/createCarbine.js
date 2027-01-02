@@ -18,6 +18,8 @@ import { createTone } from './audio.js';
 import { createGunEffects } from './effects.js';
 import { createWeaponViews } from './viewmodels.js';
 import { createMetalReflection } from './finish.js';
+import { sharedHandGeometries } from './hands.js';
+import { compileRootsAsync, scheduleIdlePrewarm } from '../shaderPrewarm.js';
 import { traceWorldShot, WALL_OPTIONS } from '../shotResult.js';
 
 // 第一人称武器：1 步枪连发，2 手枪单点，3 刀具轻击 / 重击。B 选择各槽位的装备。
@@ -31,6 +33,7 @@ const knifeDraws = { knife: KNIFE_DRAW, butterfly: butterflyTracks.draw };
 export function createCarbine({
   scene,
   camera,
+  renderer = null,
   domElement,
   isFirstPerson,
   canSelect = isFirstPerson,
@@ -73,6 +76,9 @@ export function createCarbine({
   let vitals = { hp: 100, armor: 100, kills: 0 };
   let tankFlash = 0;
   let disposed = false;
+  let wasFirstPerson = false;
+  let prewarmBusy = false;
+  let pendingWorldPrewarm = false;
   const effects = [];
   const missEnd = new THREE.Vector3();
 
@@ -195,6 +201,7 @@ export function createCarbine({
 
   const {
     spawnViewFlame, spawnTracer, spawnHole, spawnSlash, spawnHitSpark,
+    releaseEffect: releaseGunEffect, dispose: disposeGunEffects, collectPrewarmSamples,
   } = createGunEffects({ scene, camera, effects });
 
   function spawnShot(mark, scale, end, impacted, normal) {
@@ -622,6 +629,9 @@ export function createCarbine({
 
   function update(dt, nextMotion = {}) {
     if (disposed) return;
+    const fpNow = isFirstPerson();
+    if (fpNow && !wasFirstPerson) prewarmWorldEffects();
+    wasFirstPerson = fpNow;
     motion = {
       moving: Boolean(nextMotion.moving),
       running: Boolean(nextMotion.running),
@@ -696,8 +706,7 @@ export function createCarbine({
         effect.mesh.material.opacity = Math.max(0, left / fade);
       }
       if (effect.life <= 0) {
-        effect.mesh.removeFromParent();
-        effect.mesh.material.dispose();
+        releaseGunEffect(effect);
         effects.splice(i, 1);
       }
     }
@@ -739,11 +748,9 @@ export function createCarbine({
     removeEventListener('mouseup', onMouseUp);
     removeEventListener('blur', onBlur);
     removeEventListener('keydown', onKeyDown, true);
-    for (const effect of effects) {
-      effect.mesh.removeFromParent();
-      effect.mesh.material?.dispose();
-    }
+    for (const effect of effects) releaseGunEffect(effect);
     effects.length = 0;
+    disposeGunEffects();
     flashLight.intensity = 0;
     flashLight.removeFromParent();
     hud.remove();
@@ -760,14 +767,62 @@ export function createCarbine({
     for (const root of roots) {
       root.traverse((obj) => {
         if (!obj.isMesh) return;
-        if (obj.geometry && !SHARED_GEOS.has(obj.geometry)) obj.geometry.dispose();
+        if (obj.geometry && !SHARED_GEOS.has(obj.geometry) && !sharedHandGeometries.has(obj.geometry)) obj.geometry.dispose();
         obj.material?.dispose();
       });
     }
     tone.dispose();
   }
 
+  // 空闲时预编译当前近景、未装备的近景和特效材质，避免首次开火/切枪时现场编译着色器。
+  function prewarmShaders() {
+    if (disposed || !renderer || typeof renderer.compileAsync !== 'function') return;
+    prewarmBusy = true;
+    const pistol = getView('pistol');
+    const knife = getView('knife');
+    const samples = collectPrewarmSamples();
+    const worldSamples = new THREE.Group();
+    const viewSamples = new THREE.Group();
+    for (const mesh of samples.world) worldSamples.add(mesh);
+    for (const mesh of samples.view) viewSamples.add(mesh);
+    const jobs = [
+      compileRootsAsync(renderer, viewScene, viewCamera, viewScene),
+      compileRootsAsync(renderer, [pistol.root, knife.root, knife.off], viewCamera, viewScene),
+      compileRootsAsync(renderer, worldSamples, camera, scene),
+      compileRootsAsync(renderer, viewSamples, viewCamera, viewScene),
+    ];
+    const cleanup = () => {
+      samples.release();
+      worldSamples.clear();
+      viewSamples.clear();
+      prewarmBusy = false;
+      if (pendingWorldPrewarm) {
+        pendingWorldPrewarm = false;
+        prewarmWorldEffects();
+      }
+    };
+    Promise.all(jobs).then(cleanup, cleanup);
+  }
+
+  // 进入第一人称时再补一次世界特效预热：此时异步创建的战斗枪口灯通常已就位，
+  // 已缓存的 program 直接命中缓存不会重编译。
+  function prewarmWorldEffects() {
+    if (disposed || !renderer || typeof renderer.compileAsync !== 'function') return;
+    if (prewarmBusy) {
+      pendingWorldPrewarm = true;
+      return;
+    }
+    prewarmBusy = true;
+    const samples = collectPrewarmSamples(false);
+    const done = () => {
+      samples.release();
+      prewarmBusy = false;
+    };
+    compileRootsAsync(renderer, samples.world, camera, scene).then(done, done);
+  }
+
   refillAmmo();
+  scheduleIdlePrewarm(prewarmShaders);
   return {
     update,
     kick,

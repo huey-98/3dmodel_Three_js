@@ -116,6 +116,8 @@ function buildActorVisual(side, id) {
 export function createLabCombat({ scene, arena, defuseRadius = 1.65 }) {
   const actors = new Map();
   const effects = [];
+  const tracerGeo = new THREE.BoxGeometry(0.035, 0.035, 1);
+  const tracerPool = { free: [], all: [] };
   const origin = new THREE.Vector3();
   const aim = new THREE.Vector3();
   let enabled = true;
@@ -142,8 +144,11 @@ export function createLabCombat({ scene, arena, defuseRadius = 1.65 }) {
 
   function removeTracer(effect) {
     effect.mesh.removeFromParent();
-    effect.mesh.geometry.dispose();
-    effect.mesh.material.dispose();
+    if (effect.tracerItem && !effect.released) {
+      effect.released = true;
+      effect.tracerItem.material.opacity = 1;
+      tracerPool.free.push(effect.tracerItem);
+    }
   }
 
   function clearTracers() {
@@ -497,14 +502,22 @@ export function createLabCombat({ scene, arena, defuseRadius = 1.65 }) {
 
   function spawnTracer(from, direction, length, color) {
     if (length <= 0.05) return;
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.035, 0.035, length),
-      new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
+    let item = tracerPool.free.pop();
+    if (!item) {
+      const material = new THREE.MeshBasicMaterial({
+        color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      item = { mesh: new THREE.Mesh(tracerGeo, material), material };
+      tracerPool.all.push(item);
+    }
+    const mesh = item.mesh;
+    mesh.scale.set(1, 1, length);
+    item.material.color.setHex(color);
+    item.material.opacity = 1;
     mesh.position.copy(from).addScaledVector(direction, length / 2);
     mesh.quaternion.setFromUnitVectors(BEAM_AXIS, direction);
     scene.add(mesh);
-    effects.push({ mesh, time: TRACER_SECONDS });
+    effects.push({ mesh, time: TRACER_SECONDS, tracerItem: item, released: false });
   }
 
   function fireAt(shooter, target) {

@@ -90,7 +90,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   }
 
   const gun = createCarbine({
-    scene, camera, domElement, traceWorld,
+    scene, camera, renderer, domElement, traceWorld,
     hudRoot: document.body,
     isFirstPerson: canFire,
     canSelect: () => started && player()?.alive && rules.getState().phase !== 'ended',

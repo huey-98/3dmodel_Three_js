@@ -137,6 +137,7 @@ function canUseGun() {
 const gun = createCarbine({
   scene,
   camera,
+  renderer,
   domElement: renderer.domElement,
   isFirstPerson: canUseGun,
   canSelect: () => mode === '3v3' && ruleAt !== null
