@@ -1,6 +1,6 @@
 // A 厅中央双罐、吊车、天桥、Mini 与两侧入口。
 import * as THREE from 'three';
-import { MARKS, FLOOR_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN } from '../layout.js';
+import { MARKS, FLOOR_Y, MEZZ_Y, SLAB, A_ROOF, BRIDGE_Y, HEAVEN_HEAD, HEAVEN_WIN, A_WEST, VENT_X0, VENT_X1, WEST_SHIFT } from '../layout.js';
 import { buildEastWing } from './eastWing.js';
 import { buildLobby } from './lobby.js';
 
@@ -19,14 +19,16 @@ function buildVentCap(ctx) {
   volume(17.9, 19.4, 0, 2.2, 30.5, 32, kit.metal);
   solid(17.9, 19.4, 30.5, 32, 0, 2.2);
   // 西井背板和百叶贴南墙，井口正上方留给爬梯。
-  volume(7.86, 9.74, 0, 2.65, 31.91, 32, kit.stepFace);
+  volume(VENT_X0 - 0.04, VENT_X1 + 0.04, 0, 2.65, 31.91, 32, kit.stepFace);
   for (let y = 0.23; y < 2.6; y += 0.19) {
-    volume(7.98, 9.62, y, y + 0.095, 31.84, 31.91, kit.beam);
+    volume(VENT_X0 + 0.08, VENT_X1 - 0.08, y, y + 0.095, 31.84, 31.91, kit.beam);
   }
-  volume(7.86, 9.74, 2.6, 2.74, 31.71, 32, kit.hazard);
-  ctx.crate(1.16, 7.37, 26.96);
-  volume(6.78, 7.96, 0.08, 1.09, 26.37, 27.55, kit.lobbyBlue);
-  for (const y of [0.13, 1.03]) volume(6.74, 8, y, y + 0.08, 26.33, 27.59, kit.beam);
+  volume(VENT_X0 - 0.04, VENT_X1 + 0.04, 2.6, 2.74, 31.71, 32, kit.hazard);
+  ctx.crate(1.16, 7.37 - WEST_SHIFT, 26.96);
+  volume(6.78 - WEST_SHIFT, 7.96 - WEST_SHIFT, 0.08, 1.09, 26.37, 27.55, kit.lobbyBlue);
+  for (const y of [0.13, 1.03]) {
+    volume(6.74 - WEST_SHIFT, 8 - WEST_SHIFT, y, y + 0.08, 26.33, 27.59, kit.beam);
+  }
 }
 
 function buildCanisters({ kit, group, platform, solid, box, volume }) {
@@ -68,9 +70,9 @@ function buildCanisters({ kit, group, platform, solid, box, volume }) {
       box(1.47, 0.02, 2.1, kit.metal, x + 0.91, 0.009, 25.85 + i * 2.23);
     }
   }
-  for (const x of [7.85, 9.75]) box(0.09, 0.04, 1.8, kit.hazard, x, 0.02, 31.1);
-  box(1.98, 0.04, 0.09, kit.hazard, 8.8, 0.02, 30.15);
-  for (const x of [6.64, 19.36]) {
+  for (const x of [VENT_X0 - 0.05, VENT_X1 + 0.05]) box(0.09, 0.04, 1.8, kit.hazard, x, 0.02, 31.1);
+  box(1.98, 0.04, 0.09, kit.hazard, (VENT_X0 + VENT_X1) / 2, 0.02, 30.15);
+  for (const x of [6.64 - WEST_SHIFT, 19.36]) {
     for (const [a, b] of [[12.7, 19], [26.2, 28], [29.86, 32]]) {
       volume(x - 0.045, x + 0.045, 0, 0.22, a, b, kit.stepFace);
     }
@@ -80,14 +82,16 @@ function buildCanisters({ kit, group, platform, solid, box, volume }) {
 function buildCrane({ kit, box }) {
   const { x0, x1, z } = MARKS.crane;
   const mid = (x0 + x1) / 2;
+  const { x0: catX0, x1: catX1 } = MARKS.catwalk;
+  const catMid = (catX0 + catX1) / 2;
   for (const y of [BRIDGE_Y - 0.74, BRIDGE_Y - 0.04]) box(x1 - x0, 0.1, 1.29, kit.lobbyGold, mid, y, z);
   box(1.24, 0.36, 1.32, kit.stepFace, 14.9, BRIDGE_Y - 0.92, z);
-  for (const x of [6.97, 8.26, 17.84, 19.18]) {
+  for (const x of [6.97 - WEST_SHIFT, 8.26 - WEST_SHIFT, 17.84, 19.18]) {
     box(0.07, 0.014, 15.9, kit.linePaint, x, BRIDGE_Y + 0.008, 22.35);
   }
-  for (const pz of [14.26, 30.45]) box(12.7, 0.014, 0.07, kit.linePaint, 13.05, BRIDGE_Y + 0.008, pz);
-  for (const x of [8.36, 17.74]) box(0.08, 0.2, 15.9, kit.stepFace, x, BRIDGE_Y - 0.09, 22.35);
-  for (const x of [6.69, 19.31]) {
+  for (const pz of [14.26, 30.45]) box(catX1 - catX0, 0.014, 0.07, kit.linePaint, catMid, BRIDGE_Y + 0.008, pz);
+  for (const x of [8.36 - WEST_SHIFT, 17.74]) box(0.08, 0.2, 15.9, kit.stepFace, x, BRIDGE_Y - 0.09, 22.35);
+  for (const x of [6.69 - WEST_SHIFT, 19.31]) {
     for (const pz of [13, 17.56, 26.9, 31.72]) {
       if (x > 19 && pz < 18) continue;
       const height = BRIDGE_Y + 1.4;
@@ -164,25 +168,28 @@ function buildHeavenWindow(ctx) {
 function buildTowerShell(ctx) {
   const y0 = 5.3;
   const y1 = A_ROOF - 0.7;
-  windowRow(ctx, 'x', 5.93, 12.8, 31.4, y0, y1);
+  const east = 20;
+  const width = east - A_WEST;
+  const mid = (A_WEST + east) / 2;
+  windowRow(ctx, 'x', A_WEST - 0.07, 12.8, 31.4, y0, y1);
   buildHeavenWindow(ctx);
-  windowRow(ctx, 'z', 11.93, 6.5, 19.3, y0, y1);
+  windowRow(ctx, 'z', 11.93, A_WEST + 0.5, 19.3, y0, y1);
   // 南立面：连续高窗、厂牌底带和分段压型钢板。
   const { box, kit } = ctx;
   const blue = new THREE.MeshStandardMaterial({ color: 0x326084 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x395467 });
   const facadeBottom = MEZZ_Y;
-  box(14, A_ROOF - facadeBottom, 0.08, kit.metal, 13, (A_ROOF + facadeBottom) / 2, 32.65);
-  box(14.2, 0.8, 0.1, blue, 13, MEZZ_Y + 0.55, 32.75);
+  box(width, A_ROOF - facadeBottom, 0.08, kit.metal, mid, (A_ROOF + facadeBottom) / 2, 32.65);
+  box(width + 0.2, 0.8, 0.1, blue, mid, MEZZ_Y + 0.55, 32.75);
   for (const y of [BRIDGE_Y + 0.1, A_ROOF - 1.25]) {
-    box(13.5, 1.45, 0.12, glass, 13, y, 32.76);
-    box(14.2, 0.15, 0.42, kit.beam, 13, y - 0.78, 32.84);
-    for (let x = 6.25; x < 20; x += 1.5) {
+    box(width - 0.5, 1.45, 0.12, glass, mid, y, 32.76);
+    box(width + 0.2, 0.15, 0.42, kit.beam, mid, y - 0.78, 32.84);
+    for (let x = A_WEST + 0.25; x < east; x += 1.5) {
       box(0.1, 1.45, 0.12, kit.trim, x, y, 32.86);
     }
   }
-  box(14.4, 0.4, 0.65, blue, 13, A_ROOF + 1, 32.56);
-  for (const x of [6.1, 19.9]) box(0.22, A_ROOF - MEZZ_Y + 1, 0.18, kit.beam, x, (A_ROOF + MEZZ_Y + 1) / 2, 32.74);
+  box(width + 0.4, 0.4, 0.65, blue, mid, A_ROOF + 1, 32.56);
+  for (const x of [A_WEST + 0.1, 19.9]) box(0.22, A_ROOF - MEZZ_Y + 1, 0.18, kit.beam, x, (A_ROOF + MEZZ_Y + 1) / 2, 32.74);
   const { group } = ctx;
   for (const [x, z] of [[10.2, 18], [15.6, 22], [12.4, 28]]) {
     const light = new THREE.PointLight(0xfff1d6, 8, 18, 2);
@@ -193,7 +200,7 @@ function buildTowerShell(ctx) {
 }
 
 function buildHallStructure({ box, kit }) {
-  const xWest = 6.72, xEast = 19.24;
+  const xWest = 6.72 - WEST_SHIFT, xEast = 19.24;
   // 屋架下弦高于天桥上的人物，端部坐在两侧墙柱上。
   for (const z of [14.5, 18.7, 23, 27.3, 31.7]) {
     for (const y of [A_ROOF - 1.12, A_ROOF - 0.12]) {
@@ -211,7 +218,7 @@ function buildHallStructure({ box, kit }) {
   }
   // 天桥托座固定在实墙，避开天堂梯口及黄房屋顶。
   for (const [wall, end, zs] of [
-    [xWest, 8.15, [15.8, 18.5, 27, 29.5]],
+    [xWest, 8.15 - WEST_SHIFT, [15.8, 18.5, 27, 29.5]],
     [xEast, 17.95, [19.6, 23, 26, 30.7]],
   ]) {
     for (const z of zs) {

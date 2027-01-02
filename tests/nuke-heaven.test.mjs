@@ -7,7 +7,7 @@ import { createWorldHelpers } from '../src/scenes/nuke/world/helpers.js';
 import { LADDERS, SPAWNS, ROOMS, BRIDGE_Y } from '../src/scenes/nuke/layout.js';
 import { blockedAt, groundAt, roomAt, cameraReach, ceilingAt } from '../src/scenes/nuke/physics.js';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
-import { MARKS, A_ROOF, SLAB } from '../src/scenes/nuke/layout.js';
+import { MARKS, A_ROOF, SLAB, HUT_WEST } from '../src/scenes/nuke/layout.js';
 
 setupWorldTestEnvironment();
 const { createNukeWorld } = await import('../src/scenes/nuke/world.js');
@@ -100,5 +100,5 @@ test('东楼外挑托梁下保留低屋面站立净空，黄房门前可通行',
       new THREE.Vector3(0, 1, 0), room, 4.2) <= 0.66);
     assert.equal(blockedAt(fullWorld, 26.5, z, 0.34, 5.4), true);
   }
-  assert.equal(blockedAt(fullWorld, 4.4, 24.5, 0.34, 0.54), false);
+  assert.equal(blockedAt(fullWorld, HUT_WEST + 0.15, 24.5, 0.34, 0.54), false);
 });

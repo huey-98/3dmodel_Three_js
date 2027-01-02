@@ -1,7 +1,7 @@
 // 反应堆穹顶、冷却塔、厂房剪影和场内灯杆。纯视觉，不挡路。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { A_WALL_TOP } from '../layout.js';
+import { A_WALL_TOP, A_WEST } from '../layout.js';
 
 // 合批后静态表面不受太阳光影响，沿经度在贴图里保留明暗和横向接缝。
 export function roundCladding(color) {
@@ -112,8 +112,9 @@ export function buildBackdrop(ctx) {
   addTower(group, mat, -36, -14, 51.5, 18);
   // 东塔底边让开铁板北墙 (z=-16.6)。
   addTower(group, mat, 33, -28, 54, 13);
-  ctx.box(15.3, 0.9, 16.5, ctx.kit.beam, 12.8, A_WALL_TOP - 0.1, 22);
-  addDome(ctx, cladding, 12.8, 22, A_WALL_TOP + 2.5, 7.4, 2.2);
+  const hallMid = (A_WEST + 19.4) / 2;
+  ctx.box(19.4 - A_WEST + 1.9, 0.9, 16.5, ctx.kit.beam, hallMid, A_WALL_TOP - 0.1, 22);
+  addDome(ctx, cladding, hallMid, 22, A_WALL_TOP + 2.5, 7.4, 2.2);
   addDome(ctx, cladding, 60, -2, 12, 8.25, 12);
   addFactory(group, plant, -22, 90, 20, 26, 12);
   addFactory(group, plantDark, 10, 102, 26, 22, 14);

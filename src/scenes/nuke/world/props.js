@@ -1,7 +1,7 @@
 // 地面包点字和 Cedar Creek 招牌。薄盒贴地，不挡人。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { SPAWNS, ZONES, FLOOR_Y, B_Y, CT_Y } from '../layout.js';
+import { SPAWNS, ZONES, FLOOR_Y, B_Y, CT_Y, A_WEST } from '../layout.js';
 
 function zoneByName(name) {
   for (const z of ZONES) if (z.name === name) return z;
@@ -64,7 +64,7 @@ export function buildProps(ctx) {
 
   const mat = new THREE.MeshStandardMaterial({ map: signTex(), roughness: 0.62, metalness: 0.05 });
   const sign = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.48, 0.08), mat);
-  sign.position.set(13, 8.6, 32.85);
+  sign.position.set((A_WEST + 20) / 2, 8.6, 32.85);
   sign.castShadow = true;
   sign.receiveShadow = true;
   group.add(sign);

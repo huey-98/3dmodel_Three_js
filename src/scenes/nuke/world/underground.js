@@ -4,7 +4,7 @@ import { canvasTex } from '@shared/canvasTex.js';
 import {
   B_Y, LOWER_H, DUCT_TOP, SERVICE_HEIGHT as HEIGHT, SERVICE_WALLS, STAIRS,
   DOUBLE_DOOR, DOUBLE_STAIR, DOUBLE_HALL_END, DUCT_EAST, EAST_OPENING, CROSS_HALL, SOUTH_DUCT,
-  SINGLE_ROOM, SINGLE_DOOR, B_DOOR_H, GLASS_HEAD, serviceRoof,
+  SINGLE_ROOM, SINGLE_DOOR, B_DOOR_H, GLASS_HEAD, serviceRoof, VENT_X0, VENT_X1,
 } from '../layout.js';
 
 const [north, south] = DOUBLE_DOOR;
@@ -234,8 +234,9 @@ function buildDuct(ctx) {
     for (const x of [x0 + 0.02, x1 - 0.02]) box(0.04, 2.25, 0.04, steel, x, LOWER_H + 1.125, z);
   }
   // 井口压边。梯子贴西壁，跨出方向保持开放。
-  for (const z of [30.17, 32.03]) box(1.92, 0.055, 0.08, kit.metal, 8.8, 0.027, z);
-  box(0.1, 0.055, 1.9, kit.hazard, 9.74, 0.027, 31.1);
+  const ventMid = (VENT_X0 + VENT_X1) / 2;
+  for (const z of [30.17, 32.03]) box(VENT_X1 - VENT_X0 + 0.12, 0.055, 0.08, kit.metal, ventMid, 0.027, z);
+  box(0.1, 0.055, 1.9, kit.hazard, VENT_X1 + 0.04, 0.027, 31.1);
   for (const x of [10.3, 13.54, 15.46, 19.5, 21.04]) {
     box(0.04, 0.04, 1.8, steel, x, DUCT_TOP - 0.02, 31.1);
     for (const z of [30.22, 31.98]) box(0.04, 2.25, 0.04, steel, x, LOWER_H + 1.125, z);

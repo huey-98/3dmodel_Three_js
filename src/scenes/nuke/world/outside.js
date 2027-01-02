@@ -1,7 +1,7 @@
 // 外场：筒仓、货箱、Mini 附房、车库与 K1 立面。墙洞与楼板由 layout.js 定义。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { MARKS, MINI_EAST_DOOR, T_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y, SILO_TOP } from '../layout.js';
+import { MARKS, MINI_EAST_DOOR, T_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y, SILO_TOP, A_WEST } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 import { roundCladding } from './backdrop.js';
 
@@ -287,8 +287,9 @@ function buildMiniRoom(ctx) {
     brace.rotation.z = 0.42;
   }
   // 主楼南墙的窗台下沿和附房屋面收口。
-  box(14, 0.18, 0.65, kit.beam, 13, 5.45, 32.9);
-  for (const x of [6.2, 19.8]) {
+  const southMid = (A_WEST + 20) / 2;
+  box(20 - A_WEST, 0.18, 0.65, kit.beam, southMid, 5.45, 32.9);
+  for (const x of [A_WEST + 0.2, 19.8]) {
     box(0.22, 1.05, 0.28, kit.beam, x, 5.15, 32.8);
   }
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), kit.aSign);

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
 import { PERSON_R } from '../src/scenes/nuke/constants.js';
 
-import { B_Y, LOWER_H, SLAB, GLASS_STAIR, HUT_FLOOR, HUT_Y, SPAWNS, MARKS, serviceRoof } from '../src/scenes/nuke/layout.js';
+import { B_Y, LOWER_H, SLAB, GLASS_STAIR, HUT_FLOOR, HUT_WEST, HUT_EAST, HUT_Y, A_WEST, LOBBY_DOOR, VENT_X0, VENT_X1, VENT_LADDER, WEST_SHIFT, SPAWNS, MARKS, serviceRoof } from '../src/scenes/nuke/layout.js';
 import { roomAt, ceilingAt, maxRayInside, cameraReach, blockedAt, groundAt, zoneAt, ladderAt } from '../src/scenes/nuke/physics.js';
 
 const midEye = LOWER_H + 1.65;
@@ -83,25 +83,37 @@ test('完整地图中匪厅经吱吱和黄房可分别双向进出 A，黄房不
       assert.equal(y, expected ?? 0);
     }
   }
+  const doorX = (LOBBY_DOOR[0] + LOBBY_DOOR[1]) / 2;
+  const hutX = SPAWNS.hut.x;
+  const ventTopX = SPAWNS.ventTop.x;
   for (const route of [
-    [[-2, 24.5], [0, 24.5], [0, 28.95], [7.25, 28.95], [7.25, 31.1]],
-    [[-2, 24.5], [7.72, 24.5, HUT_FLOOR], [7.72, 19.6, HUT_FLOOR], [7.72, 17], [13, 17]],
+    [[-2, 24.5], [doorX, 24.5], [doorX, 28.95], [ventTopX, 28.95], [ventTopX, 31.1]],
+    [[-2, 24.5], [hutX, 24.5, HUT_FLOOR], [hutX, 19.6, HUT_FLOOR], [hutX, 17], [13, 17]],
   ]) {
     walk(route);
     walk([...route].reverse());
   }
-  for (const [x, z, y] of [[6.3, 16.8, 0], [8.82, 24.5, HUT_FLOOR], [7.72, 26, HUT_FLOOR], [3, 26.3, 0]]) {
+  for (const [x, z, y] of [
+    [A_WEST + 0.3, 16.8, 0], [HUT_EAST - 0.13, 24.5, HUT_FLOOR],
+    [hutX, 26, HUT_FLOOR], [3, 26.3, 0],
+  ]) {
     assert.ok(blockedAt(world, x, z, 0.34, y));
   }
+  // A 厅西墙向西移，旧墙面位置成为 A 包点，匪厅东侧被压缩。
+  assert.equal(blockedAt(world, 6, 16.8, 0.34, 0), false);
+  assert.equal(zoneAt(6, 16.8, 0), 'A 包点');
+  assert.equal(zoneAt(A_WEST - 0.2, 20, 0), '匪厅');
+  assert.ok(blockedAt(world, 7.37 - WEST_SHIFT, 26.96, 0.34, 0), '黄房旁箱子随墙西移');
   for (const key of ['lobby', 'squeaky', 'hut', 'aView', 'a']) {
     const { x, y, z, label } = SPAWNS[key];
     assert.equal(groundAt(world, x, z, 0.34, y), y);
     assert.ok(!blockedAt(world, x, z, 0.34, y));
     assert.equal(zoneAt(x, z, y), label);
   }
-  const ladder = ladderAt(world, 3.9, 21.7, 0);
+  const escapeLadderX = 3.9 - WEST_SHIFT;
+  const ladder = ladderAt(world, escapeLadderX, 21.7, 0);
   assert.equal(groundAt(world, ladder.exitX, ladder.exitZ, 0.34, HUT_Y), HUT_Y);
-  assert.ok(clear([3.9, 1, 21.7], [3.9, 5, 21.7]));
+  assert.ok(clear([escapeLadderX, 1, 21.7], [escapeLadderX, 5, 21.7]));
   const c = MARKS.aCanisters;
   for (const x of [c.x - c.offset, c.x + c.offset]) {
     assert.ok(blockedAt(world, x, c.z, 0.34, 0));
@@ -111,15 +123,23 @@ test('完整地图中匪厅经吱吱和黄房可分别双向进出 A，黄房不
 
 test('天桥俯视可见 Mini、管道井和两道入口，匪厅能透过左侧蓝门看见梯子', () => {
   const { x, y, z } = SPAWNS.aView;
-  for (const target of [[13, 1.6, 32], [8.8, 0.1, 30.3], [6.65, 2.2, 29.45], [7.72, 1.65, 20.35]]) {
+  const hutX = SPAWNS.hut.x;
+  const ventMid = (VENT_X0 + VENT_X1) / 2;
+  for (const target of [
+    [13, 1.6, 32], [ventMid, 0.1, 30.3],
+    [A_WEST + 0.65, 2.2, 29.45], [hutX, 1.65, 20.35],
+  ]) {
     assert.ok(clear([x, y + 1.65, z], target), target.join(','));
   }
-  assert.ok(clear([-2.05, 1.65, 28.95], [4.12, 1.65, 21.7]));
-  assert.ok(clear([-2.05, 1.65, 28.95], [12, 1.65, 28.95]));
-  assert.ok(clear([-2, 1.65, 24.5], [7.72, 2.19, 24.5]));
-  assert.ok(clear([7.72, 2.19, 24.5], [7.72, 1.65, 16]));
-  assert.ok(!clear([7.72, 2.19, 24.5], [10.5, 2.19, 24.5]));
-  for (const [px, pz, dx, dz] of [[6.7, 28.95, -1, 0], [4.8, 24.5, -1, 0], [7.72, 20.25, 0, 1]]) {
+  const sq = SPAWNS.squeaky;
+  assert.ok(clear([sq.x, 1.65, sq.z], [4.12 - WEST_SHIFT, 1.65, 21.7]));
+  assert.ok(clear([sq.x, 1.65, sq.z], [12, 1.65, 28.95]));
+  assert.ok(clear([-2, 1.65, 24.5], [hutX, 2.19, 24.5]));
+  assert.ok(clear([hutX, 2.19, 24.5], [hutX, 1.65, 16]));
+  assert.ok(!clear([hutX, 2.19, 24.5], [10.5, 2.19, 24.5]));
+  for (const [px, pz, dx, dz] of [
+    [A_WEST + 0.7, 28.95, -1, 0], [HUT_WEST + 0.4, 24.5, -1, 0], [hutX, 20.25, 0, 1],
+  ]) {
     const room = roomAt(world, px, pz, 0.54);
     assert.ok(cameraReach(world, new THREE.Vector3(px, 1.95, pz), new THREE.Vector3(dx, 0, dz), room, 4.2) >= 4.2);
   }
@@ -168,7 +188,7 @@ test('横廊第三人称镜头和角色之间没有吊灯遮挡', () => {
 test('合批后风管两处出口和 A 井畅通，管壁、地板和顶板不漏光', () => {
   assert.ok(clear([24.7, midEye, 33.3], [22, midEye, 33.3]));
   assert.ok(clear([22, midEye, 33.3], [22, midEye, 31.1]));
-  assert.ok(clear([22, midEye, 31.1], [8.4, midEye, 31.1]));
+  assert.ok(clear([22, midEye, 31.1], [VENT_LADDER.x, midEye, 31.1]));
   assert.ok(clear([14.5, midEye, 31.1], [14.5, midEye, 41.1]));
   for (const x of [13.2, 15.9, 16.5]) {
     assert.ok(clear([x, midEye, 41], [x, midEye, 39.3]));
@@ -181,7 +201,7 @@ test('合批后风管两处出口和 A 井畅通，管壁、地板和顶板不�
   }
   for (const z of [39.8, 41.1, 42.6]) assert.ok(clear([14, midEye, z], [40, midEye, z]));
   assert.ok(clear([14.5, midEye, 31.1], [14.5, midEye, 34]));
-  assert.ok(clear([8.4, midEye, 31.1], [8.4, 1.7, 31.1]));
+  assert.ok(clear([VENT_LADDER.x, midEye, 31.1], [VENT_LADDER.x, 1.7, 31.1]));
   for (const x of [11, 18, 20, 21]) {
     assert.ok(!clear([x, midEye, 31.1], [x, midEye, 34]));
     assert.ok(!clear([x, midEye, 31.1], [x, LOWER_H - 0.4, 31.1]));

@@ -7,7 +7,7 @@ import { createPlaySettings, createSceneRenderer } from '@shared/playSettings.js
 import { createPerfStats } from '@shared/perfStats.js';
 import { createNukeWorld } from './world.js';
 import { createSky } from './world/landscape.js';
-import { CT_DOOR, MEZZ_Y, BRIDGE_Y, SPAWNS } from './layout.js';
+import { CT_DOOR, MEZZ_Y, BRIDGE_Y, SPAWNS, A_WEST } from './layout.js';
 import { GRAVITY, JUMP_SPEED, PERSON_R, WALK_SPEED, RUN_SPEED, CLIMB_SPEED, EYE_HEIGHT, STEP_UP } from './constants.js';
 import { groundAt, blockedAt, zoneAt, roomAt, ceilingAt, cameraReach, roofCameraReach, ladderAt, stairAt, slideMove, walkGround } from './physics.js';
 
@@ -255,7 +255,7 @@ function animate(now) {
       jumpVel -= GRAVITY * dt;
       feetY += jumpVel * dt;
       // 地下通道、风管和桥下的净高与相机共用同一组边界，竖井仍可向上爬。
-      const inAHall = p.x >= 6.6 && p.x <= 19.4 && p.z >= 12.6 && p.z <= 32;
+      const inAHall = p.x >= A_WEST + 0.6 && p.x <= 19.4 && p.z >= 12.6 && p.z <= 32;
       const underEastBalcony = p.x >= 25.6 && p.x <= 28 && p.z >= 12.2 && p.z <= 19.5
         && p.y >= MEZZ_Y - 0.1 && p.y < BRIDGE_Y;
       if (jumpVel > 0 && (p.y < 0 || inAHall || underEastBalcony)) {

@@ -1,7 +1,7 @@
 // 室内道具和铁板红廊装饰。门洞和墙体碰撞由 layout.js 统一登记。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { ZONES, FLOOR_Y, RAMP_DOORS, RAMP_DOOR_HEIGHT } from '../layout.js';
+import { ZONES, FLOOR_Y, RAMP_DOORS, RAMP_DOOR_HEIGHT, A_WEST } from '../layout.js';
 
 function zoneByName(name) {
   for (const z of ZONES) if (z.name === name) return z;
@@ -119,8 +119,9 @@ function buildRedCorridor(ctx) {
   panel('x', -3, 9.4, 2.6, 1);
   panel('x', -10, -3, 6.6, 1);
   panel('z', 6.6, 14, -9.4, 1);
-  // 奖杯房东墙贴在 A 厅西墙 (x=6) 内侧，从 z=8.6 一直收到南墙。
-  panel('z', 8.6, 14, 6, -1);
+  // 奖杯房东墙贴在 A 厅西墙内侧；A 厅西墙西移后南段收到新墙面。
+  panel('z', 8.6, 12, 6, -1);
+  panel('z', 12, 14, A_WEST, -1);
   for (const [x, z] of [[-6.2, 8.4], [-6.2, 12], [0.8, 11], [-0.2, 5.2], [4, 5.2], [8, 5.2], [12, 5.2]]) {
     box(1.56, 0.08, 0.64, frame, x, 3.95, z);
     box(1.4, 0.04, 0.5, light, x, 3.89, z);
