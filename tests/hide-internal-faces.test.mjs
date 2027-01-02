@@ -74,3 +74,33 @@ test('大地面压在楼底下的部分丢掉，四周露出来的边还在', ()
   // 20 米地面切成 5×5 格；只有正中 4×4 格完整落在 8×8 楼体底面内。
   assert.equal(topArea, 384);
 });
+
+test('同平面上分离的面保持原样，局部重叠仍裁剪并插值 UV', () => {
+  const left = boxMesh(4, 2, 4, 0, 0, 0);
+  const overlap = boxMesh(4, 2, 4, 2, 0, 0);
+  const far = boxMesh(4, 2, 4, 20, 0, 0);
+  const farPosition = Array.from(far.geometry.attributes.position.array);
+  const farUv = Array.from(far.geometry.attributes.uv.array);
+  stripInternalBoxFaces([left, overlap, far]);
+  assert.equal(far.geometry.type, 'BoxGeometry');
+  assert.deepEqual(Array.from(far.geometry.attributes.position.array), farPosition);
+  assert.deepEqual(Array.from(far.geometry.attributes.uv.array), farUv);
+  const pos = left.geometry.attributes.position;
+  const uv = left.geometry.attributes.uv;
+  assert.ok(pos.count > 0 && uv.count === pos.count);
+  assert.ok(Array.from(uv.array).every(Number.isFinite));
+  let topArea = 0;
+  for (let i = 0; i < pos.count; i += 3) {
+    if (pos.getY(i) !== 1 || pos.getY(i + 1) !== 1 || pos.getY(i + 2) !== 1) continue;
+    topArea += Math.abs((pos.getX(i + 1) - pos.getX(i)) * (pos.getZ(i + 2) - pos.getZ(i))
+      - (pos.getZ(i + 1) - pos.getZ(i)) * (pos.getX(i + 2) - pos.getX(i))) / 2;
+  }
+  assert.equal(topArea, 8);
+  let cutVertices = 0;
+  for (let i = 0; i < pos.count; i += 1) {
+    if (pos.getY(i) !== 1 || Math.abs(pos.getX(i)) > 1e-6) continue;
+    assert.ok(Math.abs(uv.getX(i) - 0.5) < 1e-6);
+    cutVertices += 1;
+  }
+  assert.ok(cutVertices > 0);
+});

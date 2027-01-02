@@ -1,5 +1,9 @@
 # 场景性能基线
 
+## 2027-01-02 地图构建、碰撞和交火查询
+
+[第二轮优化与验收记录](../plans/perf-cpu-round2.md) 比较了 `0474098` 与本轮实现的 CPU 耗时、浏览器表现和五个机位的画质。运行 `node scripts/measure-world-cpu.mjs` 可测当前代码，追加旧版源码根目录可用相同输入测历史版本。该脚本使用测试 Canvas，计时不包含浏览器绘制。
+
 ## 2027-01-02 双卡基线与第一人称近景成本（探索性重测）
 
 Windows，生产构建本地预览（Vite `preview`），Chrome Headless，视口 1280×720、DPR 1.5（绘制缓冲 1497×842，pixelRatio 1.17），默认 MSAA 开、阴影关、`INTERNAL_PIXEL_SCALE` 0.78。默认无头 Chrome 实际落在 **Intel UHD Graphics (0x46A3)**；加 `--use-angle=d3d11 --force-high-performance-gpu` 后为 **RTX 4060 Laptop GPU (0x28A0)**。下表 `renderAvg` 为原 `scripts/measure-perf.mjs` 的 8×render+readPixels 口径；绘制调用为 `?stats` 快照值（已包含当次所有 render pass）。
@@ -401,3 +405,7 @@ Node.js 24.16.0 使用测试世界与提交 `594565f` 对照。建图取同一�
 | --- | ---: | ---: | ---: | ---: |
 | 广场 | 535 | 19.7k | 3.2–3.6 ms | 59.5–60 |
 | 第一人称 | 559 | 14.5k | 3.8 ms | 60 |
+
+## 2027-01-02：第三轮游玩性能复核
+
+计划与测量方法见 [第三轮计划](../plans/perf-gameplay-round3.md)。Dust2 保留 16 米静态分块。Node 同地图对比 65 条路线，新旧航点一致。重规划测试的开局和掉包状态签名一致。单次测量受系统负载影响，浏览器数据需结合计划中的环境与采样限制解读。

@@ -6,9 +6,9 @@ import { PERSON_R } from './constants.js';
 import { createDust2Bomb } from './bomb.js';
 import { createDust2BombVisual } from './bombVisual.js';
 import { createDust2Combat } from './combat.js';
-import { DUST2_ROSTER, DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
+import { DUST2_ROSTER, DUST2_SITES, DUST2_TEAM_SPAWNS, dust2OpeningRoutes } from './matchLayout.js';
 import { matchClockDelta, matchHoldInterrupted } from './matchClock.js';
-import { createDust2NavigationAsync } from './navigation.js';
+import { createDust2NavigationAsync, warmDust2Navigation } from './navigation.js';
 import { blockedAt, groundAt } from './physics.js';
 
 const SIDE_LABEL = { attack: '匪方', defense: '警方' };
@@ -58,6 +58,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   let blastView = 0;
   let lastVitals = '';
   let disposed = false;
+  let stopWarmup = () => {};
 
   const rules = createDust2Bomb({
     sites: DUST2_SITES,
@@ -147,6 +148,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
 
   function begin(nextSide) {
     if (!combat) return;
+    stopWarmup();
     side = nextSide;
     kills = 0;
     rules.resetMatch(side);
@@ -329,6 +331,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
     if (disposed) return;
     combat = createDust2Combat({ world, navigation, scene, sites: DUST2_SITES, teamSpawns: DUST2_TEAM_SPAWNS, traceWorld });
     resetActors({ resetCombat: false });
+    stopWarmup = warmDust2Navigation(navigation, dust2OpeningRoutes());
     ui.attack.disabled = ui.defense.disabled = false;
     if (new URLSearchParams(location.search).has('stats')) {
       window.__dust2Match = { combat, navigation, rules, world, camera, bombVisual: visual.group, getViewedId: () => viewedId };
@@ -338,6 +341,7 @@ export function createDust2Match({ scene, camera, renderer, world, view, setting
   function dispose() {
     if (disposed) return;
     disposed = true;
+    stopWarmup();
     combat?.dispose();
     gun.dispose();
     visual.dispose?.();

@@ -167,6 +167,28 @@ function* buildDust2Navigation(world) {
     }
   }
 
+  const nodesById = new Array(nodes.size);
+  const edgeOffsets = new Uint32Array(nodes.size + 1);
+  let edgeCount = 0;
+  for (const node of nodes.values()) {
+    nodesById[node.id] = node;
+    edgeOffsets[node.id] = edgeCount;
+    edgeCount += node.edges.length;
+  }
+  edgeOffsets[nodes.size] = edgeCount;
+  const edgeTargets = new Uint32Array(edgeCount);
+  const edgeNodes = new Array(edgeCount);
+  const edgeCosts = new Float64Array(edgeCount);
+  for (const node of nodes.values()) {
+    let offset = edgeOffsets[node.id];
+    for (const edge of node.edges) {
+      edgeNodes[offset] = edge.node;
+      edgeTargets[offset] = edge.node.id;
+      edgeCosts[offset++] = edge.cost;
+    }
+    node.edges.length = 0;
+  }
+
   function nearest(position, maxDistance = 3) {
     let best = null;
     let score = Infinity;
@@ -288,13 +310,17 @@ function* buildDust2Navigation(world) {
       if (currentEntry.g !== cost[current.id]) continue;
       if (current === end) break;
       closed[current.id] = 1;
-      for (const edge of current.edges) {
-        const next = edge.node;
-        if (closed[next.id]) continue;
-        const trial = currentEntry.g + edge.cost;
-        if (trial >= cost[next.id]) continue;
-        came[next.id] = current;
-        cost[next.id] = trial;
+      // A bucket can retain a superseded node with the same rounded key.
+      // Its original edge list is empty, so it must remain a dead end.
+      if (nodesById[current.id] !== current) continue;
+      for (let edge = edgeOffsets[current.id]; edge < edgeOffsets[current.id + 1]; edge++) {
+        const nextId = edgeTargets[edge];
+        if (closed[nextId]) continue;
+        const trial = currentEntry.g + edgeCosts[edge];
+        if (trial >= cost[nextId]) continue;
+        came[nextId] = current;
+        cost[nextId] = trial;
+        const next = edgeNodes[edge];
         push({ node: next, g: trial, f: trial + heuristic(next) });
       }
     }
@@ -365,4 +391,30 @@ export async function createDust2NavigationAsync(world, { batchSize = 4, yieldTo
     }
     await yieldToMain();
   } while (true);
+}
+
+// Warm one route per idle callback. Stopping leaves the ordinary bounded path
+// cache usable and never changes the navigation results or the simulation.
+export function warmDust2Navigation(navigation, routes, {
+  schedule = globalThis.requestIdleCallback
+    ? (callback) => globalThis.requestIdleCallback(callback)
+    : (callback) => setTimeout(callback, 40),
+  cancel = globalThis.cancelIdleCallback
+    ? (handle) => globalThis.cancelIdleCallback(handle)
+    : (handle) => clearTimeout(handle),
+} = {}) {
+  let stopped = false;
+  let index = 0;
+  let handle = null;
+  function next() {
+    if (stopped || index >= routes.length) return;
+    const [start, goal] = routes[index++];
+    navigation.findPath(start, goal);
+    if (index < routes.length) handle = schedule(next);
+  }
+  if (routes.length) handle = schedule(next);
+  return () => {
+    stopped = true;
+    if (handle !== null) cancel(handle);
+  };
 }

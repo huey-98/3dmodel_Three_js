@@ -17,6 +17,7 @@ import { buildBackdrop } from './world/backdrop.js';
 import { ROOMS } from './layout.js';
 import { bakeStaticWorld } from '@shared/mergeStaticMeshes.js';
 import { bakePointLightsIntoAtlas } from '@shared/bakePointLights.js';
+import { createCollisionIndex } from './physics.js';
 
 export function createDust2World() {
   const kit = createDust2Kit();
@@ -51,6 +52,7 @@ export function createDust2World() {
     solids,
     platforms,
     rooms,
+    collisionIndex: createCollisionIndex({ platforms, solids }),
     update(elapsed) {
       updateProps(animated, elapsed);
       if (baked.palms) baked.palms.update();

@@ -282,6 +282,7 @@ test('bakeStaticWorld 可关掉 XZ 切块，留给场景自己裁', () => {
     if (obj.isMesh && String(obj.name).startsWith('atlas:std|opaque')) opaque.push(obj);
   });
   assert.equal(opaque.length, 1);
+  assert.equal(opaque[0].userData.staticAtlas, true);
 });
 
 test('超大切块的地面盒子会细分成紧包围球的多块', () => {
@@ -391,6 +392,7 @@ test('角色关节打成一张蒙皮图集网格', () => {
   assert.ok(skin);
   assert.equal(meshCount(root), 1);
   assert.equal(skin.bones.length, 2);
+  assert.ok(!skin.mesh.userData.staticAtlas);
   assert.ok(root.children.some((obj) => obj.isMesh && obj.customDepthMaterial));
   assert.equal(skin.mesh.material.side, THREE.FrontSide);
   assert.equal(skin.mesh.material.alphaTest, 0);
@@ -426,6 +428,7 @@ test('顶点动画网格合并后仍按区间改 Y', () => {
   ];
   bakeVertexAnimated(root, animated);
   assert.equal(meshCount(root), 1);
+  assert.ok(!root.children.find((obj) => obj.isMesh).userData.staticAtlas);
   assert.equal(animated[0].geo, animated[1].geo);
   assert.ok(animated[0].count > 0);
   assert.equal(animated[0].offset, 0);

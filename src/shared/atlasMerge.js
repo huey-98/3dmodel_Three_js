@@ -800,6 +800,7 @@ export function atlasMergeStatic(root, {
     ySplitAt,
     ySplitPlane,
   });
+  for (const mesh of result.meshes) mesh.userData.staticAtlas = true;
   return {
     sourceMeshes: result.sourceMeshes,
     mergedMeshes: result.meshes.length,

@@ -141,6 +141,11 @@ function polyArea2(poly) {
   return area / 2;
 }
 
+function separatedFromRect(minA, maxA, minB, maxB, rect) {
+  return maxA <= rect[0] + 1e-9 || minA >= rect[1] - 1e-9
+    || maxB <= rect[2] + 1e-9 || minB >= rect[3] - 1e-9;
+}
+
 function subtractRect(poly, rect) {
   const [a0, a1, b0, b1] = rect;
   const pieces = [];
@@ -181,6 +186,9 @@ function clipCoplanarOverlaps(records) {
     const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const world = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const triUv = [[0, 0], [0, 0], [0, 0]];
+    const ab = new THREE.Vector3();
+    const ac = new THREE.Vector3();
+    const n = new THREE.Vector3();
 
     const emitTriangle = (poly, axis, sign, planeLocal) => {
       // 扇形三角化；裁剪后的多边形保持凸性。
@@ -212,9 +220,9 @@ function clipCoplanarOverlaps(records) {
         if (uvAttr) triUv[k] = [uvAttr.getX(id), uvAttr.getY(id)];
         else triUv[k] = [0, 0];
       }
-      const ab = new THREE.Vector3().subVectors(world[1], world[0]);
-      const ac = new THREE.Vector3().subVectors(world[2], world[0]);
-      const n = new THREE.Vector3().crossVectors(ab, ac);
+      ab.subVectors(world[1], world[0]);
+      ac.subVectors(world[2], world[0]);
+      n.crossVectors(ab, ac);
       if (n.lengthSq() < 1e-14) continue;
       n.normalize();
       let axis = -1;
@@ -237,16 +245,27 @@ function clipCoplanarOverlaps(records) {
       const sign = n.getComponent(axis) > 0 ? 1 : -1;
       const plane = world[0].getComponent(axis);
       const list = faces.get(keyFor(axis, sign, plane));
+      // 即使矩形均不相交，也保留原来的投影与回写路径，避免改变浮点舍入。
+      const a = (axis + 1) % 3;
+      const b = (axis + 2) % 3;
+      let hasCoplanarFace = false;
       let rects = null;
       if (list) {
+        const minA = Math.min(world[0].getComponent(a), world[1].getComponent(a), world[2].getComponent(a));
+        const maxA = Math.max(world[0].getComponent(a), world[1].getComponent(a), world[2].getComponent(a));
+        const minB = Math.min(world[0].getComponent(b), world[1].getComponent(b), world[2].getComponent(b));
+        const maxB = Math.max(world[0].getComponent(b), world[1].getComponent(b), world[2].getComponent(b));
         for (const face of list) {
           if (face.record.order <= record.order) continue;
           if (Math.abs(face.plane - plane) > COPLANAR_EPS) continue;
+          hasCoplanarFace = true;
+          const rect = face.rect;
+          if (separatedFromRect(minA, maxA, minB, maxB, rect)) continue;
           if (!rects) rects = [];
-          rects.push(face.rect);
+          rects.push(rect);
         }
       }
-      if (!rects) {
+      if (!hasCoplanarFace) {
         for (let k = 0; k < 3; k += 1) {
           const id = ids[k];
           outPos.push(tri[k].x, tri[k].y, tri[k].z);
@@ -255,22 +274,20 @@ function clipCoplanarOverlaps(records) {
         }
         continue;
       }
-      const a = (axis + 1) % 3;
-      const b = (axis + 2) % 3;
       let polys = [[
         [world[0].getComponent(a), world[0].getComponent(b), triUv[0][0], triUv[0][1]],
         [world[1].getComponent(a), world[1].getComponent(b), triUv[1][0], triUv[1][1]],
         [world[2].getComponent(a), world[2].getComponent(b), triUv[2][0], triUv[2][1]],
       ]];
-      for (const rect of rects) {
+      for (const rect of rects || []) {
         const next = [];
         for (const poly of polys) {
-          const minA = Math.min(...poly.map((p) => p[0]));
-          const maxA = Math.max(...poly.map((p) => p[0]));
-          const minB = Math.min(...poly.map((p) => p[1]));
-          const maxB = Math.max(...poly.map((p) => p[1]));
-          if (maxA <= rect[0] + 1e-9 || minA >= rect[1] - 1e-9
-            || maxB <= rect[2] + 1e-9 || minB >= rect[3] - 1e-9) {
+          let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+          for (const p of poly) {
+            minA = Math.min(minA, p[0]); maxA = Math.max(maxA, p[0]);
+            minB = Math.min(minB, p[1]); maxB = Math.max(maxB, p[1]);
+          }
+          if (separatedFromRect(minA, maxA, minB, maxB, rect)) {
             next.push(poly);
           } else {
             next.push(...subtractRect(poly, rect));

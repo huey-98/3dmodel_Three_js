@@ -4,7 +4,7 @@ import { enemyShot, missShot, pickShotTarget, wallShot, WALL_OPTIONS } from '@sh
 import { groundAt, blockedAt } from './physics.js';
 import { PERSON_R, STEP_UP } from './constants.js';
 import { closestBodyHit } from './combatMath.js';
-import { DUST2_BOMB_USE_RADIUS, DUST2_SITES, DUST2_TEAM_SPAWNS } from './matchLayout.js';
+import { DUST2_BOMB_USE_RADIUS, DUST2_SITES, DUST2_TACTICAL, DUST2_TEAM_SPAWNS } from './matchLayout.js';
 
 const MAX_HP = 100;
 const BODY_RADIUS = PERSON_R;
@@ -96,26 +96,7 @@ export function createDust2Combat({ world, navigation, scene, sites = {}, teamSp
   const aliveIds = [];
   const atlasCache = new Map();
   const siteMap = Object.fromEntries(Object.entries(DUST2_SITES).map(([id, site]) => [id, sites[id] ?? site]));
-  // Tactical lanes are scene-local; centers and bounds come from matchLayout.js.
-  const tactical = {
-    A: {
-      routes: [
-        [{ x: 29, y: 0.8, z: 55 }, { x: 40, y: 0.8, z: 30 }],
-        [{ x: 11.5, y: 0.8, z: 76.8 }, { x: 10, y: 1.6, z: 45 }, { x: 24, y: 5, z: 20 }],
-      ],
-      approaches: [{ x: 31, y: 5, z: 5 }, { x: 27, y: 5, z: 11 }, { x: 39, y: 1.28, z: 14 }],
-      defense: [{ x: 31, y: 5, z: 5 }, { x: 27, y: 5, z: 11 }],
-    },
-    B: {
-      routes: [
-        [{ x: -30, y: 1.6, z: 40 }, { x: -35, y: 1.6, z: 29 }],
-        [{ x: 0, y: -1, z: 22 }],
-      ],
-      approaches: [{ x: -16, y: 2, z: 13 }, { x: -25, y: 2, z: 20 }, { x: -13, y: 2, z: 17 }],
-      defense: [{ x: -16, y: 2, z: 13 }, { x: -25, y: 2, z: 20 }],
-    },
-  };
-  for (const [id, data] of Object.entries(tactical)) {
+  for (const [id, data] of Object.entries(DUST2_TACTICAL)) {
     if (siteMap[id]) siteMap[id] = { ...siteMap[id], ...data };
   }
 

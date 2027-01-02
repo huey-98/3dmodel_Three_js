@@ -4,8 +4,39 @@
 // platform 只在“高于脚底 + 余量、且底面低于膝盖”时挡人，
 // 这样架空猫道、楼上地板、洞顶都不会拦住楼下通道，而实心板（deep）侧壁全程挡人。
 
-import { STEP_UP, EYE_HEIGHT } from './constants.js';
+import { STEP_UP, EYE_HEIGHT, PERSON_R } from './constants.js';
 import { ZONES } from './layout.js';
+
+const COLLISION_CELL = 4;
+const EMPTY_CELL = { platforms: [], solids: [] };
+const cellKey = (x, z) => `${x},${z}`;
+
+// 静态盒子按角色半径扩展后登记。更大的半径和异常输入走原始线性查询。
+export function createCollisionIndex(world) {
+  const cells = new Map();
+  for (const kind of ['platforms', 'solids']) {
+    for (const box of world[kind]) {
+      const x0 = Math.floor((box.minX - PERSON_R) / COLLISION_CELL);
+      const x1 = Math.floor((box.maxX + PERSON_R) / COLLISION_CELL);
+      const z0 = Math.floor((box.minZ - PERSON_R) / COLLISION_CELL);
+      const z1 = Math.floor((box.maxZ + PERSON_R) / COLLISION_CELL);
+      if (![x0, x1, z0, z1].every(Number.isSafeInteger)
+        || x1 < x0 || z1 < z0 || (x1 - x0 + 1) * (z1 - z0 + 1) > 4096) return null;
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const key = cellKey(x, z);
+        if (!cells.has(key)) cells.set(key, { platforms: [], solids: [] });
+        cells.get(key)[kind].push(box);
+      }
+    }
+  }
+  return cells;
+}
+
+function collisionCandidates(world, x, z, r) {
+  if (!world.collisionIndex || !Number.isFinite(x) || !Number.isFinite(z)
+    || !Number.isFinite(r) || r < 0 || r > PERSON_R) return world;
+  return world.collisionIndex.get(cellKey(Math.floor(x / COLLISION_CELL), Math.floor(z / COLLISION_CELL))) ?? EMPTY_CELL;
+}
 
 export function boxOverlaps(x, z, box, r) {
   return x > box.minX - r && x < box.maxX + r
@@ -15,7 +46,7 @@ export function boxOverlaps(x, z, box, r) {
 // 脚底在 feet 时，(x,z) 处可站立的最高地面；没有则返回 -Infinity（继续下坠）。
 export function groundAt(world, x, z, r, feet) {
   let y = -Infinity;
-  for (const plat of world.platforms) {
+  for (const plat of collisionCandidates(world, x, z, r).platforms) {
     if (plat.top > feet + STEP_UP + 0.06) continue;
     if (!boxOverlaps(x, z, plat, r)) continue;
     if (plat.top > y) y = plat.top;
@@ -24,12 +55,13 @@ export function groundAt(world, x, z, r, feet) {
 }
 
 export function blockedAt(world, x, z, r, feet) {
-  for (const solid of world.solids) {
+  const candidates = collisionCandidates(world, x, z, r);
+  for (const solid of candidates.solids) {
     if (solid.top <= feet + STEP_UP) continue;        // 顶面在脚下：从上面跨过
     if (solid.bottom >= feet + EYE_HEIGHT) continue;  // 底面高过头顶：从下面穿过
     if (boxOverlaps(x, z, solid, r)) return true;
   }
-  for (const plat of world.platforms) {
+  for (const plat of candidates.platforms) {
     if (plat.top <= feet + STEP_UP) continue;      // 可以踩上去的高度不算墙
     if (plat.bottom >= feet + 0.55) continue;      // 底面在膝盖以上：从下方穿过没问题
     if (boxOverlaps(x, z, plat, r)) return true;
