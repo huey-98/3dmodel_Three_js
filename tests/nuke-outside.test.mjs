@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { setupWorldTestEnvironment } from './helpers/worldTestSetup.mjs';
-import { MEZZ_Y, SPAWNS } from '../src/scenes/nuke/layout.js';
+import { MEZZ_Y, SPAWNS, CEILS } from '../src/scenes/nuke/layout.js';
 import { PERSON_R, EYE_HEIGHT } from '../src/scenes/nuke/constants.js';
-import { blockedAt, groundAt, roomAt, zoneAt, cameraReach, roofCameraReach } from '../src/scenes/nuke/physics.js';
+import { blockedAt, groundAt, walkGround, roomAt, zoneAt, ladderAt, cameraReach, roofCameraReach } from '../src/scenes/nuke/physics.js';
 
 setupWorldTestEnvironment();
 const { createNukeWorld } = await import('../src/scenes/nuke/world.js');
@@ -135,7 +135,7 @@ test('外场变压器撬架已删除，装卸区畅通', () => {
 
 test('匪家分流穿过北移后的东门，南面整边开放', () => {
   const routes = [
-    [[-18, 22], [-14, 22]],
+    [[-24, 15], [-18, 15], [-18, 22], [-14, 22]],
     [[-28.3, 42]],
   ];
   for (const route of routes) {
@@ -159,12 +159,58 @@ test('匪家分流穿过北移后的东门，南面整边开放', () => {
   for (const z of [20.5, 22, 23.5]) {
     assert.equal(blockedAt(world, -16, z, PERSON_R, 0), false, `新东门贯通 z=${z}`);
   }
-  // 北侧空地填平到 z=14，北界与西厂界收口。
-  for (const [x, z] of [[-30, 20], [-20, 25], [-20, 15.5]]) {
+  // 北界墙北移到 z=2，原 z=2–14 的虚空填成院子，北界与西厂界收口。
+  for (const [x, z] of [[-30, 20], [-20, 15.5], [-30, 8], [-20, 5]]) {
     assert.equal(groundAt(world, x, z, PERSON_R, 0), 0, `填平 ${x}, ${z}`);
+    assert.equal(blockedAt(world, x, z, PERSON_R, 0), false, `可通行 ${x}, ${z}`);
   }
-  for (const [x, z] of [[-30, 14], [-38, 20]]) {
+  for (const [x, z] of [[-30, 2.3], [-37.8, 20]]) {
     assert.ok(blockedAt(world, x, z, PERSON_R, 0), `新厂界 ${x}, ${z}`);
+  }
+  assert.equal(zoneAt(-30, 8, 0), '匪家');
+});
+
+test('东门外小房间北门进、向东进大厅，西侧爬梯上屋顶', () => {
+  // 从匪家北侧院子经北门进小房间，再经原东门向东进入大厅。
+  let [x, z] = [-30, 15];
+  for (const [tx, tz] of [[-18, 15], [-18, 22], [-12, 22]]) {
+    const steps = Math.ceil(Math.hypot(tx - x, tz - z) / 0.1);
+    for (let i = 1; i <= steps; i++) {
+      const nx = x + (tx - x) * i / steps;
+      const nz = z + (tz - z) * i / steps;
+      assert.equal(blockedAt(world, nx, nz, PERSON_R, 0), false, `受阻 ${nx.toFixed(2)}, ${nz.toFixed(2)}`);
+      assert.equal(groundAt(world, nx, nz, PERSON_R, 0), 0);
+    }
+    [x, z] = [tx, tz];
+  }
+  assert.equal(zoneAt(-18, 22, 0), '匪家');
+  assert.equal(zoneAt(-12, 22, 0), '大厅');
+  // 房间只有北门和东侧原东门，其余墙面封闭且无窗。
+  for (const [px, pz] of [[-19.2, 18.9], [-16.6, 18.9], [-20.1, 22.5], [-18, 26.35], [-16, 19.5], [-16, 24.5]]) {
+    assert.ok(blockedAt(world, px, pz, PERSON_R, 0), `封闭 ${px}, ${pz}`);
+  }
+  // 西墙外侧爬梯从院子通到与大厅齐平的屋顶，屋顶可走到大厅屋顶。
+  const ladder = world.ladders.find(l => l.top === MEZZ_Y && l.x < -20);
+  assert.ok(ladder, '小房间西墙爬梯');
+  assert.equal(groundAt(world, ladder.x, ladder.z, PERSON_R, 0), 0);
+  assert.equal(blockedAt(world, ladder.x, ladder.z, PERSON_R, 0), false);
+  for (let h = 0; h <= ladder.top; h += 0.2) {
+    assert.equal(ladderAt(world, ladder.x, ladder.z, h), ladder);
+    assert.equal(blockedAt(world, ladder.x, ladder.z, PERSON_R, h), false);
+  }
+  assert.equal(ladderAt(world, ladder.exitX, ladder.exitZ, ladder.top), ladder);
+  assert.equal(groundAt(world, ladder.exitX, ladder.exitZ, PERSON_R, ladder.top), MEZZ_Y);
+  assert.equal(blockedAt(world, ladder.exitX, ladder.exitZ, PERSON_R, ladder.top), false);
+  assert.equal(zoneAt(ladder.exitX, ladder.exitZ, MEZZ_Y), '屋顶');
+  for (const zRow of [20, 25]) {
+    let px = ladder.exitX;
+    let feet = MEZZ_Y;
+    for (let i = 0; i < 80; i++) {
+      px += 0.1;
+      assert.equal(blockedAt(world, px, zRow, PERSON_R, feet), false, `屋顶受阻 ${px.toFixed(1)}, ${zRow}`);
+      feet = groundAt(world, px, zRow, PERSON_R, feet);
+      assert.equal(feet, MEZZ_Y, `屋顶高度 ${px.toFixed(1)}, ${zRow}`);
+    }
   }
 });
 
@@ -222,4 +268,47 @@ test('B 斜坡初始相机收回地下房间', () => {
   const camera = origin.clone().addScaledVector(dir, Math.min(distance, reach - 0.12));
   assert.ok(camera.y < room.maxY);
   assert.ok(camera.z > room.minZ);
+});
+
+test('售货机房两台售货机阻挡穿行且顶面可站', () => {
+  for (const z of [7.32, 8.36]) {
+    assert.ok(blockedAt(world, -8.7, z, PERSON_R, 0), `售货机阻挡 z=${z}`);
+    assert.ok(blockedAt(world, -8.3, z, PERSON_R, 0), `售货机前沿阻挡 z=${z}`);
+    assert.equal(groundAt(world, -8.9, z, PERSON_R, 1.9), 1.9, `售货机顶面可站 z=${z}`);
+  }
+  const pos = { x: -7.3, y: 0, z: 7.32 };
+  let feet = 0;
+  for (let i = 0; i < 20; i += 1) feet = walkGround(world, pos, -0.1, 0, PERSON_R, feet);
+  assert.ok(pos.x >= -8.24 - 1e-6, `推挤后角色停在柜外 x=${pos.x.toFixed(3)}`);
+  assert.equal(blockedAt(world, -6.8, 7.32, PERSON_R, 0), false, '售货机前过道仍可通行');
+});
+
+test('CEILS 可见屋面与吊顶顶面可站，相邻屋顶走上去不穿透', () => {
+  for (const c of CEILS) {
+    const top = c.bottom + 0.6;
+    const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
+    assert.equal(groundAt(world, cx, cz, PERSON_R, top), top, `顶板 ${cx},${cz} 顶面可站`);
+  }
+  // 铁板大厅南侧 4.6 米屋面从 x=8–15 平台向东延伸到 CEILS 15–27，全程保持 4.6 米。
+  const p = { x: 13.4, y: MEZZ_Y, z: 5 };
+  let feet = MEZZ_Y;
+  for (let i = 0; i < 120; i += 1) {
+    feet = walkGround(world, p, 0.1, 0, PERSON_R, feet);
+    assert.ok(Math.abs(feet - MEZZ_Y) < 1e-6, `x=${p.x.toFixed(2)} 未踩穿屋面`);
+  }
+  assert.ok(p.x > 25, '走到东侧低跨屋面');
+  // 椽架屋顶向南跨过 z=10–12 的顶板段仍落在 4.6 米平台，不掉进天井。
+  const q = { x: 24, y: MEZZ_Y, z: 8.8 };
+  let feetQ = MEZZ_Y;
+  for (let i = 0; i < 26; i += 1) feetQ = walkGround(world, q, 0, 0.1, PERSON_R, feetQ);
+  assert.ok(q.z > 11.3 && Math.abs(feetQ - MEZZ_Y) < 1e-6, `z=${q.z.toFixed(2)} y=${feetQ.toFixed(2)}`);
+});
+
+test('铁板大厅高跨 4–7.2 米侧墙与端墙挡人且不妨碍地面通行', () => {
+  assert.ok(blockedAt(world, 12, -5, PERSON_R, 4.6), '西侧高跨墙');
+  assert.ok(blockedAt(world, 22, -5, PERSON_R, 4.6), '东侧高跨墙');
+  assert.ok(blockedAt(world, 16, -16.3, PERSON_R, 4.6), '北端高跨封墙');
+  assert.ok(blockedAt(world, 16, 1.9, PERSON_R, 4.6), '南端高跨封墙');
+  assert.equal(blockedAt(world, 12, -5, PERSON_R, 0), false, '西侧地面通道');
+  assert.equal(blockedAt(world, 12.2, 1.4, PERSON_R, 0), false, '坡底侧门洞');
 });

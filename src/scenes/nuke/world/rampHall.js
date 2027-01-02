@@ -68,6 +68,7 @@ export function buildRampHall(ctx) {
   const clerestory = mat(0x82979d, 0.58, 0.18);
   for (const x of [12, 22]) {
     volume(x - 0.12, x + 0.12, 4, 7.2, -16, 2, gray);
+    ctx.solid(x - 0.12, x + 0.12, -16, 2, 4, 7.2);
     for (let z = -15.7; z < 1.5; z += 3) {
       for (const side of [-1, 1]) {
         box(0.035, 1.45, 2.72, lampHousing, x + side * 0.13, 5.9, z + 1.36);
@@ -78,6 +79,8 @@ export function buildRampHall(ctx) {
   }
   volume(12, 22, 4, 7.2, -16.6, -16, gray);
   volume(12, 22, 4, 7.2, 1.8, 2, gray);
+  ctx.solid(12, 22, -16.6, -16, 4, 7.2);
+  ctx.solid(12, 22, 1.8, 2, 4, 7.2);
   for (const z of [-15.96, 1.76]) {
     for (const y of [4.13, 7.05]) box(9.9, 0.12, 0.12, steel, 17, y, z);
     for (let x = 12.2; x < 22; x += 2.45) box(0.075, 2.8, 0.075, seam, x, 5.6, z);

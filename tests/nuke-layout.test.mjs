@@ -72,7 +72,12 @@ test('大厅南墙北移到 z=31.4，原墙外的檐下空间向院子敞开', (
     assert.equal(groundAt(world, x, z, 0.34, 0), 0, `地面 ${x}, ${z}`);
     assert.equal(zoneAt(x, z, 0), '外场');
   }
-  assert.equal(zoneAt(-12, 30, 0), '大厅');
+  // 吱吱与大厅西墙之间的凹室已填成实心墙，大厅南界收到 z=26.2。
+  for (const [x, z] of [[-15, 27], [-12, 29], [-9, 31], [-7.3, 30]]) {
+    assert.ok(blockedAt(world, x, z, 0.34, 0), `凹室已填实 (${x}, ${z})`);
+  }
+  assert.equal(zoneAt(-12, 25, 0), '大厅');
+  assert.ok(!blockedAt(world, -12, 25, 0.34, 0), '大厅西侧仍可通行');
   assert.equal(walk([[-12, 45, 0], [-12, 34]]), 0);
   assert.equal(walk([[-8, 45, 0], [-8, 34]]), 0);
   // 檐下西墙和屋顶也已拆除：匪家可直接走到院子，檐下露天且大厅屋顶只到 z=32。

@@ -113,6 +113,8 @@ export function buildFloors(ctx) {
 
   for (const c of CEILS) {
     volume(c.x0, c.x1, c.bottom, c.bottom + 0.6, c.z0, c.z1, matFor(c.kind));
+    // 可见顶板同时提供落脚顶面，避免从相邻 4.6 米屋面走上去直接踩穿。
+    platform(c.x0, c.x1, c.z0, c.z1, c.bottom + 0.6, c.bottom);
   }
 
   for (const m of MASS) {

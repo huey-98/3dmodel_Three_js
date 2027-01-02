@@ -1,7 +1,7 @@
 // 外场：筒仓、货箱、Mini 附房、车库与 K1 立面。墙洞与楼板由 layout.js 定义。
 import * as THREE from 'three';
 import { canvasTex } from '@shared/canvasTex.js';
-import { MARKS, MINI_EAST_DOOR, T_EAST_DOOR, CEILS, FLOOR_Y, MEZZ_Y, SILO_TOP, A_WEST } from '../layout.js';
+import { MARKS, MINI_EAST_DOOR, T_EAST_DOOR, ANNEX, CEILS, FLOOR_Y, MEZZ_Y, SILO_TOP, A_WEST } from '../layout.js';
 import { edgeWalls, largestGap } from './helpers.js';
 import { roundCladding } from './backdrop.js';
 
@@ -353,8 +353,35 @@ function buildWestApproach(ctx) {
   box(0.26, 0.26, z1 - z0 + 0.32, kit.beam, -16.03, 3.55, (z0 + z1) / 2);
 }
 
+// 东门外小房间：北门门框与向北打开的门扇，室内两盏顶灯。
+function buildLobbyAnnex(ctx) {
+  const { box, kit, group } = ctx;
+  const [d0, d1] = ANNEX.door;
+  const zFace = ANNEX.z0 + 0.03;
+  for (const x of [d0 - 0.08, d1 + 0.08]) {
+    box(0.16, ANNEX.doorH + 0.2, 0.26, kit.lobbyBlue, x, (ANNEX.doorH + 0.2) / 2, zFace);
+    box(0.22, 0.23, 0.31, kit.stepFace, x, 0.115, zFace);
+  }
+  box(d1 - d0 + 0.32, 0.26, 0.26, kit.beam, (d0 + d1) / 2, ANNEX.doorH + 0.13, zFace);
+  // 门扇向北打开，贴在北墙外侧、门洞西边。
+  const leafW = 1.3;
+  const leafH = ANNEX.doorH - 0.14;
+  const leafX = d0 - 0.08 - leafW / 2;
+  box(leafW, leafH, 0.07, kit.lobbyBlue, leafX, leafH / 2, ANNEX.z0 - 0.045);
+  box(0.31, 0.5, 0.09, kit.dark, leafX, 1.97, ANNEX.z0 - 0.045);
+  const lx = (ANNEX.x0 + 0.6 + ANNEX.x1) / 2;
+  for (const lz of [21.2, 24.4]) {
+    box(1.28, 0.1, 0.38, kit.beam, lx, 3.69, lz);
+    for (const dz of [-0.085, 0.085]) box(1.14, 0.06, 0.066, kit.lobbyLight, lx, 3.62, lz + dz);
+    const lamp = new THREE.PointLight(0xffe2b9, 3.5, 6);
+    lamp.position.set(lx, 3.45, lz);
+    group.add(lamp);
+  }
+}
+
 export function buildOutside(ctx) {
   buildWestApproach(ctx);
+  buildLobbyAnnex(ctx);
   buildSilo(ctx);
   buildRedBoxes(ctx);
   buildRedHouse(ctx);

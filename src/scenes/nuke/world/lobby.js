@@ -151,7 +151,8 @@ export function buildLobby(ctx) {
     box(1.02, 0.016, 0.83, kit.beam, hatchX, 0.028, z);
     for (const x of [hatchX - 0.29, hatchX + 0.29]) box(0.14, 0.036, 0.07, kit.trim, x, 0.038, z - 0.37);
   }
-  for (const [a, b] of [[SQUEAKY_WEST, LOBBY_DOOR[0]], [LOBBY_DOOR[1], HUT_WEST]]) {
+  // 凹室填成实心墙后，踢脚和顶灯板沿新墙面从大厅西墙一直排到黄房。
+  for (const [a, b] of [[-15.4, LOBBY_DOOR[0]], [LOBBY_DOOR[1], HUT_WEST]]) {
     volume(a, b, 0, 0.14, 26.14, 26.2, kit.stepFace);
     for (let x = a + 0.35; x < b; x += 0.56) box(0.51, 0.62, 0.04, kit.lobbyLight, x, 3.48, 26.16);
   }

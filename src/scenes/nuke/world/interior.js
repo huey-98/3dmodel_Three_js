@@ -11,7 +11,7 @@ function zoneByName(name) {
 function buildVending(ctx) {
   const room = zoneByName('售货机');
   if (!room) return;
-  const { box, kit } = ctx;
+  const { box, platform, solid, kit } = ctx;
   if (room.z1 - room.z0 < 2.2 || room.x1 - room.x0 < 1.3) return;
   const depth = 0.64;
   const width = 0.88;
@@ -23,6 +23,10 @@ function buildVending(ctx) {
   box(depth, height, width, kit.panel, x, FLOOR_Y + height / 2, z0);
   const blue = new THREE.MeshStandardMaterial({ color: 0x2f4f68, roughness: 0.55, metalness: 0.22 });
   box(depth, height, width, blue, x, FLOOR_Y + height / 2, z1);
+  for (const z of [z0, z1]) {
+    solid(x - depth / 2, x + depth / 2, z - width / 2, z + width / 2, FLOOR_Y, FLOOR_Y + height);
+    platform(x - depth / 2, x + depth / 2, z - width / 2, z + width / 2, FLOOR_Y + height, FLOOR_Y);
+  }
   const screenA = new THREE.MeshStandardMaterial({
     color: 0x101418, emissive: 0x7fd0ff, emissiveIntensity: 0.75, roughness: 0.32,
   });
